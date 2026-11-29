@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.0-f432324",
+  "id": "1.1.0-5e16b1c",
   "version": "1.1.0",
-  "build": 16,
-  "commit": "f432324",
-  "builtAt": "2026-11-29T09:42:51.378Z",
+  "build": 17,
+  "commit": "5e16b1c",
+  "builtAt": "2026-11-29T09:50:32.836Z",
   "notes": [
     "Add files via upload",
     "Add files via upload",
@@ -13,12 +13,12 @@
     "Add files via upload",
     "Add files via upload",
     "Add files via upload",
+    "Add files via upload",
     "Update .gitignore",
     "Add files via upload",
     "Add files via upload",
     "Update .gitignore",
-    "Update ci.yml",
-    "Add files via upload"
+    "Update ci.yml"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -179,7 +179,7 @@
     },
     {
       "p": "index.html",
-      "h": "ace54899b85b1b11fa663e9cebc6679d395056ce1a2f08d019703f20b13a7eec",
+      "h": "5874eb60428961ffa8fc9bd24a873825c7675df9e175cfb154f31b8491ea65eb",
       "s": 34649
     },
     {
@@ -389,7 +389,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "7fbe13b6a8018b86b0630a65335d51f1a1fb3b3ce89468691a6ca87bcba70ae2",
+      "h": "f38ccf75d0a82dbfae98fc43b55c2a00a05f8c6a43c987ee5aa78dd4f9fb184a",
       "s": 505
     },
     {
@@ -399,7 +399,7 @@
     },
     {
       "p": "sw.js",
-      "h": "5b8fc9dc3ae4b9dc2de9dbf1a4364485e15d4255b5aec88c459a2d486aea736c",
+      "h": "c7677378524cf510595af28ba4d36892e4781db4d3e689ecbd8b804b2820e7e3",
       "s": 6787
     },
     {
@@ -474,7 +474,7 @@
     },
     {
       "p": "version.json",
-      "h": "27dc1a744f1202269e2fe1b6579521e950d17fdc9812e230497a41dc795da546",
+      "h": "843b78e20488920ccd18318e4c5cc4a13bcbb10405d5fa4357b89179aa34f10f",
       "s": 152
     }
   ]
