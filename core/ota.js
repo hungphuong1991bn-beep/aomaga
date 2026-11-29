@@ -101,7 +101,7 @@
     info: function () { return { platform: platform, version: BUILD.version, id: BUILD.id, build: BUILD.build, commit: BUILD.commit, builtAt: BUILD.builtAt, shell: (window.AMG_NATIVE && window.AMG_NATIVE.shellVersion) || '', baseUrl: baseUrl() }; },
     getState: function () { return state; },
     subscribe: function (f) { subs.push(f); try { f(state); } catch (e) { /* bỏ qua */ } return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
-    isSafe: isSafe, takeHandoff: takeHandoff, onSwWaiting: onSwWaiting,
+    isSafe: isSafe, takeHandoff: takeHandoff, prepareHandoff: prepareHandoff, onSwWaiting: onSwWaiting,
     refresh: function () { var n = nat(); return n ? n.getState().then(setState) : Promise.resolve(setState(webState())); },
     check: function () { var n = nat(); return (n ? n.check().then(function (r) { if (r && r.state) setState(r.state); return r; }) : webCheck()); },
     applyNow: function () {

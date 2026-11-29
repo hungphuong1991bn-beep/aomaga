@@ -7,8 +7,16 @@
   function hideSplash() {
     var sp = document.getElementById('splash');
     if (!sp) return;
-    sp.style.opacity = '0';
-    setTimeout(function () { sp.remove(); }, 350);
+    var fill = document.getElementById('sp-fill');
+    if (fill) { fill.classList.remove('is-wait'); fill.style.width = '100%'; }
+    var st = document.getElementById('sp-status'); if (st) st.textContent = 'Sẵn sàng';
+    // Chờ ứng dụng vẽ xong khung hình đầu rồi mới tan dần → không chớp trắng, không giật.
+    var leave = function () {
+      sp.classList.add('is-leaving');
+      setTimeout(function () { if (sp.parentNode) sp.remove(); }, 450);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(leave, 120); }); });
+    else setTimeout(leave, 150);
   }
   function showFatalError(err) {
     console.error('Lỗi khởi động ứng dụng:', err);

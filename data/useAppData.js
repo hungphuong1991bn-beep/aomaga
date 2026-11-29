@@ -55,15 +55,13 @@ function useAppData() {
   const [scrap, setScrap] = React.useState([]);
   const [auditLog, setAuditLog] = React.useState([]);
   const [attendance, setAttendance] = React.useState({});
-  const [certificates, setCertificates] = React.useState([]);
-  const [certFolders, setCertFolders] = React.useState([]);
   const [storageError] = React.useState(false);
   // v60: việc khởi tạo hệ thống nằm ở hàm toàn cục amgSeedSystemOnce (kiểm thử được, không phụ thuộc React).
   const seedIfEmptyOffline = React.useCallback(() => amgSeedSystemOnce(), []);
 
   React.useEffect(() => {
     let n = 0;
-    const total = 8;
+    const total = 7;
     const done = () => {
       n++;
       if (n >= total) setReady(true);
@@ -136,18 +134,6 @@ function useAppData() {
       });
       setAttendance(a);
       done();
-    }, () => done()), amgSnapDedup(db.collection(FS.certificates), s => {
-      const all = s.docs.map(d => ({
-        id: d.id,
-        ...d.data()
-      }));
-      // Tài liệu đặc biệt "_folders_meta" lưu danh sách thư mục — tách riêng, không hiện như 1 chứng chỉ
-      const metaDoc = all.find(d => d.id === "_folders_meta");
-      setCertFolders(metaDoc && Array.isArray(metaDoc.folders) ? metaDoc.folders : []);
-      const list = all.filter(d => d.id !== "_folders_meta");
-      list.sort((a, b) => (b.uploadedAt || "").localeCompare(a.uploadedAt || ""));
-      setCertificates(list);
-      done();
     }, () => done())];
     });
     return () => { cancelled = true; unsubs.forEach(u => u()); };
@@ -202,44 +188,6 @@ function useAppData() {
       ts: firebase.firestore.FieldValue.serverTimestamp()
     });
   }, []);
-  const addCertificate = React.useCallback(async cert => {
-    const id = cert.id || ("cert_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8));
-    await db.collection(FS.certificates).doc(id).set({
-      ...cert,
-      id,
-      uploadedAt: cert.uploadedAt || new Date().toISOString()
-    });
-  }, []);
-  const deleteCertificate = React.useCallback(async id => {
-    await db.collection(FS.certificates).doc(id).delete();
-  }, []);
-  const addCertFolder = React.useCallback(async (name, color) => {
-    const id = "f_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
-    const next = [...certFolders, {
-      id,
-      name,
-      color
-    }];
-    await db.collection(FS.certificates).doc("_folders_meta").set({
-      folders: next
-    });
-    return id;
-  }, [certFolders]);
-  const deleteCertFolder = React.useCallback(async id => {
-    const next = certFolders.filter(f => f.id !== id);
-    await db.collection(FS.certificates).doc("_folders_meta").set({
-      folders: next
-    });
-    // Các chứng chỉ đang thuộc thư mục bị xoá -> chuyển về "Chưa phân loại"
-    const affected = certificates.filter(c => c.folderId === id);
-    const batch = db.batch();
-    affected.forEach(c => {
-      batch.update(db.collection(FS.certificates).doc(c.id), {
-        folderId: null
-      });
-    });
-    if (affected.length) await batch.commit();
-  }, [certFolders, certificates]);
   const refreshAll = React.useCallback(() => {}, []); // no-op: onSnapshot handles it
 
   return {
@@ -252,8 +200,6 @@ function useAppData() {
     scrap,
     auditLog,
     attendance,
-    certificates,
-    certFolders,
     persistUsers,
     persistOrders,
     persistMachines,
@@ -261,10 +207,6 @@ function useAppData() {
     persistScrap,
     persistAuditLog,
     persistAttendance,
-    addCertificate,
-    deleteCertificate,
-    addCertFolder,
-    deleteCertFolder,
     pushAudit,
     refreshAll
   };
