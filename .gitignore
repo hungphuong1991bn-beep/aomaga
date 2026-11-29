@@ -16,3 +16,8 @@ android/build/
 android/.gradle/
 android/local.properties
 android/capacitor-cordova-android-plugins/
+
+# Khoá ký OTA: KHÔNG BAO GIỜ commit khoá riêng
+*private*.pem
+aomaga-ota-private-key.pem
+ota-private*
