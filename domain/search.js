@@ -17,7 +17,7 @@ function amgSearchHay(rec, extra) {
 const AMG_SEARCH_GROUPS = [
   { key: "orders", label: "Đơn hàng" }, { key: "completed", label: "Đơn hàng hoàn thành" }, { key: "customers", label: "Khách hàng" },
   { key: "materials", label: "Mã vật liệu" }, { key: "specs", label: "Quy cách sản phẩm" }, { key: "machines", label: "Máy sản xuất" },
-  { key: "runs", label: "Lệnh sản xuất" }, { key: "staff", label: "Nhân sự" }, { key: "quality", label: "Phiếu chất lượng" }, { key: "docs", label: "Hồ sơ và tài liệu" }
+  { key: "runs", label: "Lệnh sản xuất" }, { key: "staff", label: "Nhân sự" }, { key: "quality", label: "Phiếu chất lượng" }
 ];
 function amgBuildSearchIndex({ orders, runs, machines, staff, extra, allowedTabs }) {
   const ok = tab => !allowedTabs || allowedTabs.indexOf(tab) > -1;
@@ -41,7 +41,6 @@ function amgBuildSearchIndex({ orders, runs, machines, staff, extra, allowedTabs
   (staff || []).forEach(s => add("staff", "staff", s.id, `${s.name || s.id}${s.code ? " · " + s.code : ""}`, [s.team, s.shift, s.status].filter(Boolean).join(" · "), amgSearchHay(s), { q: s.name || s.id }));
   ((extra && extra.inspections) || []).forEach(r => add("quality", "inspect", r.id, `${r.id} · Phiếu kiểm tra`, [amgOrderLabelById(r.orderId), r.result, r.type].filter(Boolean).join(" · "), amgSearchHay(r), { q: r.id }));
   ((extra && extra.ncr) || []).forEach(r => add("quality", "inspect", r.id, `${r.id} · Phiếu NG`, [amgOrderLabelById(r.orderId), r.status].filter(Boolean).join(" · "), amgSearchHay(r), { q: r.id }));
-  ((extra && extra.documents) || []).forEach(r => add("docs", "docs", r.id, `${r.title || r.name || r.id}`, [r.id, r.type, r.category].filter(Boolean).join(" · "), amgSearchHay(r), { q: r.title || r.name || r.id }));
   return out;
 }
 // Mọi từ khóa phải xuất hiện; khớp ở đầu mã/tên được ưu tiên. Mỗi nhóm giới hạn perGroup kết quả (total vẫn đếm đủ).

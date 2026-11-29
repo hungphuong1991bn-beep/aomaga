@@ -28,12 +28,12 @@ const ADMIN={username:'admin',role:'admin',fullName:'Admin'},QD={username:'qd',r
    ok(!can(NV,'t','don')&&!can(NV,'s','don')&&!can(NV,'x','don')&&can(NV,'v','don'));
    ok(can(NV,'s','dieuhanh')&&can(NV,'t','dieuhanh')&&can(NV,'t','tong')&&can(NV,'s','may'));
    ok(!can(NV,'v','quantri')&&!can(QD,'v','quantri')&&can(ADMIN,'v','quantri'));
-   for(const m of ['tong','don','dieuhanh','may','kho','qc','nhansu','dung','baocao','tailieu']) for(const a of 'vtsxcp') ok(can(QD,a,m),'QD '+a+m);
+   for(const m of ['tong','don','dieuhanh','may','kho','qc','nhansu','dung','baocao']) for(const a of 'vtsxcp') ok(can(QD,a,m),'QD '+a+m);
  });
  await T('Quyền ghi dữ liệu: users chỉ Admin; Quản đốc xóa đơn/máy được; Nhân viên không xóa',async()=>{
    const w=(u,col,op)=>R(`amgCheckWrite(${JSON.stringify(u)},"${col}","${op}","x",{})`).ok;
    ok(w(ADMIN,'users','set')&&!w(QD,'users','set')&&!w(QD,'users','delete')&&!w(NV,'users','set'));
-   ok(w(QD,'orders','delete')&&w(QD,'machines','delete')&&w(QD,'certificates','delete'));
+   ok(w(QD,'orders','delete')&&w(QD,'machines','delete'));
    ok(!w(NV,'orders','delete')&&w(NV,'orders','set')&&w(NV,'productionRuns','set'));
  });
  await T('Lập tài khoản: chỉ Admin; Quản đốc/Nhân viên bị chặn',async()=>{

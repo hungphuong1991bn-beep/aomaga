@@ -90,8 +90,8 @@ const sInput=()=>doc.querySelector('.mes-gsearch-input');
   ok('Q12. Chọn một khách hàng → sang tab Đơn hàng và lọc sẵn theo khách đó', /Đơn hàng & BOM/.test(txt(doc.querySelector('.mes-topbar-crumb')))&&doc.querySelector('input.mes-input')&&doc.querySelector('input.mes-input').value==='Dây điện Minh Long');
   // phân quyền: chỉ mục chỉ có nhóm thuộc tab được xem
   const r=JSON.parse(await A(`const o=[{id:"X1",customer:"KH-BI-MAT",spec:"s",status:"completed"},{id:"X2",customer:"KH-BI-MAT",spec:"s"}];
-    const all=amgBuildSearchIndex({orders:o,machines:[{id:"M1"}],staff:[{id:"NV1",name:"Nguyễn Văn A"}],extra:{documents:[{id:"TL1",title:"Quy trình"}]},allowedTabs:["orders","machines","staff","completed","docs"]});
-    const lim=amgBuildSearchIndex({orders:o,machines:[{id:"M1"}],staff:[{id:"NV1",name:"Nguyễn Văn A"}],extra:{documents:[{id:"TL1",title:"Quy trình"}]},allowedTabs:["machines"]});
+    const all=amgBuildSearchIndex({orders:o,machines:[{id:"M1"}],staff:[{id:"NV1",name:"Nguyễn Văn A"}],extra:{inspections:[{id:"KT1"}]},allowedTabs:["orders","machines","staff","completed"]});
+    const lim=amgBuildSearchIndex({orders:o,machines:[{id:"M1"}],staff:[{id:"NV1",name:"Nguyễn Văn A"}],extra:{inspections:[{id:"KT1"}]},allowedTabs:["machines"]});
     return JSON.stringify({all:amgSearchRun(all,"bi mat").total,allStaff:amgSearchRun(all,"nguyen van a").total,lim:amgSearchRun(lim,"bi mat").total,limStaff:amgSearchRun(lim,"nguyen").total,limM:amgSearchRun(lim,"M1").total})`));
   ok('Q13. Không hiện dữ liệu ngoài quyền: tab không được xem → không có kết quả của tab đó', r.all>0&&r.allStaff>0&&r.lim===0&&r.limStaff===0&&r.limM===1, JSON.stringify(r));
   const real2=errs.filter(e=>!/Warning: .*(act|unmounted)/i.test(e)); ok('Z. Không có lỗi console/React', real2.length===0, real2.slice(0,3).join(' || '));

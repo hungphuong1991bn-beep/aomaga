@@ -125,7 +125,7 @@ async function until(fn,ms=3000,msg='timeout'){const t0=Date.now();for(;;){try{i
       return L.alerts.map(x=>x.kind).sort()`);
     ['low_output','machine_down','paused_long','quality','run_open_long'].forEach(k=>ok(r.includes(k),'thiếu cảnh báo '+k+' trong '+JSON.stringify(r))); });
   await T('17. Tìm kiếm: chỉ mục chịu dữ liệu thật (quy cách là SỐ, thiếu trường, null) và bỏ dấu tiếng Việt',async()=>{
-    const r=await a.J(`const idx=amgBuildSearchIndex({orders:[{id:"S1",customer:null,spec:0.254,materialCode:5,quantity:1},{id:"S2",spec:undefined}],machines:[{id:"M1"}],staff:[{id:"N1",name:"Nguyễn Thị Hồng"}],extra:{documents:[{id:"D1"}]},allowedTabs:null});
+    const r=await a.J(`const idx=amgBuildSearchIndex({orders:[{id:"S1",customer:null,spec:0.254,materialCode:5,quantity:1},{id:"S2",spec:undefined}],machines:[{id:"M1"}],staff:[{id:"N1",name:"Nguyễn Thị Hồng"}],extra:{inspections:[{id:"D1"}]},allowedTabs:null});
       return {n:amgSearchRun(idx,"0.254").total,v:amgSearchRun(idx,"nguyen thi hong").total,none:amgSearchRun(idx,"").total}`);
     ok(r.n>=1&&r.v===1&&r.none===0,JSON.stringify(r)); });
   await T('18. Phân quyền ở tầng dữ liệu: nhân viên gọi THẲNG casDoc (bỏ qua giao diện) vẫn bị từ chối; bản ghi không đổi; có nhật ký từ chối',async()=>{
