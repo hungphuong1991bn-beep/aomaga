@@ -418,14 +418,14 @@ function StaffPage({ staff, isAdmin, canEdit, onAdd, onUpdate, onDelete, onResto
   const focus = useMemo(() => amgTakeFocus("staff"), []);
   const [activeTab, setActiveTab] = useState(focus && focus.q ? "list" : "overview");
   const [profileId, setProfileId] = useState(null);
-  const sched = useHrSchedule(activeTab === "attendance" || activeTab === "schedule");
+  const sched = useHrSchedule(activeTab === "attendance" || activeTab === "schedule" || activeTab === "shifts");
   const ex = extra || {};
   const canPrivate = !!canEdit;
   const canData = !!canEdit || (!!currentUser && amgAllow(currentUser, "v", "nhansu"));
   const profile = profileId ? staff.find(s => s.id === profileId) : null;
   const saveForm = async d => { if (modal && modal.id) await onUpdate(d); else await onAdd(d); };
   const setStatus = (s, v) => onUpdate(Object.assign({}, s, { status: v }));
-  const tabs = [{ key: "overview", label: "Tổng quan nhân sự" }, { key: "list", label: "Danh sách nhân viên" }, { key: "attendance", label: "Điểm danh – Chấm công" }, { key: "schedule", label: "Lịch làm việc" }];
+  const tabs = [{ key: "overview", label: "Tổng quan nhân sự" }, { key: "list", label: "Danh sách nhân viên" }, { key: "attendance", label: "Điểm danh – Chấm công" }, { key: "schedule", label: "Lịch làm việc" }, { key: "shifts", label: "Quản lý ca làm" }];
   return rkh("div", null,
     rkh(SectionHeading, { eyebrow: `${staff.length} nhân viên`, title: "Nhân sự, Điểm danh & Lịch làm việc", icon: Users, iconColor: COLORS.violet,
       action: canEdit && rkh("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
@@ -435,7 +435,8 @@ function StaffPage({ staff, isAdmin, canEdit, onAdd, onUpdate, onDelete, onResto
       style: { padding: "8px 18px", fontSize: FZ(14), fontWeight: 600, border: "none", borderBottom: activeTab === t.key ? `2.5px solid ${COLORS.copper}` : "2.5px solid transparent", background: "transparent", color: activeTab === t.key ? COLORS.copperBright : COLORS.textDim, cursor: "pointer", marginBottom: -1, whiteSpace: "nowrap" } }, t.label))),
     activeTab === "overview" && rkh(HrOverview, { staff, attendance: attendance || {}, extra: ex, onOpen: setProfileId }),
     activeTab === "attendance" && (onAttendanceMutate ? rkh(HrAttendance, { staff, attendance: attendance || {}, extra: ex, sched, currentUser, onMutate: onAttendanceMutate }) : rkh(AttendanceSection, { staff, attendance: attendance || {}, onUpdate: onAttendanceUpdate })),
-    activeTab === "schedule" && (onScheduleMutate ? rkh(HrSchedule, { staff, attendance: attendance || {}, extra: ex, sched, currentUser, onMutate: onScheduleMutate }) : rkh(EmptyState, { title: "Chưa bật Lịch làm việc", hint: "Thiếu hàm ghi lịch trong ứng dụng." })),
+    activeTab === "schedule" && (onScheduleMutate ? rkh(HrSchedule, { staff, attendance: attendance || {}, extra: ex, sched, currentUser, onMutate: onScheduleMutate, onOpenCatalog: () => setActiveTab("shifts") }) : rkh(EmptyState, { title: "Chưa bật Lịch làm việc", hint: "Thiếu hàm ghi lịch trong ứng dụng." })),
+    activeTab === "shifts" && (onScheduleMutate ? rkh(HrShiftCatalog, { sched, currentUser, onMutate: onScheduleMutate }) : rkh(EmptyState, { title: "Chưa bật Quản lý ca làm", hint: "Thiếu hàm ghi lịch trong ứng dụng." })),
     activeTab === "list" && (staff.length === 0 ?
       rkh(EmptyState, { title: "Chưa có dữ liệu nhân sự", hint: "Danh sách nhân viên trống — có thể do dữ liệu chưa được nạp đầy đủ.", action: isAdmin && rkh(Button, { variant: "primary", onClick: onRestoreSeed }, rkh(RefreshCw, { size: 14 }), " Khôi phục danh sách nhân viên mẫu (53 người)") }) :
       rkh(HrDirectory, { staff, canEdit, isAdmin, canPrivate, canData, onOpen: setProfileId, onEdit: s => setModal(s), onDelete, initialQuery: focus && focus.q ? focus.q : "" })),

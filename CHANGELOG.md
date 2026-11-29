@@ -1,3 +1,16 @@
+## Chưa phát hành — Nhân sự giai đoạn 4 (v62): danh mục ca, giờ 24 giờ, kiểm tra xung đột
+- Mới: tab "Quản lý ca làm" (thêm/sửa/ngừng sử dụng ca, nghỉ giữa ca, công chuẩn, mẫu 3 ca 06:00–14:00 / 14:00–22:00 / 22:00–06:00, mẫu luân phiên, quy định giới hạn giờ/nghỉ tối thiểu/ngày nghỉ hằng tuần); ca chiều và ca tùy chỉnh.
+- Giờ luôn 24 giờ HH:mm (ô chọn giờ riêng, không còn ô giờ của trình duyệt); ca qua ngày hiển thị "(+1)", tính đúng thời lượng.
+- Phân ca: có bước XEM TRƯỚC (thêm/bỏ qua/xung đột), KHÔNG ghi đè lịch đã có, kiểm tra trùng giờ liền kề/nghỉ phép/giới hạn giờ, ngoại lệ có lý do (Admin/Quản đốc); chọn nhiều người, chọn thứ trong tuần, mẫu luân phiên; sao chép ngày trước/tuần trước/tổ sang tổ; danh sách Chưa xếp ca / Nghỉ phép / Đổi ca; tuần dạng thẻ trên điện thoại.
+- Mục lịch mới chụp giờ ca lúc xếp (start/end/brk) nên đổi danh mục không đổi lịch cũ. Dữ liệu chỉ THÊM trong schedule/_settings; trường cũ ngay/dem vẫn được ghi song song.
+- Tệp: modules/hr/hr_shifts.js (mới), hr_schedule.js, hr_people.js, hr_attendance.js, index.html, sw.js, docs/kiem-thu/accept62_hr_shifts.js.
+
+## Chưa phát hành — đăng nhập một lần, đồng bộ dự phòng
+- Phiên đăng nhập bền (mã phiên, không lưu mật khẩu), thu hồi phiên, chu kỳ 30s/60s, đồng bộ khi quay lại, báo thay đổi từ thiết bị khác trong biểu mẫu, nạp lại SW chỉ khi an toàn. Xem docs/NANG_CAP_V61_DANG_NHAP_MOT_LAN_DONG_BO.md.
+
+## Chưa phát hành — chống đơn đã xóa sống lại
+- Dấu xóa (tombstone) trên máy chủ, chặn ghi cũ lúc gửi hàng đợi, xác nhận xóa từ máy chủ, cờ khởi tạo bền, khôi phục Admin có kiểm soát. Xem docs/NANG_CAP_V60_CHONG_DON_XOA_SONG_LAI.md.
+
 # Nhật ký thay đổi AOMAGA MES
 
 Quy ước: mỗi phiên bản là một mục `## [X.Y.Z] - YYYY-MM-DD` với các phần **Chức năng mới / Thay đổi / Lỗi đã sửa**.
@@ -5,6 +18,7 @@ Khi phát hành: thêm mục mới lên đầu, rồi tạo tag `vX.Y.Z` (xem do
 
 ## [1.1.0] - Chưa phát hành (nâng cấp Web v57)
 ### Chức năng mới
+- **Cập nhật từ xa (OTA) — cài EXE/APK một lần**: push `main` → tự kiểm thử → ký số → đăng lên HTTPS (staging → stable) → thiết bị tự nhận giao diện/chức năng mới khi an toàn dữ liệu; tự quay lại khi bản mới lỗi; quay lại toàn đội bằng workflow `ota-rollback`; Trung tâm cập nhật trong Quản trị; giữ phiên đăng nhập qua lần đổi phiên bản. Xem docs/deployment/08-cap-nhat-tu-xa-ota.md.
 - Tổng quan thành Trung tâm điều hành sản xuất: lời chào theo tên đăng nhập, 10 KPI, tiến độ theo công đoạn, điều hành theo nhóm máy, đơn hàng cần chú ý, biểu đồ hiệu suất (ngày/tuần/tháng/khoảng ngày), cảnh báo và hoạt động gần đây — xem docs/NANG_CAP_V57_TONG_QUAN_TRUNG_TAM_DIEU_HANH.md.
 ### Nhân sự — giai đoạn 1 (v58)
 - Mới: tab "Tổng quan nhân sự" (12 KPI tính từ dữ liệu thật, lọc ngày/tháng/năm, tổ, ca, nhấn KPI xem danh sách), danh sách nhân viên (bảng/thẻ, tìm không dấu, lọc, sắp xếp, tùy chỉnh cột, phân trang, xuất Excel theo bộ lọc), hồ sơ chi tiết dạng drawer (Cá nhân, Công việc, Chấm công, Đào tạo, Lịch sử), biểu mẫu thêm/sửa có kiểm tra dữ liệu và xác nhận trước khi lưu.

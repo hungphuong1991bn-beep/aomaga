@@ -140,6 +140,7 @@
   <script src="modules/hr/hr.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr.js'"></script>
   <script src="modules/hr/hr_people.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_people.js'"></script>
   <script src="modules/hr/hr_attendance.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_attendance.js'"></script>
+  <script src="modules/hr/hr_shifts.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_shifts.js'"></script>
   <script src="modules/hr/hr_schedule.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_schedule.js'"></script>
   <script src="modules/reports/reports.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/reports/reports.js'"></script>
   <script src="modules/reports/reports_plus.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/reports/reports_plus.js'"></script>
@@ -147,6 +148,7 @@
   <script src="modules/admin/userform.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/userform.js'"></script>
   <script src="modules/documents/documents.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/documents/documents.js'"></script>
   <script src="modules/admin/backupcard.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/backupcard.js'"></script>
+  <script src="modules/admin/updatecenter.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/updatecenter.js'"></script>
   <script src="modules/admin/accounts.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/accounts.js'"></script>
   <script src="modules/admin/admin.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/admin.js'"></script>
   <script src="modules/admin/permissions.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/permissions.js'"></script>
@@ -163,33 +165,25 @@
   <script src="modules/records/trace.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/trace.js'"></script>
   <script src="ui/dialog.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/dialog.js'"></script>
   <script src="core/errorboundary.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/errorboundary.js'"></script>
+  <script src="core/ota.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/ota.js'"></script>
   <script src="core/boot.js?v=59.0" onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/boot.js'"></script>
 
   <!-- Service Worker -->
   <script>
-    if('serviceWorker' in navigator){
-      // Có bản mới → hiện thanh thông báo, người dùng bấm "Tải lại" khi sẵn sàng (không ngắt ngang lúc đang nhập liệu).
-      function showUpdateBar(reg){
-        if(document.getElementById('upd-bar')) return;
-        var b=document.createElement('div'); b.id='upd-bar';
-        b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:10000;background:#0B2A4A;color:#fff;padding:10px 14px;border-radius:8px;font:600 13px system-ui,sans-serif;display:flex;gap:12px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.3)';
-        b.innerHTML='<span>Có phiên bản mới của AOMAGA MES.</span>';
-        var btn=document.createElement('button'); btn.textContent='Tải lại';
-        btn.style.cssText='background:#C8101A;color:#fff;border:0;border-radius:6px;padding:6px 12px;font:700 13px system-ui,sans-serif;cursor:pointer';
-        btn.onclick=function(){ if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'}); else location.reload(); };
-        b.appendChild(btn); document.body.appendChild(b);
-      }
+    /* Trình duyệt/PWA: bản mới tải ngầm vào cache; chỉ kích hoạt khi an toàn (core/ota.js quyết định). Windows/Android không dùng Service Worker (lớp native lo việc cập nhật). */
+    if('serviceWorker' in navigator && (!window.AMG_NATIVE || window.AMG_NATIVE.platform==='web')){
       navigator.serviceWorker.register('sw.js').then(function(reg){
-        if(reg.waiting && navigator.serviceWorker.controller) showUpdateBar(reg);
+        if(window.AMG_OTA && reg.waiting && navigator.serviceWorker.controller) window.AMG_OTA.onSwWaiting(reg); else if(window.AMG_OTA) window.AMG_OTA.onSwWaiting(reg);
         reg.addEventListener('updatefound',function(){
           var nw=reg.installing; if(!nw) return;
           nw.addEventListener('statechange',function(){
-            if(nw.state==='installed' && navigator.serviceWorker.controller) showUpdateBar(reg);
+            if(nw.state==='installed' && navigator.serviceWorker.controller && window.AMG_OTA) window.AMG_OTA.onSwWaiting(reg);
           });
         });
       }).catch(function(){});
       var reloaded=false, hadCtl=!!navigator.serviceWorker.controller;
-      navigator.serviceWorker.addEventListener('controllerchange',function(){ if(!hadCtl){ hadCtl=true; return; } if(reloaded) return; reloaded=true; location.reload(); });
+      /* v61: bản mới chỉ nạp lại trang khi AN TOÀN (không có hộp thoại/ô đang nhập/thay đổi chưa gửi). Không an toàn → chờ, kiểm tra lại mỗi 5 giây; không bao giờ nạp lại giữa lúc đang thao tác. */
+      navigator.serviceWorker.addEventListener('controllerchange',function(){ if(!hadCtl){ hadCtl=true; return; } if(reloaded) return; reloaded=true; var go=function(){ var safe=!window.AMG_OTA||!window.AMG_OTA.isSafe||window.AMG_OTA.isSafe().safe; if(safe) location.reload(); else setTimeout(go,5000); }; go(); });
     }
   </script>
 </body>

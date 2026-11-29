@@ -263,7 +263,7 @@ function AdminPage({
     danger: true,
     onClick: () => handleDelete(u),
     title: "Xóa"
-  }))))))), /*#__PURE__*/React.createElement(BackupCard, null), /*#__PURE__*/React.createElement(SectionHeading, {
+  }))))))), /*#__PURE__*/React.createElement(UpdateCenterCard, null), /*#__PURE__*/React.createElement(BackupCard, null), /*#__PURE__*/React.createElement(DeletedOrdersCard, null), /*#__PURE__*/React.createElement(SectionHeading, {
     eyebrow: "Dữ liệu hệ thống",
     title: "Nhập dữ liệu mẫu vào mục trống",
     icon: RefreshCw,

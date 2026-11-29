@@ -1,0 +1,5 @@
+{
+  "_ghi_chu": "baseUrl = địa chỉ HTTPS (kết thúc bằng /) nơi GitHub Actions đăng các bản phát hành, ví dụ https://TEN-TAI-KHOAN.github.io/TEN-REPO/ota/ . Để trống: CI tự điền theo repo (biến AMG_OTA_BASE_URL). Bản EXE/APK build mà không có baseUrl hoặc khoá công khai sẽ KHÔNG bật cập nhật từ xa.",
+  "baseUrl": "",
+  "channel": "stable"
+}

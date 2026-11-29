@@ -72,6 +72,8 @@ async function amgUpdateAccount(p, existingUsers) {
     patch.pwHash = await sha256Hex("amg:" + ex.username + ":" + p.password);
   }
   await db.collection(FS.users).doc(ex.uid || ex.id).set(patch, { merge: true });
+  // v61: khóa tài khoản hoặc đổi mật khẩu → thu hồi mọi phiên đăng nhập đã lưu của tài khoản đó
+  if ((p.disabled && !ex.disabled) || p.password) await amgSessionsRevokeUser(ex.username);
 }
 async function amgDeleteAccount(username, existingUsers) {
   amgAccountRequireRoot();
@@ -81,6 +83,7 @@ async function amgDeleteAccount(username, existingUsers) {
   if (ex.username === me.username) throw new Error("Không thể xóa tài khoản đang đăng nhập.");
   if (ex.role === "admin" && (existingUsers || []).filter(u => u.role === "admin").length <= 1) throw new Error("Phải còn ít nhất một Admin.");
   await db.collection(FS.users).doc(ex.uid || ex.id).delete();
+  await amgSessionsRevokeUser(ex.username); // v61
 }
 function amgLegacyAccountsIn(users) {
   return (users || []).filter(u => u.role !== "admin" && AMG_LEGACY_TEAM_ACCOUNTS.indexOf(String(u.username || "").toLowerCase()) > -1);

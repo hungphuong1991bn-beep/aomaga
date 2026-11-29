@@ -2,7 +2,7 @@
    - Mã ứng dụng (cùng nguồn): MẠNG TRƯỚC, cache dự phòng khi mất mạng → người dùng luôn nhận bản mới nhất khi có mạng.
    - Thư viện CDN (đã ghim đúng phiên bản): cache trước.
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ người dùng bấm "Tải lại" trên thanh thông báo. */
-const V = 'mes-v59-dong-bo-an-toan'; // đổi tên khi có bản mới để trình duyệt/TV tải lại toàn bộ mã
+const V = 'mes-v62-nhan-su-ca-lam'; // đổi tên khi có bản mới để trình duyệt/TV tải lại toàn bộ mã
 const CDN = [
   'https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js',
   'https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js',
@@ -62,6 +62,7 @@ const APP = [
   './modules/hr/hr.js',
   './modules/hr/hr_people.js',
   './modules/hr/hr_attendance.js',
+  './modules/hr/hr_shifts.js',
   './modules/hr/hr_schedule.js',
   './modules/reports/reports.js',
   './modules/reports/reports_plus.js',
@@ -69,6 +70,7 @@ const APP = [
   './modules/admin/userform.js',
   './modules/documents/documents.js',
   './modules/admin/backupcard.js',
+  './modules/admin/updatecenter.js',
   './modules/admin/accounts.js',
   './modules/admin/admin.js',
   './modules/admin/permissions.js',
@@ -85,17 +87,18 @@ const APP = [
   './modules/records/trace.js',
   './ui/dialog.js',
   './core/errorboundary.js',
+  './core/ota.js',
   './core/boot.js'
 ];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(V).then(c => Promise.allSettled([
     ...CDN.map(u => c.add(u).catch(() => {})),
-    ...APP.map(u => c.add(u + (u.endsWith('.js') ? '?v=55' : '')).catch(() => {})),
+    ...APP.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})),
   ]))
 ));
 self.addEventListener('message', e => {
-  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting();
+  if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); // chỉ do core/ota.js gửi khi đã an toàn dữ liệu
 });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k))))
@@ -112,10 +115,10 @@ self.addEventListener('fetch', e => {
   if (sameOrigin) {
     // mạng trước, cache dự phòng
     e.respondWith(
-      fetch(req).then(r => {
+      fetch(req, { cache: 'no-cache' }).then(r => {
         if (r && r.ok) { const copy = r.clone(); caches.open(V).then(c => c.put(req, copy)).catch(() => {}); }
         return r;
-      }).catch(() => caches.match(req).then(c => c || new Response('', { status: 503 })))
+      }).catch(() => caches.match(req, { ignoreSearch: true }).then(c => c || new Response('', { status: 503 })))
     );
   } else {
     // thư viện CDN: cache trước

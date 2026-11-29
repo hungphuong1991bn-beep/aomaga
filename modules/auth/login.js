@@ -7,7 +7,7 @@ function LoginScreen({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(() => { const m = window.__AMG_LOGOUT_NOTICE || ""; window.__AMG_LOGOUT_NOTICE = ""; return m; }); // v61: lý do bị thoát phiên (khóa/thu hồi)
   const [busy, setBusy] = useState(false);
   async function handleSubmit() {
     setErr("");

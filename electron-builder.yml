@@ -9,6 +9,8 @@ asar: true
 files:
   - electron/**
   - www/**
+  - ota/ota-core.js
+  - ota/node-platform.js
   - package.json
   - "!**/*.map"
 win:

@@ -48,6 +48,7 @@ function amgMergeOrderEdit(cur, updated, baseEditor, user) {
 function OrderEditor({ mode, order, orders, runs, machines, onSave, onClose }) {
   const { askConfirm } = useDialog();
   const isNew = mode === "add";
+  const remoteChange = useRemoteDocNotice("orders", isNew ? null : order.id, !isNew); // v61: báo khi thiết bị khác đổi/xóa đơn đang sửa
   const myRuns = isNew ? [] : amgRunsOfOrder(runs, order.id);
   const openRuns = myRuns.filter(amgIsOpenRun);
   const hasOutput = !isNew && STAGES.some(s => amgStageDone(order, s.key) > 0);
@@ -125,6 +126,7 @@ function OrderEditor({ mode, order, orders, runs, machines, onSave, onClose }) {
   }
   return rkh(Modal, { title: isNew ? "Thêm đơn hàng mới" : `Sửa đơn ${amgOrderLabel(order)}`, onClose, width: 760 },
     !isNew && (openRuns.length > 0 || hasOutput) && rkh(AmgNotice, { tone: "warn" }, `⚠ ${openRuns.length > 0 ? `Đơn đang được phân máy (${myRuns.filter(r => r.productionStatus !== "cancelled").length} lệnh)` : ""}${openRuns.length > 0 && hasOutput ? " và " : ""}${hasOutput ? "đã có sản lượng" : ""}. Dữ liệu sản xuất đã ghi nhận không bị xóa; công đoạn đã chạy bị khóa không cho bỏ chọn.`),
+    !isNew && remoteChange && rkh(AmgNotice, { tone: remoteChange.deleted ? "err" : "warn" }, remoteChange.deleted ? "⚠ Đơn này vừa bị xóa từ thiết bị khác. Nội dung bạn nhập được giữ nguyên nhưng không thể lưu vào đơn đã xóa." : `⚠ Đơn này vừa được cập nhật từ thiết bị khác${remoteChange.by ? " (" + remoteChange.by + ")" : ""}. Nội dung bạn đang nhập được GIỮ NGUYÊN, không bị ghi đè. Khi lưu, hệ thống ghép từng trường và báo nếu trùng với thay đổi của người kia.`),
     !isNew && order.status === "completed" && rkh(AmgNotice, { tone: "err" }, "Đơn đã hoàn thành. Mở lại đơn ở tab Đơn hàng hoàn thành trước khi đổi quy trình."),
     sectionTitle("1. Thông tin đơn hàng"),
     rkh("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "0 14px" } },

@@ -44,6 +44,7 @@ function AppInner() {
     setTheme(next);
   }
   const [activeTab, setActiveTab] = useState("dashboard");
+  window.__AMG_TAB = activeTab; // cập nhật từ xa (core/ota.js) giữ lại tab đang xem
   // Tìm kiếm toàn hệ thống / liên kết nhanh: chuyển tab + đặt "tiêu điểm" cho trang đích; nonce buộc trang đích dựng lại để đọc tiêu điểm kể cả khi đang ở đúng tab đó
   const [navNonce, setNavNonce] = useState(0);
   const navigateFocus = (tab, focus) => { window.__AMG_FOCUS = focus ? Object.assign({ tab }, focus) : null; setActiveTab(tab); setNavNonce(n => n + 1); setMobileNavOpen(false); };
@@ -109,10 +110,46 @@ function AppInner() {
     return () => clearInterval(t);
   }, [data.ready, currentUser]); // eslint-disable-line
 
-  if (!data.ready) return /*#__PURE__*/React.createElement(LoadingScreen, null);
+  // Cập nhật từ xa vừa đổi phiên bản: khôi phục phiên đăng nhập (không bắt đăng nhập lại). Chỉ dùng phiếu trao tay ngắn hạn do core/ota.js tạo ngay trước khi tải lại.
+  useEffect(() => {
+    if (!data.ready || currentUser) return;
+    const h = window.AMG_OTA && window.AMG_OTA.takeHandoff ? window.AMG_OTA.takeHandoff() : null;
+    if (!h) return;
+    const u = (data.users || []).find(x => String(x.username || "").toLowerCase() === String(h.u || "").toLowerCase() && !x.disabled);
+    if (u) { const { pwHash, ...p } = u; setCurrentUser(p); if (h.tab) setActiveTab(h.tab); }
+  }, [data.ready]); // eslint-disable-line
+  // v61 — ĐĂNG NHẬP MỘT LẦN: khôi phục phiên đã lưu (mã phiên, không phải mật khẩu) ngay khi dữ liệu sẵn sàng; không có phiên hợp lệ mới hiện màn đăng nhập.
+  const [restoring, setRestoring] = useState(true);
+  useEffect(() => {
+    if (!data.ready || currentUser || !restoring) return;
+    let alive = true;
+    (async () => {
+      let r = {};
+      try { r = await amgSessionRestore(data.users); } catch (e) { r = {}; }
+      if (!alive) return;
+      if (r.profile) setCurrentUser(r.profile); else if (r.message) window.__AMG_LOGOUT_NOTICE = r.message;
+      setRestoring(false);
+    })();
+    return () => { alive = false; };
+  }, [data.ready]); // eslint-disable-line
+  // Theo dõi tài khoản đang dùng: khóa/xóa (đã được MÁY CHỦ xác nhận) → thoát có thông báo; đổi vai trò/họ tên/tổ → cập nhật quyền ngay, không bắt đăng nhập lại.
+  const endSession = React.useCallback(msg => { window.__AMG_LOGOUT_NOTICE = msg || ""; setCurrentUser(null); }, []);
+  useEffect(() => {
+    if (!currentUser || !data.ready) return;
+    const me = (data.users || []).find(u => String(u.username || "").toLowerCase() === String(currentUser.username || "").toLowerCase());
+    const confirmed = window.__rtdbServerConfirmed ? window.__rtdbServerConfirmed() : true;
+    if (me && me.disabled && confirmed) { amgSessionEnd(); endSession("Tài khoản đã bị khóa. Liên hệ Admin."); return; }
+    if (!me && confirmed && (data.users || []).length > 0) { amgSessionEnd(); endSession("Tài khoản không còn tồn tại. Liên hệ Admin."); return; }
+    if (me && (me.role !== currentUser.role || (me.team || "") !== (currentUser.team || "") || (me.fullName || "") !== (currentUser.fullName || ""))) setCurrentUser(Object.assign({}, currentUser, { role: me.role, team: me.team, fullName: me.fullName }));
+  }, [data.users, data.ready, currentUser]); // eslint-disable-line
+  useEffect(() => {
+    if (!currentUser) return;
+    return amgSessionWatch(endSession);
+  }, [currentUser && currentUser.username]); // eslint-disable-line
+  if (!data.ready || (restoring && !currentUser)) return /*#__PURE__*/React.createElement(LoadingScreen, null);
   if (!currentUser) return /*#__PURE__*/React.createElement(LoginScreen, {
     users: data.users,
-    onLogin: setCurrentUser,
+    onLogin: async p => { try { await amgSessionCreate(p.username); } catch (e) {} setCurrentUser(p); },
     storageError: data.storageError
   });
   // v46: 3 vai trò. isRoot = Admin (lập tài khoản, phân quyền). isAdmin giữ tên cũ nhưng nay = Admin HOẶC Quản đốc
@@ -304,7 +341,9 @@ function AppInner() {
     // Không xóa đơn đã có lệnh máy: xóa đơn sẽ để lại lệnh mồ côi giữ khóa máy và làm mất lịch sử sản xuất
     const rr = amgRunsOfOrder(flow.runs, id);
     if (rr.length) throw new Error(`Đơn ${id} đã có ${rr.length} lệnh máy (${rr.slice(0, 4).map(r => r.machineId).join(", ")}) nên không thể xóa để bảo toàn lịch sử sản xuất.`);
-    await db.collection(FS.orders).doc(id).delete();
+    // v60: ghi dấu xóa (tombstone) cùng lượt ghi nguyên tử, rồi CHỜ máy chủ xác nhận. Chưa xác nhận → ném lỗi (không báo "đã xóa", không ghi nhật ký "đã xóa").
+    await db.collection(FS.orders).doc(id).delete({ reason: "Xóa từ danh sách đơn hàng", kind: "delete" });
+    await db.confirmDeleted(FS.orders, [id]);
     audit("order_delete", `Xóa đơn hàng: ${o?.customer || id} / ${o?.spec || ""}`, id);
   }
   async function handleBulkDeleteOrders(ids) {
@@ -316,9 +355,10 @@ function AppInner() {
     const removed = baseOrders.filter(o => ids.includes(o.id));
     for (let i = 0; i < ids.length; i += 200) { // mỗi lô một lượt ghi nguyên tử
       const batch = db.batch();
-      ids.slice(i, i + 200).forEach(id => batch.delete(db.collection(FS.orders).doc(id)));
+      ids.slice(i, i + 200).forEach(id => batch.delete(db.collection(FS.orders).doc(id), { reason: "Xóa nhiều đơn từ danh sách đơn hàng", kind: "bulk_delete" }));
       await batch.commit();
     }
+    await db.confirmDeleted(FS.orders, ids); // v60: chỉ báo thành công khi máy chủ đã xác nhận (đơn biến mất + có dấu xóa)
     const preview = removed.slice(0, 5).map(o => `${o.customer || "—"}/${o.spec || ""}`).join(", ");
     audit("order_delete", `Xóa ${ids.length} đơn hàng cùng lúc: ${preview}${removed.length > 5 ? "…" : ""}`);
   }
@@ -544,10 +584,15 @@ function AppInner() {
   async function handleResetSeedData() {
     // v45: CHỈ nhập dữ liệu mẫu vào những mục đang hoàn toàn trống.
     // Không xóa, không ghi đè bản ghi nào đang có.
+    if (!amgIsRoot(currentUser)) throw new Error("Chỉ Admin được nhập dữ liệu mẫu.");
+    // v60: không bao giờ nhập lại đơn đã có dấu xóa trên máy chủ (đọc dấu xóa mới nhất, không tin màn hình)
+    const deadIds = new Set((await db.collection(FS.tombstones).get()).docs.map(d => d.data()).filter(t => t && t.status === "deleted").map(t => t.id));
     const batch = db.batch();
     const added = [];
-    const fill = (label, existing, items, col) => {
+    const fill = (label, existing, items0, col) => {
       if ((existing || []).length > 0) return;
+      const items = col === FS.orders ? items0.filter(it => !deadIds.has(it.id)) : items0;
+      if (!items.length) return;
       items.forEach(it => batch.set(db.collection(col).doc(it.id), it));
       added.push(`${label}: ${items.length}`);
     };
@@ -628,7 +673,7 @@ function AppInner() {
     className: "pulse-dot"
   }), "Chế độ trình chiếu tự động — ", pageTitles[activeTab], " · Chạm màn hình để thoát"), /*#__PURE__*/React.createElement(TopBar, {
     currentUser: currentUser,
-    onLogout: () => setCurrentUser(null),
+    onLogout: () => { amgSessionEnd(); setCurrentUser(null); },
     pageTitle: pageTitles[activeTab],
     groupLabel: navMeta.group,
     onRefresh: data.refreshAll,

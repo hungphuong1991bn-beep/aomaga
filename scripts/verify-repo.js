@@ -61,7 +61,7 @@ ok('S2. .gitignore chặn keystore, apk, dist, www', ['*.jks', '*.keystore', '*.
 const idx = rd('index.html');
 ok('P1. index.html gốc vẫn dùng CDN + Service Worker, KHÔNG chứa mã native', /cdn\.jsdelivr\.net\/npm\/react@18\.2\.0/.test(idx) && /serviceWorker\.register\('sw\.js'\)/.test(idx) && !/native-bridge|Content-Security-Policy/.test(idx));
 ok('P2. manifest.json + sw.js còn nguyên; có .nojekyll', exists('manifest.json') && exists('sw.js') && exists('.nojekyll'));
-ok('P3. Mọi thư viện CDN trong index.html đã khai báo trong prepare-www', ['react@18.2.0', 'react-dom@18.2.0', 'prop-types@15.8.1', 'recharts@2.8.0', 'xlsx@0.18.5'].every(v => idx.includes(v) && rd('scripts/prepare-www.js').includes(v)));
+ok('P3. Mọi thư viện CDN trong index.html đã khai báo trong scripts/lib/build-web.js', ['react@18.2.0', 'react-dom@18.2.0', 'prop-types@15.8.1', 'recharts@2.8.0', 'xlsx@0.18.5'].every(v => idx.includes(v) && rd('scripts/lib/build-web.js').includes(v)));
 
 /* --- Workflow --- */
 const wf = {}; for (const f of fs.readdirSync(path.join(ROOT, '.github/workflows'))) wf[f] = YAML.parse(rd('.github/workflows/' + f));
@@ -71,15 +71,39 @@ const jobs = rel ? Object.values(rel.jobs) : [];
 ok('G2. Build EXE trên windows-latest, APK trên ubuntu-latest', jobs.some(j => j['runs-on'] === 'windows-latest') && jobs.some(j => j['runs-on'] === 'ubuntu-latest'));
 ok('G3. Release chỉ chạy sau khi kiểm thử + build xong', rel && rel.jobs.release && [].concat(rel.jobs.release.needs).length >= 2);
 ok('G4. ci.yml chạy kiểm thử trên push/pull_request', ci && 'push' in ci.on && 'pull_request' in ci.on);
-const wfText = Object.keys(wf).map(f => rd('.github/workflows/' + f)).join('\n');
-ok('G5. Workflow không in bí mật ra log (không echo secrets)', !/echo\s+.*\$\{\{\s*secrets\./.test(wfText));
+const wfAll = Object.keys(wf).map(f => rd(".github/workflows/" + f)).join("\n");
+ok('G5. Workflow không in bí mật ra log (không echo secrets)', !/echo\s+.*\$\{\{\s*secrets\./.test(wfAll));
 ok('G6. Quyền mặc định chỉ đọc; contents: write chỉ ở job release', rel && rel.permissions.contents === 'read' && rel.jobs.release.permissions.contents === 'write' && Object.entries(rel.jobs).every(([k, j]) => k === 'release' || !j.permissions));
-const npmRuns = [...wfText.matchAll(/npm run ([\w:-]+)/g)].map(m => m[1]);
+const npmRuns = [...wfAll.matchAll(/npm run ([\w:-]+)/g)].map(m => m[1]);
 ok('G7. Mọi "npm run" trong workflow tồn tại trong package.json', npmRuns.every(s => pkg.scripts[s]), npmRuns.filter(s => !pkg.scripts[s]).join(','));
 
 /* --- Cú pháp --- */
 const jsFiles = ['electron/main.js', 'electron/preload.js', 'native/native-bridge.js', ...fs.readdirSync(path.join(ROOT, 'scripts')).filter(f => f.endsWith('.js')).map(f => 'scripts/' + f)];
 let synErr = ''; jsFiles.forEach(f => { try { cp.execFileSync(process.execPath, ['--check', path.join(ROOT, f)], { stdio: 'pipe' }); } catch (e) { synErr += f + ' '; } });
 ok('X1. Cú pháp JS của electron/native/scripts', !synErr, synErr);
+
+
+/* --- Cập nhật từ xa (OTA) --- */
+const crypto = require('crypto');
+ok('O1. Có lõi OTA, bộ chuyển đổi Node/Android, dựng/ký/đăng/kiểm tra sau đăng', ['ota/ota-core.js', 'ota/node-platform.js', 'native/ota-android.js', 'electron/ota.js', 'core/ota.js', 'modules/admin/updatecenter.js', 'scripts/lib/build-web.js', 'scripts/ota/build-release.js', 'scripts/ota/publish.js', 'scripts/ota/sign.js', 'scripts/ota/verify-live.js', 'scripts/ota/keygen.js'].every(exists));
+let pubOk = true, pubMsg = '';
+if (exists('ota/ota-public-key.pem')) { try { const k = crypto.createPublicKey(rd('ota/ota-public-key.pem')); pubOk = k.asymmetricKeyType === 'ec' && k.asymmetricKeyDetails.namedCurve === 'prime256v1'; } catch (e) { pubOk = false; pubMsg = e.message; } }
+ok('O2. Khoá công khai OTA (nếu đã tạo) hợp lệ, ECDSA P-256', pubOk, pubMsg);
+const leaked = []; (function walk(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (/^(node_modules|\.git|www|dist|dist-release)$/.test(e.name)) continue; const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (/\.(pem|key|p8|pfx|jks)$/i.test(e.name) && !/public/i.test(e.name)) leaked.push(path.relative(ROOT, p)); else if (/\.(js|json|yml|yaml|md|html)$/.test(e.name) && !/package-lock|images\.js/.test(e.name) && /-----BEGIN (EC |RSA )?PRIVATE KEY-----/.test(fs.readFileSync(p, 'utf8')) && !/verify-repo|keygen|sign\.js|kiem-thu/.test(p)) leaked.push(path.relative(ROOT, p)); } })(ROOT);
+ok('O3. Không có khoá riêng OTA trong source', leaked.length === 0, leaked.join(','));
+ok('O4. .gitignore chặn khoá riêng OTA', rd('.gitignore').includes('*private*.pem'));
+const od = wf['ota-deploy.yml'], orb = wf['ota-rollback.yml'];
+ok('O5. ota-deploy.yml chạy khi push main; đăng staging rồi mới thăng cấp stable (production); chỉ sau khi kiểm thử đạt', od && od.on.push.branches.includes('main') && od.jobs.publish.needs === 'verify' && od.jobs.promote.needs === 'publish' && od.jobs.promote.environment === 'production');
+ok('O6. Có kiểm tra như thiết bị thật (verify-live) sau khi đăng staging VÀ stable', /verify-live\.js[^\n]*staging/.test(rd('.github/workflows/ota-deploy.yml')) && /verify-live\.js[^\n]*stable/.test(rd('.github/workflows/ota-deploy.yml')));
+ok('O7. ota-rollback.yml có nút chạy tay (quay lại / thăng cấp)', orb && 'workflow_dispatch' in orb.on && orb.on.workflow_dispatch.inputs.release_id);
+const otaWfText = Object.keys(wf).map(f => rd(".github/workflows/" + f)).join("\n");
+ok('O8. Khoá ký chỉ lấy từ secrets.OTA_SIGNING_KEY, không in ra log', /secrets\.OTA_SIGNING_KEY/.test(otaWfText) && !/echo[^\n]*OTA_SIGNING_KEY/.test(otaWfText.replace(/\[ -n "\$OTA_SIGNING_KEY" \][^\n]*/g, '')));
+ok('O9. Quyền workflow OTA: mặc định chỉ đọc; contents: write chỉ ở job đăng/thăng cấp/quay lại', od.permissions.contents === 'read' && od.jobs.verify.permissions === undefined && od.jobs.publish.permissions.contents === 'write');
+const pre = rd('electron/preload.js');
+ok('O10. Preload Electron chỉ lộ các lệnh OTA cố định (không lộ ipcRenderer/Node)', /amg:ota:state/.test(pre) && !/expose[^;]*ipcRenderer\s*[,}]/.test(pre) && !/require\('fs'\)|child_process/.test(pre));
+ok('O11. Tiến trình chính chỉ nhận lệnh OTA từ giao diện app://aomaga/', /senderFrame\.url\.startsWith\('app:\/\/aomaga\//.test(main));
+const bw = rd('scripts/lib/build-web.js');
+ok('O12. CSP của bản phát hành: không unsafe-eval, không cho tải script ngoài', !/unsafe-eval/.test(bw) && /script-src 'self' 'unsafe-inline'/.test(bw));
+ok('O13. electron-builder đóng gói lõi OTA; electron-updater chỉ dùng cho bộ cài (không cập nhật giao diện)', eb.files.includes('ota/ota-core.js') && eb.files.includes('ota/node-platform.js') && /Cập nhật: electron-updater|bộ cài/.test(main));
 
 console.log(`\n${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);

@@ -1,7 +1,7 @@
 {
   "name": "aomaga-mes",
   "productName": "AOMAGA MES",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "AOMAGA MES - Phần mềm quản lý sản xuất (Web, Windows, Android)",
   "private": true,
   "author": "AOMAGA VIỆT NAM",
@@ -15,7 +15,11 @@
     "dist:win": "npm run prepare:www && electron-builder --win nsis --x64 --publish never",
     "android:sync": "npm run prepare:www && cap sync android",
     "android:release": "npm run android:sync && cd android && ./gradlew assembleRelease",
-    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "android:debug": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "ota:keygen": "node scripts/ota/keygen.js",
+    "ota:build": "node scripts/ota/build-release.js",
+    "ota:verify-live": "node scripts/ota/verify-live.js",
+    "test:ota-electron": "cd docs/kiem-thu && APP_DIR=\"$PWD/../..\" NODE_PATH=\"$PWD/../../node_modules\" node e2e_ota_electron.js"
   },
   "dependencies": {
     "electron-updater": "6.3.9"

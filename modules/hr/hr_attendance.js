@@ -80,8 +80,8 @@ function AtDetailModal({ s, flags, date, canMark, onClose, onSave }) {
   return rkh(Modal, { title: `Chi tiết điểm danh — ${s.name}`, onClose, width: 460 },
     rkh("div", { style: { fontSize: FZ(13), color: COLORS.textDim, marginBottom: 10 } }, `${s.code || "—"} · ${amgFmtDate(date)}`),
     rkh("div", { className: "hr-form" },
-      rkh(Field, { label: "Giờ vào" }, rkh("input", { className: "mes-input", type: "time", value: tin, onChange: e => setTin(e.target.value) })),
-      rkh(Field, { label: "Giờ ra" }, rkh("input", { className: "mes-input", type: "time", value: tout, onChange: e => setTout(e.target.value) }))),
+      rkh(Field, { label: "Giờ vào" }, rkh(AmgTime24, { value: tin, onChange: setTin, label: "Giờ vào", optional: true })),
+      rkh(Field, { label: "Giờ ra" }, rkh(AmgTime24, { value: tout, onChange: setTout, label: "Giờ ra", optional: true }))),
     rkh("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginBottom: 8 } }, "Tổng thời gian: " + amgAtHoursText(mins) + " (giờ ra nhỏ hơn giờ vào được hiểu là qua nửa đêm)"),
     rkh(Field, { label: "Ghi chú" }, rkh("textarea", { className: "mes-input", rows: 3, maxLength: 200, value: note, onChange: e => setNote(e.target.value) })),
     err && rkh("div", { className: "hr-err", role: "alert" }, err),
@@ -174,7 +174,7 @@ function HrAtDay({ staff, attendance, extra, sched, canMark, onMutate }) {
     const targets = rows.filter(s => { const e = schedOf(s.id); const f = day[s.id]; return e && AMG_SC_TYPES[e.shift].work && !(f && (f.caNgay || f.caDem || f.nghiPhep || f.nghiKhongPhep)); });
     if (!targets.length) { await showAlert("Không có ai cần điền: mọi người có ca làm theo lịch trong danh sách đang lọc đều đã có ca hoặc ghi nghỉ."); return; }
     if (!(await askConfirm(`Điền ca theo lịch làm việc cho ${targets.length} người ngày ${amgFmtDate(date)}?\nLịch “Ca ngày” → Ca Ngày, “Ca đêm” → Ca Đêm. Người đã có ca hoặc đã ghi nghỉ không bị thay đổi.`, { confirmLabel: "Điền theo lịch" }))) return;
-    run(d => { targets.forEach(s => { const cur = Object.assign({}, d[s.id] || {}); cur[schedOf(s.id).shift === "dem" ? "caDem" : "caNgay"] = true; d[s.id] = cur; }); return d; }, `Điền điểm danh theo lịch làm việc: ${targets.length} người`);
+    run(d => { targets.forEach(s => { const cur = Object.assign({}, d[s.id] || {}); cur[(AMG_SC_TYPES[schedOf(s.id).shift] || {}).kind === "dem" || schedOf(s.id).shift === "dem" ? "caDem" : "caNgay"] = true; d[s.id] = cur; }); return d; }, `Điền điểm danh theo lịch làm việc: ${targets.length} người`);
   };
   const sel = (v, set, all, opts, label) => rkh("select", { className: "mes-input", "aria-label": label, value: v, onChange: e => set(e.target.value) }, rkh("option", { value: "all" }, all), opts.map(o => rkh("option", { key: o[0], value: o[0] }, o[1])));
   const teams = amgHrTeamOptions(staff).filter(t => staff.some(s => s.team === t)).map(t => [t, "Tổ " + t]);
