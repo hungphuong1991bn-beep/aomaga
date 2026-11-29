@@ -1,16 +1,16 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.0-7f085a8",
+  "id": "1.1.0-65e8098",
   "version": "1.1.0",
-  "build": 8,
-  "commit": "7f085a8",
-  "builtAt": "2026-11-29T02:43:49.508Z",
+  "build": 9,
+  "commit": "65e8098",
+  "builtAt": "2026-11-29T03:08:13.382Z",
   "notes": [
+    "Add files via upload",
     "Add files via upload",
     "Update .gitignore",
     "Update ci.yml",
-    "Add files via upload",
     "Add files via upload",
     "Add files via upload",
     "Add files via upload",
@@ -29,8 +29,8 @@
   "files": [
     {
       "p": "assets/images.js",
-      "h": "b03e573e80aa6908f1a8786ecad042aba7f89caa777012a548e543a0c631eb5a",
-      "s": 1207579
+      "h": "68da94bf681308d269ec3995fca680663e17523eb77e6bf501e981cd5916eb42",
+      "s": 433069
     },
     {
       "p": "core/backup.js",
@@ -174,7 +174,7 @@
     },
     {
       "p": "index.html",
-      "h": "d1b89ba25afa89743a3af4d7a434d1785d4508bef8d67d1cbcd95db91086b07c",
+      "h": "c1ca8113403c671c476f2fe57f33ff1331e91475d32603671bca0f4fe2a35392",
       "s": 29291
     },
     {
@@ -379,7 +379,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "211f76d093f381308b86fb845b77bc4c1a0d80a492995e5d14f093b7adbfc05b",
+      "h": "00d332ad0de094f355959232c5cdf38d16223cc38695e34f328471030401791f",
       "s": 504
     },
     {
@@ -389,7 +389,7 @@
     },
     {
       "p": "sw.js",
-      "h": "756d415d09ea309a773395493c37b156fe3444340cbd36b46e8fbf577a32a2c2",
+      "h": "abdc2324beef1be33adea02f6a2fa12ece6f4f80a83b2c0cf4c07717f793b98d",
       "s": 4879
     },
     {
@@ -464,7 +464,7 @@
     },
     {
       "p": "version.json",
-      "h": "272060f513fef764b12ab0e9ec5fa938f894e2b7ca7b749d06c5c633afb6be36",
+      "h": "02fa2b41cb073fd208e90c3ec2f7638b0bfebaedf4e7a2c138b92bf580b195d3",
       "s": 151
     }
   ]

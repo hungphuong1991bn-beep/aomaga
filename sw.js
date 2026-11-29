@@ -2,7 +2,7 @@
    - Mã ứng dụng (cùng nguồn): MẠNG TRƯỚC, cache dự phòng khi mất mạng → người dùng luôn nhận bản mới nhất khi có mạng.
    - Thư viện CDN (đã ghim đúng phiên bản): cache trước.
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ người dùng bấm "Tải lại" trên thanh thông báo. */
-const V = 'mes-1.1.0-7f085a8';
+const V = 'mes-1.1.0-65e8098';
 const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/
 const APP = [
   './',
