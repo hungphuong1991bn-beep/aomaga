@@ -160,9 +160,9 @@ function OrderEditor({ mode, order, orders, runs, machines, onSave, onClose }) {
 }
 
 /* ---------- Dòng đơn hàng (v63): lưới cột khi đủ rộng, thẻ dòng gọn khi hẹp (không bao giờ cuộn ngang) ----------
-   15 cột giữ nguyên. Tổng bề rộng tối thiểu ≈ 1300px + khoảng cách → bảng chỉ dùng khi vùng nội dung ≥ AMG_ORDER_WIDE_MIN; hẹp hơn tự chuyển sang thẻ (đủ mọi thông tin). */
-const AMG_ORDER_COLS = "36px minmax(118px,1.5fr) minmax(120px,1.5fr) minmax(80px,.9fr) minmax(64px,.7fr) minmax(56px,.6fr) minmax(96px,1.1fr) minmax(84px,.9fr) minmax(92px,1fr) minmax(68px,.7fr) minmax(84px,.85fr) minmax(104px,1fr) minmax(88px,.8fr) minmax(104px,1fr) minmax(108px,.9fr)";
-const AMG_ORDER_WIDE_MIN = 1440;
+   v66: còn 13 cột (bỏ "Công đoạn hiện tại" và "Máy đang SX" — đã có trong chi tiết đơn; thao tác gom vào menu ⋮). Tổng bề rộng tối thiểu ≈ 1100px + khoảng cách → bảng chỉ dùng khi vùng nội dung ≥ AMG_ORDER_WIDE_MIN; hẹp hơn tự chuyển sang thẻ (đủ mọi thông tin). */
+const AMG_ORDER_COLS = "34px minmax(124px,1.7fr) minmax(140px,1.9fr) minmax(54px,.55fr) minmax(88px,1fr) minmax(80px,.85fr) minmax(92px,1fr) minmax(62px,.65fr) minmax(88px,.9fr) minmax(100px,1fr) minmax(106px,.95fr) minmax(114px,1fr) 40px";
+const AMG_ORDER_WIDE_MIN = 1290;
 function amgOrderTimeOf(o) { // giờ nhận đơn (từ thời điểm tạo) — chỉ hiện khi có dữ liệu hợp lệ
   const t = o && o.createdAt ? new Date(o.createdAt) : null;
   if (!t || Number.isNaN(t.getTime())) return "";
@@ -183,9 +183,10 @@ function OrderRow({ r, no, wide, runs, isAdmin, manage, picked, onView, onEdit, 
   const prio = rkh("span", { className: "od-prio", style: { background: pm.color + "17", color: pm.color, borderColor: pm.color + "40" } }, rkh(FlagIcon, { size: 12 }), pm.label);
   const stat = rkh("div", { className: "od-flags" }, rkh("span", { className: "od-st", style: { background: sm.color + "1a", color: sm.color, borderColor: sm.color + "40" } }, sm.label), r.life.overdue && rkh("span", { className: "od-chip od-chip--over" }, "Quá hạn"), r.life.dueSoon && !r.life.overdue && rkh("span", { className: "od-chip od-chip--soon" }, "Sắp giao"));
   const prog = rkh("div", { className: "od-done" }, rkh("b", null, fmtNum(r.prog.completedQty), rkh("em", null, r.prog.pct === null ? "" : Math.round(r.prog.pct) + "%")), rkh(ProgressBar, { pct: r.prog.pct }));
-  const acts = rkh("div", { className: "od-act", onClick: e => e.stopPropagation(), style: { justifyContent: wide ? "flex-start" : "flex-end" } },
-    manage && isAdmin && rkh(Button, { size: "sm", variant: picked ? "primary" : undefined, onClick: onPick, "aria-pressed": picked }, picked ? "✓ Đã chọn" : "Chọn"),
-    rkh(Button, { size: "sm", onClick: onView }, "Xem"), isAdmin && !manage && rkh(Button, { size: "sm", onClick: onEdit }, "Sửa"), isAdmin && !manage && rkh(Button, { size: "sm", variant: "danger", onClick: onDel, title: "Xóa đơn" }, rkh(Trash2, { size: 13 })));
+  const pickable = manage && isAdmin;
+  const acts = rkh("div", { className: "od-act", onClick: e => e.stopPropagation() },
+    pickable ? rkh("button", { type: "button", className: "amg-pick" + (picked ? " amg-pick--on" : ""), onClick: onPick, "aria-pressed": picked, title: picked ? "Bỏ chọn đơn này" : "Chọn đơn này" }, rkh(CheckCircleIcon, { size: 20 })) :
+      rkh(KebabMenu, { label: "Thao tác với đơn " + (o.customer || ""), items: [{ label: "Xem chi tiết", icon: Eye, onClick: onView }, { label: "Sửa đơn", icon: Pencil, onClick: onEdit, hidden: !isAdmin }, { sep: true, hidden: !isAdmin }, { label: "Xóa đơn", icon: Trash2, onClick: onDel, danger: true, hidden: !isAdmin }] }));
   const cust = rkh("div", { style: { minWidth: 0 } }, rkh(Clamp, { text: o.customer || "—", lines: 2, className: "od-cust" }), wide && o.note ? rkh("div", { className: "od-note", title: o.note }, o.note) : null);
   const chips = rkh("div", { style: { minWidth: 0 } }, rkh(StageChips, { order: o, runs, compact: true }), !amgIsFlowOrder(o) && rkh("div", { className: "od-sub", style: { marginTop: 3 } }, "quy trình suy từ quy cách"));
   const dateOf = (v, color, sub) => rkh("div", { className: "od-date" }, rkh("b", { style: color ? { color } : undefined }, v ? amgFmtDate(v) : "—"), sub);
@@ -198,9 +199,7 @@ function OrderRow({ r, no, wide, runs, isAdmin, manage, picked, onView, onEdit, 
   if (wide) {
     return rkh("div", { className: cls, "data-order": o.id, style: Object.assign({ "--od-cols": AMG_ORDER_COLS }, rowStyle), onClick: click },
       rkh("div", { className: "od-no" }, no), cust, chips,
-      rkh("div", { "data-col": "stage", className: "od-text" }, r.curStage || "—"),
-      rkh("div", { "data-col": "machines", className: "od-text mes-mono", style: { fontSize: FZ(12), color: r.machines.length ? COLORS.green : COLORS.textFaint } }, r.machines.join(", ") || "—"),
-      rkh("div", { className: "od-text" }, o.materialCode || "—"), rkh("div", null, rkh("span", { className: "od-spec", title: String(o.spec == null ? "" : o.spec) }, String(o.spec == null ? "—" : o.spec))),
+      rkh("div", { className: "od-mat" }, o.materialCode || "—"), rkh("div", null, rkh("span", { className: "od-spec", title: String(o.spec == null ? "" : o.spec) }, String(o.spec == null ? "—" : o.spec))),
       qty, prog,
       rkh("div", { "data-col": "remain", className: "od-qty od-qty-r" }, rkh("b", null, r.remain === null ? "—" : fmtNum(r.remain))),
       orderDate, delivery, prio, stat, acts);
@@ -208,14 +207,13 @@ function OrderRow({ r, no, wide, runs, isAdmin, manage, picked, onView, onEdit, 
   return rkh("div", { className: cls + " amg-row--card od-row--card", "data-order": o.id, style: rowStyle, onClick: click },
     rkh("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" } },
       rkh("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0, flex: "1 1 200px" } }, rkh("span", { className: "od-no", style: { minWidth: 22 } }, no), cust),
-      rkh("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } }, prio, stat)),
+      rkh("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } }, prio, stat, acts)),
     chips,
     rkh("div", { className: "od-card-grid" },
       rkh(KV, { label: "Nguyên liệu" }, o.materialCode || "—"), rkh(KV, { label: "Quy cách" }, rkh("span", { className: "od-spec" }, String(o.spec == null ? "—" : o.spec))),
-      rkh(KV, { label: "Số lượng" }, qty), rkh(KV, { label: "Đã sản xuất" }, prog), rkh(KV, { label: "Còn lại" }, rkh("span", { className: "mes-mono" }, r.remain === null ? "—" : fmtNum(r.remain) + " " + unit)), rkh(KV, { label: "Công đoạn hiện tại" }, r.curStage || "—"), rkh(KV, { label: "Máy đang sản xuất" }, rkh("span", { className: "mes-mono" }, r.machines.join(", ") || "—")),
+      rkh(KV, { label: "Số lượng" }, qty), rkh(KV, { label: "Đã sản xuất" }, prog), rkh(KV, { label: "Còn lại" }, rkh("span", { className: "mes-mono" }, r.remain === null ? "—" : fmtNum(r.remain) + " " + unit)),
       rkh(KV, { label: "Ngày nhận" }, orderDate), rkh(KV, { label: "Ngày giao" }, delivery)),
-    o.note && rkh(KV, { label: "Ghi chú" }, rkh(Clamp, { text: o.note, lines: 2, style: { fontWeight: 500, color: COLORS.textDim } })),
-    acts);
+    o.note && rkh(KV, { label: "Ghi chú" }, rkh(Clamp, { text: o.note, lines: 2, style: { fontWeight: 500, color: COLORS.textDim } })));
 }
 
 /* ---------- Xóa đơn kể cả đang sản xuất (v53 — chỉ Admin) ---------- */
@@ -283,7 +281,7 @@ function OrdersPage({ orders, runs, entries, machines, auditLog, isAdmin, curren
   const [manage, setManage] = useState(false); // chế độ quản lý: chọn nhiều để xóa — KHÔNG còn checkbox cạnh STT
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20);
   const [boxRef, boxW] = useBoxWidth();
-  const wide = !boxW || boxW >= AMG_ORDER_WIDE_MIN; // 15 cột cần ≥ ~1430px (đã gồm khoảng cách); hẹp hơn thì tự chuyển sang thẻ dòng (đủ mọi thông tin, không cuộn ngang, không mất cột)
+  const wide = !boxW || boxW >= AMG_ORDER_WIDE_MIN; // 13 cột cần ≥ ~1280px (đã gồm khoảng cách); hẹp hơn thì tự chuyển sang thẻ dòng (đủ mọi thông tin, không cuộn ngang, không mất cột)
   const rs = runs || [];
   const rows = useMemo(() => orders.map(o => {
     const n = normalizeOrderStages(o);
@@ -309,7 +307,7 @@ function OrdersPage({ orders, runs, entries, machines, auditLog, isAdmin, curren
     return [o.customer, o.spec, o.materialCode, o.note, r.route.map(amgStageLabel).join(" "), amgPriorityMeta(o.priority).label, amgOrderStatusMeta(r.life.key).label, o.quantity, o.orderDate, o.deliveryDate].some(v => String(v ?? "").toLowerCase().includes(t));
   });
   const SORTERS = {
-    customer: r => String(r.o.customer || ""), stage: r => r.curStage || "", machines: r => r.machines.join(","), mat: r => String(r.o.materialCode || ""), spec: r => String(r.o.spec == null ? "" : r.o.spec),
+    customer: r => String(r.o.customer || ""), mat: r => String(r.o.materialCode || ""), spec: r => String(r.o.spec == null ? "" : r.o.spec),
     qty: r => Number(r.o.quantity) || 0, done: r => r.prog.completedQty || 0, remain: r => (r.remain === null ? -1 : r.remain), od: r => String(r.o.orderDate || ""), dd: r => String(r.o.deliveryDate || "9999-99-99"),
     prio: r => amgPriorityMeta(r.o.priority).rank, st: r => (r.life.overdue ? 0 : r.life.dueSoon ? 1 : 2) * 10 + ["producing", "waiting", "new"].indexOf(r.life.key)
   };
@@ -402,7 +400,7 @@ function OrdersPage({ orders, runs, entries, machines, auditLog, isAdmin, curren
     rkh("div", { className: "mes-card", ref: boxRef, style: { overflow: "hidden", borderTop: `4px solid ${COLORS.copper}` } },
       list.length === 0 ? rkh(EmptyState, { title: orders.length === 0 ? "Chưa có dữ liệu đơn hàng" : "Không tìm thấy đơn hàng phù hợp", hint: orders.length === 0 ? "Danh sách đơn hàng trống — có thể dữ liệu chưa được nạp đầy đủ." : undefined, action: isAdmin && orders.length === 0 && rkh(Button, { variant: "primary", onClick: onRestoreSeed }, rkh(RefreshCw, { size: 14 }), " Khôi phục đơn hàng mẫu") }) :
         rkh("div", null,
-          wide && rkh("div", { className: "amg-hdr od-hdr", style: { "--od-cols": AMG_ORDER_COLS } }, [["STT", ""], ["Khách hàng", "customer"], ["Quy trình", ""], ["Công đoạn hiện tại", "stage"], ["Máy đang SX", "machines"], ["Vật liệu", "mat"], ["Quy cách", "spec"], ["SL đặt", "qty"], ["Đã sản xuất", "done"], ["Còn lại", "remain"], ["Ngày nhận", "od"], ["Ngày giao", "dd"], ["Ưu tiên", "prio"], ["Trạng thái / cảnh báo", "st"], ["Thao tác", ""]].map(([h, k], i) => rkh("div", { key: h, style: { textAlign: [7, 9].indexOf(i) > -1 ? "right" : "left" } }, k ? rkh("button", { type: "button", "data-sort": k, onClick: () => setSort(p => (p.key === k ? { key: k, dir: -p.dir } : { key: k, dir: 1 })), title: "Sắp xếp theo " + h, style: { all: "unset", cursor: "pointer", fontWeight: "inherit", display: "inline-flex", gap: 3, alignItems: "center" } }, h, sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : "") : h))),
+          wide && rkh("div", { className: "amg-hdr od-hdr", style: { "--od-cols": AMG_ORDER_COLS } }, [["STT", ""], ["Khách hàng", "customer"], ["Quy trình", ""], ["Vật liệu", "mat"], ["Quy cách", "spec"], ["SL đặt", "qty"], ["Đã sản xuất", "done"], ["Còn lại", "remain"], ["Ngày nhận", "od"], ["Ngày giao", "dd"], ["Ưu tiên", "prio"], ["Trạng thái", "st"], ["", ""]].map(([h, k], i) => rkh("div", { key: i, "aria-label": i === 12 ? "Thao tác" : undefined, style: { textAlign: i === 7 ? "right" : i === 12 ? "center" : "left", paddingRight: i === 7 ? 12 : undefined } }, k ? rkh("button", { type: "button", "data-sort": k, "data-on": sort.key === k ? "1" : "0", onClick: () => setSort(p => (p.key === k ? { key: k, dir: -p.dir } : { key: k, dir: 1 })), title: "Sắp xếp theo " + h, style: { all: "unset", cursor: "pointer", fontWeight: "inherit", display: "inline-flex", gap: 3, alignItems: "center" } }, h, sort.key === k ? (sort.dir === 1 ? " ▲" : " ▼") : "") : h))),
           pg.items.map((r, k) => rkh(OrderRow, { key: r.o.id, r, no: pg.from + k + 1, wide, runs: rs, isAdmin, manage, picked: selected.has(r.o.id),
             onView: () => setModal({ kind: "view", order: r.o }), onEdit: () => setModal({ kind: "edit", order: r.o }), onDel: () => del(r.o), onPick: () => toggleSel(r.o.id) })),
           rkh(Pager, { total: list.length, page: pg.page, pageSize, onPage: setPage, onSize: setPageSize }))),

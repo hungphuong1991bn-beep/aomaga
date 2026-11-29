@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.0-5e16b1c",
+  "id": "1.1.0-39b05ea",
   "version": "1.1.0",
-  "build": 17,
-  "commit": "5e16b1c",
-  "builtAt": "2026-11-29T09:50:32.836Z",
+  "build": 18,
+  "commit": "39b05ea",
+  "builtAt": "2026-11-29T10:22:00.436Z",
   "notes": [
     "Add files via upload",
     "Add files via upload",
@@ -14,11 +14,11 @@
     "Add files via upload",
     "Add files via upload",
     "Add files via upload",
+    "Add files via upload",
     "Update .gitignore",
     "Add files via upload",
     "Add files via upload",
-    "Update .gitignore",
-    "Update ci.yml"
+    "Update .gitignore"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -179,7 +179,7 @@
     },
     {
       "p": "index.html",
-      "h": "5874eb60428961ffa8fc9bd24a873825c7675df9e175cfb154f31b8491ea65eb",
+      "h": "fd8be9ac43afa3690513293d2f7d518c7993b9f04a559bd9f6211792d3da7cc3",
       "s": 34649
     },
     {
@@ -314,8 +314,8 @@
     },
     {
       "p": "modules/orders/ordersboard.js",
-      "h": "71aa4727049c1f34d7e5e708e2ee7da61815587ee7f034e09be99c3d227f3f1e",
-      "s": 51265
+      "h": "c3058e2fecdd60e9222cb0935491bd0f78404a7d09f3bdec39b6bc83883e655c",
+      "s": 50953
     },
     {
       "p": "modules/plan/command_center.js",
@@ -389,7 +389,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "f38ccf75d0a82dbfae98fc43b55c2a00a05f8c6a43c987ee5aa78dd4f9fb184a",
+      "h": "1ee2f91c26df378559d4e03442e019e887bcdfc948e31fd888842d04d98a823d",
       "s": 505
     },
     {
@@ -399,7 +399,7 @@
     },
     {
       "p": "sw.js",
-      "h": "c7677378524cf510595af28ba4d36892e4781db4d3e689ecbd8b804b2820e7e3",
+      "h": "88ade0ade53a2778ee53ae33deda48254bea57ea96b2ec39675ae8f13f2ccb32",
       "s": 6787
     },
     {
@@ -414,13 +414,13 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "c687ca39acc9308063e0260824bbd0326e225dd2794c42de01d441d8b2430d22",
-      "s": 76328
+      "h": "faecf7ba6948d48a26683d8e0b159bc8e985a2d779b9d974153b285fa9e5d45c",
+      "s": 79135
     },
     {
       "p": "ui/grid.js",
-      "h": "30ead73713f53e95bb3ad049d310b9e5f229cc8bc9adc93375fb7fba9d860595",
-      "s": 4368
+      "h": "7bc7254bd20469442481e4289294cd840e9f430196905317637dca9796ad5e5a",
+      "s": 7708
     },
     {
       "p": "ui/icons.js",
@@ -429,8 +429,8 @@
     },
     {
       "p": "ui/icons_extra.js",
-      "h": "4229e61f9efad859ed435e0fa7efb9233e756fe6a7ae5e069ffd11605544f47d",
-      "s": 2133
+      "h": "5764885ec704a0eb92e4423ddeeec9290b80edee35e07ed850e6b287166b1363",
+      "s": 2687
     },
     {
       "p": "ui/layout.js",
@@ -474,7 +474,7 @@
     },
     {
       "p": "version.json",
-      "h": "843b78e20488920ccd18318e4c5cc4a13bcbb10405d5fa4357b89179aa34f10f",
+      "h": "8a649e7332b08e589ba6c0bd6f205233d7c6776ae47d8ab3844adceb025f3adb",
       "s": 152
     }
   ]

@@ -2,13 +2,13 @@
   "schema": 1,
   "app": "aomaga-mes",
   "channel": "stable",
-  "seq": 1795945899,
+  "seq": 1795947786,
   "version": "1.1.0",
-  "id": "1.1.0-5e16b1c",
-  "build": 17,
-  "release": "releases/1.1.0-5e16b1c",
-  "manifestSha256": "dfe3e04d4ef0c48b0471dd364c5bbfe855bad15dd095e0508305eac1ee972890",
-  "issuedAt": "2026-11-29T09:51:39.522Z",
+  "id": "1.1.0-39b05ea",
+  "build": 18,
+  "release": "releases/1.1.0-39b05ea",
+  "manifestSha256": "7086b92bd3b8c37336d8c33b2d63682ebf3d12691360a92c465712a2328c139b",
+  "issuedAt": "2026-11-29T10:23:06.604Z",
   "reason": "deploy",
   "minShell": {
     "electron": "1.1.0",
@@ -23,10 +23,10 @@
     "Add files via upload",
     "Add files via upload",
     "Add files via upload",
+    "Add files via upload",
     "Update .gitignore",
     "Add files via upload",
     "Add files via upload",
-    "Update .gitignore",
-    "Update ci.yml"
+    "Update .gitignore"
   ]
 }
