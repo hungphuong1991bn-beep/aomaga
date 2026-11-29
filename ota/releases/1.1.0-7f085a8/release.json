@@ -5,7 +5,7 @@
   "version": "1.1.0",
   "build": 8,
   "commit": "7f085a8",
-  "builtAt": "2026-11-29T02:17:53.469Z",
+  "builtAt": "2026-11-29T02:43:49.508Z",
   "notes": [
     "Add files via upload",
     "Update .gitignore",
@@ -379,7 +379,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "850c4a3f489a31318cf88d5f1c23bb75cd78c7a578ef108c0e738cc5bb1eece3",
+      "h": "211f76d093f381308b86fb845b77bc4c1a0d80a492995e5d14f093b7adbfc05b",
       "s": 504
     },
     {
@@ -464,7 +464,7 @@
     },
     {
       "p": "version.json",
-      "h": "f66b20a6830db16423cc183e0bfa7ba8df8d065780e16ef799d909c1b8366863",
+      "h": "272060f513fef764b12ab0e9ec5fa938f894e2b7ca7b749d06c5c633afb6be36",
       "s": 151
     }
   ]
