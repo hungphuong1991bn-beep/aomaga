@@ -91,7 +91,7 @@ const sessionDocs=s=>Object.keys(s.getPath('/sessions')||{});
     const cfg='window.AMG_SYNC_CFG={healthMs:60000,reconcileMs:200,staleMs:600000};'; const b=dev(s,'B',{pre:cfg}); b.asAdmin(); await until(async()=>!!(await b.get('orders','O-OLD')),3000);
     const opened=s.esOpened; s.mute=true; put(s,'orders','O-NEW',{id:'O-NEW',customer:'mới'}); s.patch({'orders/O-OLD':null}); s.mute=false;
     await until(async()=>(await b.get('orders','O-NEW'))&&!(await b.get('orders','O-OLD')),4000,'đối chiếu không bù được'); eq(s.esOpened,opened,'đối chiếu lại nối luồng mới');
-    ok(b.R('window.__rtdbStatus.lastReconcile')>0,'thiếu mốc đối chiếu');
+    await until(()=>b.R('window.__rtdbStatus.lastReconcile')>0,3000,'thiếu mốc đối chiếu'); // mốc chỉ được ghi sau khi duyệt xong mọi bộ sưu tập → phải chờ, không đọc tức thì
   });
   await T('8. Quay lại từ nền / focus / sự kiện online bị lỡ: hàng đợi gửi NGAY (không chờ chu kỳ thử lại)',async()=>{
     const s=baseServer(); const b=dev(s,'B',{pre:'window.AMG_SYNC_CFG={healthMs:600000,reconcileMs:600000,staleMs:600000};'}); b.asAdmin(); await until(()=>b.R('window.__rtdbStatus.state')==='online');
