@@ -52,9 +52,9 @@ function Pager({ total, page, pageSize, onPage, onSize, sizes }) {
       rkh("select", { className: "mes-input", style: { width: "auto", padding: "5px 8px" }, value: pageSize, onChange: e => onSize(Number(e.target.value)) }, (sizes || AMG_PAGE_SIZES).map(n => rkh("option", { key: n, value: n }, n)))));
 }
 // Văn bản dài: cắt gọn tối đa n dòng, rê chuột xem đủ nội dung (title) — không phá bố cục
-function Clamp({ text, lines = 2, style, mono }) {
+function Clamp({ text, lines = 2, style, mono, className }) {
   const t = text === null || text === undefined || text === "" ? "—" : String(text);
-  return rkh("div", { title: t === "—" ? undefined : t, className: "amg-clamp" + (mono ? " mes-mono" : ""), style: Object.assign({ WebkitLineClamp: lines }, style || {}) }, t);
+  return rkh("div", { title: t === "—" ? undefined : t, className: "amg-clamp" + (mono ? " mes-mono" : "") + (className ? " " + className : ""), style: Object.assign({ WebkitLineClamp: lines }, style || {}) }, t);
 }
 // Cặp "nhãn nhỏ + giá trị" dùng trong thẻ dòng
 function KV({ label, children, style }) {

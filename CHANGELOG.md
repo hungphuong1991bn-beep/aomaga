@@ -1,3 +1,16 @@
+## Chưa phát hành — Chất lượng & phế liệu gọn hơn, bỏ 2 tab (v65)
+- Giao diện mới tab "Chất lượng & phế liệu": 4 thẻ KPI (tổng phế liệu, tỷ lệ, tháng này so với tháng trước, công đoạn phế nhiều nhất); một thẻ chính 3 chế độ xem (Theo công đoạn / Theo mã NVL / Nhật ký ghi nhận); thanh lọc và nút xuất Excel thống nhất. Bộ lọc ngày/tháng/loại lỗi nay lọc cả bảng trên màn hình. Logic tính và xuất Excel giữ nguyên.
+- Bỏ tab "Chứng nhận ISO - UL" và "Hồ sơ & tài liệu": xóa trang, dữ liệu đọc/ghi chứng chỉ, phân hệ phân quyền "tailieu", mục tìm kiếm, cảnh báo hết hạn tài liệu, icon thừa, `certificates` trong sao lưu. Dữ liệu cũ trên Firebase KHÔNG bị xóa.
+- Đổi tên modules/records/pages_hr_docs.js thành pages_hr_training.js; xóa modules/documents/documents.js. Field hiển thị được `hint`.
+- Nâng ?v=65.0 và cache Service Worker mes-v65-chat-luong; cập nhật các test liên quan.
+
+## Chưa phát hành — khởi động nhanh + tự làm mới khi không thao tác (v64)
+- Sửa lỗi kẹt ở màn hình "Khởi động quá lâu": thư viện React/ReactDOM/PropTypes/Recharts/xlsx không còn tải từ cdn.jsdelivr.net bằng thẻ script đồng bộ mà host cùng site trong vendor/ (đúng phiên bản đã ghim), nạp bằng defer; xlsx (880 KB) nạp async vì chỉ dùng khi xuất Excel.
+- Service Worker: tệp có ?v= dùng cache trước (mở lần thứ hai gần như không cần mạng); trang chính mạng trước nhưng chờ tối đa 3,5 giây rồi dùng bản đã lưu; không tải trùng toàn bộ mã khi cài.
+- Tự phục hồi khi khởi động kẹt: 12 giây hiện nút "Tải lại ngay"; 20 giây tự dọn Service Worker + cache mã (không đụng dữ liệu nghiệp vụ) rồi tải lại, tối đa 1 lần mỗi phiên.
+- Mới: core/autorefresh.js — không thao tác 5 phút (đổi bằng localStorage amg_idle_reload_min, 0 = tắt) → đếm ngược 8 giây (hủy bằng bất kỳ thao tác nào) → tải lại để lấy dữ liệu + mã mới nhất. Chỉ khi an toàn (không còn thay đổi chưa gửi, không hộp thoại, không gõ dở), có mạng, tab đang hiển thị; giữ đăng nhập + tab đang xem; có bản mới tải sẵn thì áp dụng luôn.
+- Tệp: index.html, sw.js, core/autorefresh.js (mới), core/ota.js (lộ prepareHandoff), vendor/ (mới), scripts/lib/build-web.js, scripts/verify-repo.js, docs/kiem-thu/check_assets.js, accept64_autorefresh.js (mới), docs/NANG_CAP_V64_KHOI_DONG_NHANH_TU_LAM_MOI.md.
+
 ## Chưa phát hành — Nhân sự giai đoạn 4 (v62): danh mục ca, giờ 24 giờ, kiểm tra xung đột
 - Mới: tab "Quản lý ca làm" (thêm/sửa/ngừng sử dụng ca, nghỉ giữa ca, công chuẩn, mẫu 3 ca 06:00–14:00 / 14:00–22:00 / 22:00–06:00, mẫu luân phiên, quy định giới hạn giờ/nghỉ tối thiểu/ngày nghỉ hằng tuần); ca chiều và ca tùy chỉnh.
 - Giờ luôn 24 giờ HH:mm (ô chọn giờ riêng, không còn ô giờ của trình duyệt); ca qua ngày hiển thị "(+1)", tính đúng thời lượng.

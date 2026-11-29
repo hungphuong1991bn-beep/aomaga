@@ -1,5 +1,5 @@
 /* ===================== PHÂN QUYỀN & GIÁM SÁT (v45) — chỉ quản trị ===================== */
-const AMG_MODULE_LABEL = { tong: "Tổng quan", don: "Đơn hàng & BOM", dieuhanh: "Điều hành SX", may: "Máy móc", kho: "Kho & nguyên liệu", qc: "QA/QC", nhansu: "Nhân sự", dung: "Dừng máy & bảo trì", baocao: "Báo cáo", tailieu: "Tài liệu", quantri: "Quản trị" };
+const AMG_MODULE_LABEL = { tong: "Tổng quan", don: "Đơn hàng & BOM", dieuhanh: "Điều hành SX", may: "Máy móc", kho: "Kho & nguyên liệu", qc: "QA/QC", nhansu: "Nhân sự", dung: "Dừng máy & bảo trì", baocao: "Báo cáo", quantri: "Quản trị" };
 const AMG_ACTION_LABEL = { v: "Xem", t: "Thêm", s: "Sửa", x: "Xóa", c: "Xác nhận", p: "Phê duyệt" };
 
 function PermissionsPage({ users, auditLog }) {

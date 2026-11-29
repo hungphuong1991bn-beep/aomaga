@@ -720,13 +720,4 @@ const Factory = _svg(() => [/*#__PURE__*/React.createElement("path", {
   }), /*#__PURE__*/React.createElement("path", {
     key: 3,
     d: "M18.5 8.5l2 1M2 15.5l3-1M19 19l3 .8"
-  })]),
-  AwardIcon = _svg(() => [/*#__PURE__*/React.createElement("circle", {
-    key: 1,
-    cx: 12,
-    cy: 8,
-    r: 6
-  }), /*#__PURE__*/React.createElement("path", {
-    key: 2,
-    d: "M8.2 13.2 6.5 21l5.5-3 5.5 3-1.7-7.8"
   })]);

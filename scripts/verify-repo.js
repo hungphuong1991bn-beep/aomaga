@@ -59,9 +59,10 @@ ok('S2. .gitignore chặn keystore, apk, dist, www', ['*.jks', '*.keystore', '*.
 
 /* --- Bản Web / GitHub Pages không bị ảnh hưởng --- */
 const idx = rd('index.html');
-ok('P1. index.html gốc vẫn dùng CDN + Service Worker, KHÔNG chứa mã native', /cdn\.jsdelivr\.net\/npm\/react@18\.2\.0/.test(idx) && /serviceWorker\.register\('sw\.js'\)/.test(idx) && !/native-bridge|Content-Security-Policy/.test(idx));
+ok('P1. index.html gốc dùng thư viện host cùng site (vendor/) + Service Worker, KHÔNG chứa mã native', /vendor\/react\.production\.min\.js/.test(idx) && /serviceWorker\.register\('sw\.js'\)/.test(idx) && !/native-bridge|Content-Security-Policy/.test(idx));
 ok('P2. manifest.json + sw.js còn nguyên; có .nojekyll', exists('manifest.json') && exists('sw.js') && exists('.nojekyll'));
-ok('P3. Mọi thư viện CDN trong index.html đã khai báo trong scripts/lib/build-web.js', ['react@18.2.0', 'react-dom@18.2.0', 'prop-types@15.8.1', 'recharts@2.8.0', 'xlsx@0.18.5'].every(v => idx.includes(v) && rd('scripts/lib/build-web.js').includes(v)));
+ok('P3. Mọi thư viện trong vendor/ có mặt, đúng phiên bản đã ghim và khai báo trong scripts/lib/build-web.js', [['react.production.min.js','react@18.2.0'],['react-dom.production.min.js','react-dom@18.2.0'],['prop-types.min.js','prop-types@15.8.1'],['Recharts.js','recharts@2.8.0'],['xlsx.full.min.js','xlsx@0.18.5']].every(([f,v]) => idx.includes('vendor/' + f) && exists('vendor/' + f) && idx.includes(v) && rd('scripts/lib/build-web.js').includes(v)));
+ok('P4. vendor/ trùng từng byte với gói npm đã ghim (không bị sửa tay)', [['react/umd/react.production.min.js','react.production.min.js'],['react-dom/umd/react-dom.production.min.js','react-dom.production.min.js'],['prop-types/prop-types.min.js','prop-types.min.js'],['recharts/umd/Recharts.js','Recharts.js'],['xlsx/dist/xlsx.full.min.js','xlsx.full.min.js']].every(([from,to]) => !exists('node_modules/' + from) || require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT,'node_modules',from))).digest('hex') === require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT,'vendor',to))).digest('hex')));
 
 /* --- Workflow --- */
 const wf = {}; for (const f of fs.readdirSync(path.join(ROOT, '.github/workflows'))) wf[f] = YAML.parse(rd('.github/workflows/' + f));

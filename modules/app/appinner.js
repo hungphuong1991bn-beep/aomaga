@@ -615,14 +615,12 @@ function AppInner() {
     downtime: "Theo dõi thời gian dừng máy",
     qc: "Chất lượng & phế liệu",
     staff: "Nhân sự",
-    certificates: "Chứng nhận ISO - UL",
     reports: "Báo cáo & biểu đồ",
     ops: "Điều hành sản xuất",
     warehouse: "Kho & nguyên liệu",
     inspect: "Kiểm tra QA/QC & NG",
     maintenance: "Bảo trì & sửa chữa",
     training: "Đào tạo & tăng ca",
-    docs: "Hồ sơ & tài liệu",
     reports2: "Báo cáo nâng cao",
     perms: "Phân quyền & giám sát",
     trace: "Truy xuất & toàn vẹn",
@@ -802,15 +800,6 @@ function AppInner() {
     extra,
     auditLog: data.auditLog,
     currentUser
-  }), activeTab === "certificates" && /*#__PURE__*/React.createElement(CertificatesPage, {
-    certificates: data.certificates,
-    folders: data.certFolders,
-    isAdmin: isAdmin,
-    currentUser: currentUser,
-    onAdd: data.addCertificate,
-    onDelete: data.deleteCertificate,
-    onAddFolder: data.addCertFolder,
-    onDeleteFolder: data.deleteCertFolder
   }), activeTab === "reports" && /*#__PURE__*/React.createElement(ReportsPage, {
     orders: data.orders,
     machines: data.machines,
@@ -832,8 +821,6 @@ function AppInner() {
     extra, machines: data.machines, auditLog: data.auditLog, currentUser
   }), activeTab === "training" && amgAllow(currentUser, "v", "nhansu") && /*#__PURE__*/React.createElement(TrainingPage, {
     extra, staff: data.staff, auditLog: data.auditLog, currentUser
-  }), activeTab === "docs" && amgAllow(currentUser, "v", "tailieu") && /*#__PURE__*/React.createElement(DocsPage, {
-    extra, auditLog: data.auditLog, currentUser
   }), activeTab === "reports2" && amgAllow(currentUser, "v", "baocao") && /*#__PURE__*/React.createElement(ReportsPlusPage, {
     auditLog: data.auditLog, scrap: data.scrap, extra, machines: data.machines, orders: data.orders
   }), activeTab === "trace" && amgAllow(currentUser, "v", "qc") && /*#__PURE__*/React.createElement(TracePage, {

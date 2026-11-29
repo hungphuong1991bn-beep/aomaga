@@ -95,12 +95,14 @@ function Badge({ color = COLORS.textDim, children }) {
 }
 
 /* ---------- Field ---------- */
-function Field({ label, children }) {
+function Field({ label, hint, children }) {
   return /*#__PURE__*/React.createElement("label", {
     style: { display: "block", marginBottom: 14 }
   }, label && /*#__PURE__*/React.createElement("div", {
     style: { fontSize: FZ(AMG_TYPE.sm), fontWeight: 600, color: COLORS.textDim, marginBottom: 6 }
-  }, label), children);
+  }, label), children, hint && /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: FZ(AMG_TYPE.xs), color: COLORS.textFaint, marginTop: 4, lineHeight: 1.4 }
+  }, hint));
 }
 
 /* ---------- ProgressBar ---------- */

@@ -85,12 +85,13 @@ function buildWeb(opts) {
     const real = JSON.parse(fs.readFileSync(path.join(SRC, 'node_modules', v.dep, 'package.json'), 'utf8')).version;
     if (real !== v.ver) fail(`${v.dep} đang là ${real}, index.html dùng ${v.ver}: phải trùng phiên bản.`);
     fs.copyFileSync(src, path.join(OUT, 'vendor', v.to));
-    if (html.indexOf(v.cdn) < 0) fail('index.html không còn tham chiếu ' + v.cdn + ' — cập nhật danh sách VENDOR.');
-    html = html.split(v.cdn).join('vendor/' + v.to);
+    // v64: bản Web đã host thư viện trong vendor/ (cùng tên tệp). Vẫn chấp nhận index.html kiểu cũ dùng CDN (tự đổi sang vendor/).
+    if (html.indexOf(v.cdn) >= 0) html = html.split(v.cdn).join('vendor/' + v.to);
+    else if (html.indexOf('vendor/' + v.to) < 0) fail('index.html không tham chiếu vendor/' + v.to + ' hoặc ' + v.cdn + ' — cập nhật danh sách VENDOR.');
   }
   if (html.indexOf('<!-- Service Worker -->') < 0) fail('không tìm thấy khối Service Worker trong index.html');
 
-  // Chuỗi truy vấn ?v=59.0 (do người viết đặt tay) → mã bản phát hành: tệp đổi nội dung thì URL đổi, không bị bộ nhớ đệm HTTP giữ bản cũ
+  // Chuỗi truy vấn ?v=65.0 (do người viết đặt tay) → mã bản phát hành: tệp đổi nội dung thì URL đổi, không bị bộ nhớ đệm HTTP giữ bản cũ
   html = html.replace(/(src="(?!https?:)[^"?]+)\?v=[^"]*"/g, `$1?v=${id}"`);
 
   const headAt = html.indexOf('<head>');
