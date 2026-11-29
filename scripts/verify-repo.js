@@ -47,7 +47,7 @@ const skip = /(^|\/)(node_modules|dist|www|\.git|\.gradle|build)(\/|$)|package-l
 const files = []; (function walk(d) { for (const e of fs.readdirSync(path.join(ROOT, d), { withFileTypes: true })) { const rel = path.posix.join(d, e.name); if (skip.test(rel)) continue; e.isDirectory() ? walk(rel) : files.push(rel); } })('.');
 const bad = [];
 for (const f of files) {
-  if (/\.(jks|keystore|p12|pfx|pem)$/i.test(f) || /(service-?account|google-services)\.json$/i.test(f)) { bad.push('tệp nhạy cảm: ' + f); continue; }
+  if ((/\.(jks|keystore|p12|pfx|pem)$/i.test(f) && f !== 'ota/ota-public-key.pem') || /(service-?account|google-services)\.json$/i.test(f)) { bad.push('tệp nhạy cảm: ' + f); continue; }
   let t; try { t = rd(f); } catch (e) { continue; } if (t.length > 3e6) continue;
   if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(t)) bad.push('khoá riêng trong ' + f);
   if (/"private_key"\s*:/.test(t)) bad.push('private_key trong ' + f);
