@@ -1,0 +1,63 @@
+name: OTA - Quay lại phiên bản / thăng cấp thủ công
+
+# Quay lại TOÀN BỘ thiết bị trong vài phút, không cần build lại: tạo con trỏ MỚI (đã ký, seq lớn hơn) trỏ về một bản đã phát hành.
+# release_id:  previous  = bản liền trước bản đang chạy | staging = thăng cấp bản đang ở staging | <mã bản, vd 1.1.0-abc1234> = chọn cụ thể.
+# Dữ liệu người dùng không bị ảnh hưởng (nằm trên Firebase + bộ nhớ riêng từng thiết bị). Thiết bị chỉ đổi phiên bản khi an toàn.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Kênh cần đổi
+        type: choice
+        options: [stable, staging]
+        default: stable
+      release_id:
+        description: "previous | staging | mã bản phát hành"
+        required: true
+        default: previous
+      reason:
+        description: Lý do (ghi vào lịch sử)
+        required: false
+        default: rollback
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-publish
+  cancel-in-progress: false
+
+env:
+  AMG_OTA_BASE_URL: ${{ vars.OTA_BASE_URL || format('https://{0}.github.io/{1}/ota/', github.repository_owner, github.event.repository.name) }}
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: write
+    env:
+      OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+      CHANNEL: ${{ inputs.channel }}
+      RELEASE_ID: ${{ inputs.release_id }}
+      REASON: ${{ inputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Lấy nhánh máy chủ
+        run: git clone --depth 1 --branch ota-hosting "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+      - name: Các bản đang có
+        run: node scripts/ota/publish.js list --site site
+      - name: Trỏ kênh tới bản được chọn
+        run: |
+          case "$REASON" in rollback|deploy) R="$REASON";; *) R=rollback;; esac
+          node scripts/ota/publish.js set-pointer --site site --channel "$CHANNEL" --release "$RELEASE_ID" --reason "$R"
+      - name: Đẩy lên nhánh ota-hosting
+        run: |
+          cd site && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "OTA ${CHANNEL} → ${RELEASE_ID} (${REASON})" && git push origin HEAD:ota-hosting
+      - name: Kiểm tra như thiết bị thật
+        run: node scripts/ota/verify-live.js "$AMG_OTA_BASE_URL" "$CHANNEL" --wait-seconds 900

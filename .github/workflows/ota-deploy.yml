@@ -1,0 +1,110 @@
+name: OTA - Kiểm tra, dựng, triển khai (staging → stable)
+
+# Đẩy code lên nhánh main → tự kiểm thử → dựng bản phát hành → ký số → đăng lên máy chủ HTTPS (GitHub Pages, nhánh ota-hosting)
+# → kênh STAGING → kiểm tra lại như một thiết bị thật → thăng cấp lên STABLE (mọi thiết bị tự nhận, không cần cài lại EXE/APK).
+# Kiểm tra thất bại ở bất kỳ bước nào → DỪNG, không bản nào được đăng/thăng cấp.
+# Muốn duyệt tay trước khi lên stable: Settings → Environments → production → Required reviewers.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ota-publish
+  cancel-in-progress: false
+
+env:
+  AMG_OTA_BASE_URL: ${{ vars.OTA_BASE_URL || format('https://{0}.github.io/{1}/ota/', github.repository_owner, github.event.repository.name) }}
+
+jobs:
+  verify:
+    name: Kiểm tra lỗi & tương thích
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NM: ${{ github.workspace }}/node_modules
+      AMG_TEST_OUT: /tmp/amg-test-out
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm run verify
+      - run: node docs/kiem-thu/native_bridge.js
+      - name: Kiểm thử lõi cập nhật (chữ ký, hash, chống phát lại, quay lại)
+        run: cd docs/kiem-thu && APP_DIR="$GITHUB_WORKSPACE" NODE_PATH="$NM" node ota_core.js && APP_DIR="$GITHUB_WORKSPACE" NODE_PATH="$NM" node ota_android.js
+      - name: Kiểm thử nghiệp vụ (toàn bộ bộ kiểm thử AOMAGA MES)
+        run: npm test
+      - name: Nhật ký kiểm thử (khi lỗi)
+        if: failure()
+        run: tail -n 40 "$AMG_TEST_OUT"/*.out || true
+
+  publish:
+    name: Đăng lên kênh staging
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.build.outputs.id }}
+    env:
+      OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 30 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Kiểm tra khoá ký + khoá công khai
+        run: |
+          [ -n "$OTA_SIGNING_KEY" ] || { echo "::error::Thiếu GitHub Secret OTA_SIGNING_KEY (chạy npm run ota:keygen một lần, xem docs/deployment/08-cap-nhat-tu-xa-ota.md)"; exit 1; }
+          [ -f ota/ota-public-key.pem ] || { echo "::error::Thiếu ota/ota-public-key.pem — chạy npm run ota:keygen và commit khoá công khai"; exit 1; }
+      - name: Soạn ghi chú thay đổi từ các commit
+        run: git log -n 12 --no-merges --pretty='%s' > notes.txt
+      - name: Dựng bản phát hành
+        id: build
+        run: |
+          npm run ota:build -- --out dist-release --notes-file notes.txt
+          echo "id=$(node -p "require('./dist-release/release.json').id")" >> "$GITHUB_OUTPUT"
+      - name: Lấy nhánh máy chủ (ota-hosting)
+        run: |
+          if git ls-remote --exit-code --heads origin ota-hosting >/dev/null 2>&1; then git clone --depth 1 --branch ota-hosting "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+          else mkdir site && git -C site init -q -b ota-hosting && git -C site remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"; fi
+      - name: Ký + đăng lên kênh staging
+        run: node scripts/ota/publish.js add-release --release-dir dist-release --site site --channel staging
+      - name: Đẩy lên nhánh ota-hosting
+        run: |
+          cd site && touch .nojekyll && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "OTA ${{ steps.build.outputs.id }} → staging" && git push origin HEAD:ota-hosting
+      - name: Kiểm tra như thiết bị thật (chờ Pages cập nhật)
+        run: node scripts/ota/verify-live.js "$AMG_OTA_BASE_URL" staging --expect-id "${{ steps.build.outputs.id }}" --wait-seconds 900
+
+  promote:
+    name: Thăng cấp lên kênh stable (production)
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: write
+    env:
+      OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - name: Lấy nhánh máy chủ
+        run: git clone --depth 1 --branch ota-hosting "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
+      - name: Trỏ kênh stable tới bản đã kiểm tra
+        run: node scripts/ota/publish.js set-pointer --site site --channel stable --release "${{ needs.publish.outputs.id }}" --reason deploy
+      - name: Đẩy lên nhánh ota-hosting
+        run: |
+          cd site && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "OTA ${{ needs.publish.outputs.id }} → stable" && git push origin HEAD:ota-hosting
+      - name: Kiểm tra kênh stable như thiết bị thật
+        run: node scripts/ota/verify-live.js "$AMG_OTA_BASE_URL" stable --expect-id "${{ needs.publish.outputs.id }}" --wait-seconds 900

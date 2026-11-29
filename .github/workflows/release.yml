@@ -14,6 +14,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # Địa chỉ máy chủ cập nhật từ xa được nhúng vào EXE/APK (khoá công khai lấy từ ota/ota-public-key.pem trong repo)
+  AMG_OTA_BASE_URL: ${{ vars.OTA_BASE_URL || format('https://{0}.github.io/{1}/ota/', github.repository_owner, github.event.repository.name) }}
+
 jobs:
   verify:
     name: Kiểm tra & kiểm thử
@@ -59,6 +63,9 @@ jobs:
       - run: npm ci
       - name: Gắn số phiên bản
         run: npm version "${{ needs.verify.outputs.version }}" --no-git-tag-version --allow-same-version
+      - name: Bộ cài phải có khoá công khai OTA
+        shell: bash
+        run: test -f ota/ota-public-key.pem || { echo "::error::Thiếu ota/ota-public-key.pem — chạy npm run ota:keygen, commit khoá công khai rồi build lại (nếu không, EXE/APK sẽ KHÔNG nhận cập nhật từ xa)"; exit 1; }
       - run: npm run prepare:www
       - name: Build bộ cài NSIS x64
         env:
@@ -99,9 +106,10 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: android-actions/setup-android@v3
-        with:
-          packages: ''
       - run: npm ci
+      - name: Bộ cài phải có khoá công khai OTA
+        shell: bash
+        run: test -f ota/ota-public-key.pem || { echo "::error::Thiếu ota/ota-public-key.pem — chạy npm run ota:keygen, commit khoá công khai rồi build lại (nếu không, EXE/APK sẽ KHÔNG nhận cập nhật từ xa)"; exit 1; }
       - run: npm run prepare:www
       - name: Đồng bộ web vào dự án Android
         run: npx cap sync android
@@ -128,14 +136,7 @@ jobs:
           AMG_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          if [ "${{ steps.mode.outputs.signed }}" = "true" ]; then TASK=assembleRelease; else TASK=assembleDebug; fi
-          # Thử lại tối đa 3 lần nếu mạng/Maven báo lỗi tạm thời (vd 429)
-          for i in 1 2 3; do
-            ./gradlew --no-daemon "$TASK" && exit 0
-            echo "::warning::Gradle lỗi lần $i, đợi rồi thử lại..."
-            sleep $((i * 30))
-          done
-          exit 1
+          if [ "${{ steps.mode.outputs.signed }}" = "true" ]; then ./gradlew --no-daemon assembleRelease; else ./gradlew --no-daemon assembleDebug; fi
       - name: Đặt tên và kiểm tra APK
         run: |
           mkdir -p out
