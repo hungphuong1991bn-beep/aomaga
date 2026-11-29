@@ -1,3 +1,9 @@
+## Chưa phát hành — Bảng Đơn hàng & BOM gọn và cao cấp hơn (v66)
+- Bỏ 2 cột "Công đoạn hiện tại" và "Máy đang SX" khỏi bảng/thẻ đơn hàng (thông tin này đã có trong chi tiết đơn; Xuất Excel vẫn giữ 2 cột). Bảng còn 13 cột nên chuyển sang dạng bảng sớm hơn (từ vùng nội dung ≥ 1290px) thay vì 1440px.
+- Cột Thao tác thu gọn thành nút ⋮ (menu nổi: Xem chi tiết / Sửa đơn / Xóa đơn; tự lật lên khi hết chỗ, đóng bằng Esc/bấm ra ngoài/cuộn). Ở chế độ "Chọn nhiều" cột này thành nút tròn ✓ chọn đơn.
+- Thang chữ riêng cho bảng: tiêu đề cột nhỏ-hoa 10.5px, chữ chính 13–14px, số liệu tabular, chữ phụ 11–12px; thanh tiến độ mảnh 5px; chip/nhãn gọn; dòng hover có viền nhấn. Mọi cỡ chữ vẫn theo --amg-fs.
+- Thành phần dùng chung mới: KebabMenu (ui/grid.js), MoreVerticalIcon/CheckCircleIcon (ui/icons_extra.js). Nâng ?v=66.0 và cache Service Worker mes-v66-don-hang; cập nhật test e2e_orders52, e2e_admin63, check_assets.
+
 ## Chưa phát hành — Chất lượng & phế liệu gọn hơn, bỏ 2 tab (v65)
 - Giao diện mới tab "Chất lượng & phế liệu": 4 thẻ KPI (tổng phế liệu, tỷ lệ, tháng này so với tháng trước, công đoạn phế nhiều nhất); một thẻ chính 3 chế độ xem (Theo công đoạn / Theo mã NVL / Nhật ký ghi nhận); thanh lọc và nút xuất Excel thống nhất. Bộ lọc ngày/tháng/loại lỗi nay lọc cả bảng trên màn hình. Logic tính và xuất Excel giữ nguyên.
 - Bỏ tab "Chứng nhận ISO - UL" và "Hồ sơ & tài liệu": xóa trang, dữ liệu đọc/ghi chứng chỉ, phân hệ phân quyền "tailieu", mục tìm kiếm, cảnh báo hết hạn tài liệu, icon thừa, `certificates` trong sao lưu. Dữ liệu cũ trên Firebase KHÔNG bị xóa.

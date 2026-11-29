@@ -13,3 +13,7 @@ const RotateCcwIcon = _svg(() => [React.createElement("path", { key: 1, d: "M3 1
 const ServerIcon = _svg(() => [React.createElement("rect", { key: 1, x: 3, y: 4, width: 18, height: 6, rx: 1.5 }), React.createElement("rect", { key: 2, x: 3, y: 14, width: 18, height: 6, rx: 1.5 }), React.createElement("path", { key: 3, d: "M7 7h.01M7 17h.01" })]);
 const EraserIcon = _svg(() => [React.createElement("path", { key: 1, d: "m7 21-4-4a2 2 0 0 1 0-2.8l10-10a2 2 0 0 1 2.8 0l4 4a2 2 0 0 1 0 2.8L11 21Z" }), React.createElement("path", { key: 2, d: "M9 11l6 6M21 21H7" })]);
 
+
+/* v66: icon ⋮ (menu thao tác gọn) và dấu tích tròn (chọn nhiều) */
+const MoreVerticalIcon = _svg(() => [React.createElement("circle", { key: 1, cx: 12, cy: 5, r: 1.3, fill: "currentColor" }), React.createElement("circle", { key: 2, cx: 12, cy: 12, r: 1.3, fill: "currentColor" }), React.createElement("circle", { key: 3, cx: 12, cy: 19, r: 1.3, fill: "currentColor" })]);
+const CheckCircleIcon = _svg(() => [React.createElement("circle", { key: 1, cx: 12, cy: 12, r: 9 }), React.createElement("path", { key: 2, d: "m8 12.5 3 3 5-6" })]);

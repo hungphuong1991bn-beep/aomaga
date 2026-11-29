@@ -61,3 +61,37 @@ function KV({ label, children, style }) {
   return rkh("div", { style: Object.assign({ minWidth: 0 }, style || {}) },
     rkh("div", { className: "amg-kv-l" }, label), rkh("div", { className: "amg-kv-v" }, children));
 }
+
+/* ---------- v66: Menu thao tác gọn "⋮" ----------
+   Nút ⋮ mở bảng chọn nổi (portal ra <body>, không bị khung cuộn/overflow cắt). Tự lật lên khi hết chỗ phía dưới,
+   đóng khi bấm ra ngoài / Esc / cuộn / đổi cỡ cửa sổ. items: [{ label, icon, onClick, danger, hidden, disabled, hint }] ; { sep:true } = đường kẻ. */
+function KebabMenu({ items, label = "Thao tác", size = 32 }) {
+  const [pos, setPos] = useState(null), btnRef = useRef(null), menuRef = useRef(null);
+  const list = (items || []).filter(i => i && !i.hidden);
+  const close = () => setPos(null);
+  useEffect(() => {
+    if (!pos) return;
+    const onDoc = e => { if (menuRef.current && menuRef.current.contains(e.target)) return; if (btnRef.current && btnRef.current.contains(e.target)) return; close(); };
+    const onKey = e => { if (e.key === "Escape") { close(); if (btnRef.current) btnRef.current.focus(); } };
+    document.addEventListener("mousedown", onDoc, true); document.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", close); window.addEventListener("scroll", close, true);
+    return () => { document.removeEventListener("mousedown", onDoc, true); document.removeEventListener("keydown", onKey, true); window.removeEventListener("resize", close); window.removeEventListener("scroll", close, true); };
+  }, [pos]);
+  useEffect(() => { // đặt vị trí sau khi đo kích thước thật của menu
+    if (!pos || !pos.measure || !menuRef.current || !btnRef.current) return;
+    const b = btnRef.current.getBoundingClientRect(), m = menuRef.current.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+    const up = b.bottom + 6 + m.height > vh - 8 && b.top - 6 - m.height > 8;
+    const top = up ? b.top - 6 - m.height : Math.min(b.bottom + 6, Math.max(8, vh - 8 - m.height));
+    const left = Math.max(8, Math.min(b.right - m.width, vw - 8 - m.width));
+    setPos({ top, left, up });
+  }, [pos && pos.measure]);
+  if (!list.length) return null;
+  const open = e => { e.stopPropagation(); if (pos) { close(); return; } setPos({ top: 0, left: 0, measure: true }); };
+  const menu = pos && rkh("div", { ref: menuRef, role: "menu", className: "amg-kebab-menu" + (pos.up ? " amg-kebab-menu--up" : ""), style: { top: pos.top, left: pos.left, visibility: pos.measure ? "hidden" : "visible" }, onClick: e => e.stopPropagation() },
+    list.map((it, i) => it.sep ? rkh("div", { key: "s" + i, className: "amg-kebab-sep", role: "separator" }) :
+      rkh("button", { key: it.label, type: "button", role: "menuitem", disabled: it.disabled, className: "amg-kebab-item" + (it.danger ? " amg-kebab-item--danger" : ""), onClick: e => { e.stopPropagation(); close(); if (it.onClick) it.onClick(); } },
+        it.icon && rkh(it.icon, { size: 15 }), rkh("span", null, it.label), it.hint && rkh("em", null, it.hint))));
+  return rkh(React.Fragment, null,
+    rkh("button", { ref: btnRef, type: "button", className: "amg-kebab" + (pos ? " amg-kebab--on" : ""), title: label, "aria-label": label, "aria-haspopup": "menu", "aria-expanded": !!pos, onClick: open, style: { width: size, height: size } }, rkh(MoreVerticalIcon, { size: 18 })),
+    menu && (typeof ReactDOM !== "undefined" && ReactDOM.createPortal ? ReactDOM.createPortal(menu, document.body) : menu));
+}

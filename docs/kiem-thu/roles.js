@@ -103,11 +103,13 @@ const ADMIN={username:'admin',role:'admin',fullName:'Admin'},QD={username:'qd',r
      await db.collection(FS.orders).doc("O-UI").set(normalizeOrderStages({id:"O-UI",customer:"KH",spec:"0.2",materialCode:"A",quantity:100,stages,routing:["keo_trung"],routingConfirmed:true,wireFinish:"mềm"}));`);
    const get=async c=>JSON.parse(await A(`const a=[];await new Promise(r=>db.collection("${c}").onSnapshot(s=>{s.docs.forEach(d=>a.push(Object.assign({id:d.id},d.data())));r()}));return JSON.stringify(a)`));
    t.w.__P={orders:await get('orders'),machines:await get('machines')};
-   const html=async(expr)=>{R(`(()=>{const P=window.__P;const root=document.createElement('div');document.body.appendChild(root);window.__r=ReactDOM.createRoot(root);window.__re=root;window.__r.render(React.createElement(DialogProvider,null,${expr}));})()`);
-     await new Promise(r=>setTimeout(r,200));const h=t.w.__re.textContent;R('window.__r.unmount();window.__re.remove()');return h;};
+   const html=async(expr,openMenu)=>{R(`(()=>{const P=window.__P;const root=document.createElement('div');document.body.appendChild(root);window.__r=ReactDOM.createRoot(root);window.__re=root;window.__r.render(React.createElement(DialogProvider,null,${expr}));})()`);
+     await new Promise(r=>setTimeout(r,200));
+     if(openMenu){R("(()=>{const k=window.__re.querySelector('.od-row .amg-kebab');if(k)k.click();})()");await new Promise(r=>setTimeout(r,150));} // v66: Xem/Sửa/Xóa nằm trong menu ⋮ (portal ra body)
+     const h=openMenu?t.w.document.body.textContent:t.w.__re.textContent;R('window.__r.unmount();window.__re.remove()');return h;};
    const ord=(admin)=>`React.createElement(OrdersPage,{orders:P.orders,runs:[],machines:P.machines,auditLog:[],isAdmin:${admin},currentUser:{role:"x"},onAdd(){},onUpdate(){},onDelete(){},onBulkDelete(){},onRestoreSeed(){},extra:{}})`;
-   let h=await html(ord(false)); ok(h.includes('KH')&&!h.includes('Thêm đơn hàng')&&!/\bSửa\b/.test(h),'NV thấy đơn nhưng không có Thêm/Sửa');
-   h=await html(ord(true)); ok(h.includes('Thêm đơn hàng')&&/Sửa/.test(h),'Quản đốc/Admin có Thêm/Sửa');
+   let h=await html(ord(false),true); ok(h.includes('KH')&&!h.includes('Thêm đơn hàng')&&h.includes('Xem chi tiết')&&!/\bSửa\b/.test(h)&&!/Xóa đơn/.test(h),'NV thấy đơn (menu ⋮ chỉ có Xem chi tiết) nhưng không có Thêm/Sửa/Xóa');
+   h=await html(ord(true),true); ok(h.includes('Thêm đơn hàng')&&/Sửa đơn/.test(h)&&/Xóa đơn/.test(h),'Quản đốc/Admin có Thêm/Sửa/Xóa (trong menu ⋮)');
    const plan=(u)=>`React.createElement(PlanPage,{orders:P.orders,machines:P.machines,runs:[],entries:[],staff:[],currentUser:${JSON.stringify(u)},isAdmin:${amgPower(u)},canEdit:true,onUpdateMachine(){},onAddMachine(){},onDeleteMachine(){},onRestoreSeed(){}})`;
    function amgPower(u){return u.role==='admin'||u.role==='manager'}
    h=await html(plan(NV)); ok(h.includes('Phân máy'),'Nhân viên có nút Phân máy');
