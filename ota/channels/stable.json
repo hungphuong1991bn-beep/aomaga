@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "app": "aomaga-mes",
+  "channel": "stable",
+  "seq": 1795920261,
+  "version": "1.1.0",
+  "id": "1.1.0-7f085a8",
+  "build": 8,
+  "release": "releases/1.1.0-7f085a8",
+  "manifestSha256": "2628984f6c4282864ae46fec8e5ab5195c5ace52160348ae1230c389cb2bff6a",
+  "issuedAt": "2026-11-29T02:44:21.583Z",
+  "reason": "deploy",
+  "minShell": {
+    "electron": "1.1.0",
+    "android": "1.1.0"
+  },
+  "dataSchema": 1,
+  "notes": [
+    "Add files via upload",
+    "Update .gitignore",
+    "Update ci.yml",
+    "Add files via upload",
+    "Add files via upload",
+    "Add files via upload",
+    "Add files via upload",
+    "Add files via upload",
+    "Add files via upload",
+    "Add files via upload",
+    "Add files via upload",
+    "Add files via upload"
+  ]
+}
