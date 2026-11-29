@@ -60,7 +60,7 @@ async function amgFlowTx(fn) {
       },
       getAll: pairs => Promise.all(pairs.map(pr => (pr ? ctx.get(pr[0], pr[1]) : Promise.resolve(null)))),
       set: (col, id, data, merge) => { writes.push({ op: "set", col, id, data, merge: !!merge }); },
-      del: (col, id) => { writes.push({ op: "delete", col, id }); }
+      del: (col, id, meta) => { writes.push({ op: "delete", col, id, meta }); }
     };
     const result = await fn(ctx);
     writes.forEach(w => {
@@ -78,7 +78,7 @@ async function amgFlowTx(fn) {
       const b = dbx.batch();
       writes.forEach(w => {
         const ref = dbx.collection(w.col).doc(w.id);
-        if (w.op === "delete") b.delete(ref);
+        if (w.op === "delete") b.delete(ref, w.meta);
         else if (w.merge) b.set(ref, w.data, { merge: true });
         else b.set(ref, w.data);
       });
@@ -613,7 +613,7 @@ async function amgFlowForceDeleteOrder({ orderId, reason, allRuns }) {
   if (why.length < 3) throw new Error("Vui lòng ghi lý do xóa đơn");
   if (!orderId) throw new Error("Thiếu đơn cần xóa");
   const dbx = window.__db;
-  return amgFlowTx(async ctx => {
+  const res = await amgFlowTx(async ctx => {
     const order = await ctx.get(FS.orders, orderId);
     if (!order) return { missing: true, orderId };
     // v54: Admin được xóa cả đơn đã hoàn thành (hộp xác nhận mạnh + lý do + nhật ký ở giao diện)
@@ -651,7 +651,7 @@ async function amgFlowForceDeleteOrder({ orderId, reason, allRuns }) {
     runs.forEach(r => ctx.del(AMG_FLOW_COLS.runs, r.id));
     entries.forEach(e => ctx.del(AMG_FLOW_COLS.entries, e.id));
     auditIds.forEach(id => ctx.del(FS.audit, id));
-    ctx.del(FS.orders, orderId);
+    ctx.del(FS.orders, orderId, { reason: why, kind: "force_delete" }); // v60: dấu xóa mang lý do + người xóa
     const prog = typeof orderProgress === "function" ? orderProgress(normalizeOrderStages(order)) : null;
     const liveRuns = runs.filter(amgRunIsLive).length;
     amgFlowAudit(ctx, "order_force_delete",
@@ -659,6 +659,9 @@ async function amgFlowForceDeleteOrder({ orderId, reason, allRuns }) {
       orderId, { reason: why, runCount: runs.length, liveRunCount: liveRuns, entryCount: entries.length, machineIds: released, customer: order.customer || "", spec: order.spec || "", quantity: Number(order.quantity) || 0, completedQty: prog ? prog.completedQty : 0 });
     return { deleted: true, orderId, runs: runs.length, liveRuns, entries: entries.length, machines: released };
   });
+  // v60: chỉ báo "đã xóa" khi MÁY CHỦ xác nhận (đơn biến mất + có dấu xóa); lỗi → ném ra để giao diện báo đúng thực tế
+  if (res && res.deleted && typeof dbx.confirmDeleted === "function") await dbx.confirmDeleted(FS.orders, [orderId]);
+  return res;
 }
 
 function useFlowData(enabled) {

@@ -53,6 +53,8 @@ function amgCheckWrite(user, col, op, docId, data) {
     return window.__isOfflineDb ? { ok: true } : { ok: false, reason: "Chưa đăng nhập" };
   }
   // Tài khoản & phân quyền: chỉ Admin. Quản đốc dùng mọi dữ liệu khác như Admin.
+  // v60: dấu xóa / lịch sử khôi phục chỉ do lớp đồng bộ ghi (xóa đơn, khôi phục có kiểm soát) — không ai (kể cả Admin) ghi tay qua db.collection()
+  if (col === "tombstones" || col === "tombstoneLog") return { ok: false, reason: "Dấu xóa chỉ do hệ thống ghi (xóa đơn / khôi phục có kiểm soát)" };
   if (col === "users") return amgIsRoot(user) ? { ok: true } : { ok: false, reason: "Chỉ Admin được lập/sửa/xóa tài khoản và phân quyền" };
   if (amgIsPower(user)) return { ok: true };
   // Bộ dữ liệu mới: theo ma trận chức vụ × phân hệ

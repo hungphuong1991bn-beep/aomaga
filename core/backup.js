@@ -1,7 +1,7 @@
 /* ===================== SAO LƯU / XUẤT DỮ LIỆU (v45) =====================
    Xuất toàn bộ các bộ dữ liệu ra một tệp JSON để lưu trước mỗi lần nâng cấp. Chỉ đọc, không thay đổi dữ liệu.
    Không đưa trường "password" của tài khoản vào tệp sao lưu. */
-const AMG_BACKUP_COLLECTIONS = ["orders", "staff", "machines", "scrap", "auditLog", "attendance", "schedule", "users", "certificates", "productionRuns", "productionEntries"];
+const AMG_BACKUP_COLLECTIONS = ["orders", "staff", "machines", "scrap", "auditLog", "attendance", "schedule", "users", "certificates", "productionRuns", "productionEntries", "tombstones", "tombstoneLog", "meta"];
 function amgPlain(v) {
   if (v === null || v === undefined) return v;
   if (typeof v.toDate === "function") { try { return v.toDate().toISOString(); } catch (e) { return null; } }
@@ -29,6 +29,22 @@ async function amgExportAll() {
     out.meta.counts[c] = docs.length;
   }
   return out;
+}
+/* v60 — LỌC KHI KHÔI PHỤC TỪ TỆP SAO LƯU: mọi công cụ nhập/khôi phục từ tệp sao lưu PHẢI chạy dữ liệu qua hàm này trước khi ghi.
+   Bỏ các đơn đã có dấu xóa (và lệnh máy/sản lượng của đơn đó) — dù đơn còn nằm trong tệp sao lưu cũ. Trả về { data, skipped } (không sửa tệp gốc).
+   Dấu xóa lấy từ chính tệp (data.tombstones) và từ danh sách extraTombstones (vd. đọc từ máy chủ) — nên lấy bản MỚI NHẤT từ máy chủ. */
+function amgFilterBackupByTombstones(backup, extraTombstones) {
+  const src = (backup && backup.data) || {}, dead = new Set(), skipped = [];
+  (src.tombstones || []).concat(extraTombstones || []).forEach(t => { if (t && t.status === "deleted" && (t.col || "orders") === "orders") dead.add(t.id || String(t.docId || "")); });
+  const out = {};
+  Object.keys(src).forEach(col => {
+    out[col] = (src[col] || []).filter(d => {
+      const oid = col === "orders" ? d.id : (col === "productionRuns" || col === "productionEntries") ? d.orderId : null;
+      if (oid && dead.has(oid)) { skipped.push({ col, id: d.id, orderId: oid }); return false; }
+      return true;
+    });
+  });
+  return { data: out, skipped };
 }
 async function amgDownloadBackup() {
   const obj = await amgExportAll();

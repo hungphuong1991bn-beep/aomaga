@@ -1,3 +1,50 @@
+/* ===================== KHỞI TẠO HỆ THỐNG ĐÚNG MỘT LẦN (v60) =====================
+   Nguyên nhân gốc của lỗi "xóa hết rồi dữ liệu mẫu/đơn cũ tự quay lại": trạng thái "đã khởi tạo" được suy ra từ việc DANH SÁCH TRỐNG.
+   Nay trạng thái khởi tạo là một bản ghi BỀN VỮNG trên máy chủ: /amg/meta/system { initialized: true, ... }.
+   - Đã có cờ → KHÔNG gieo bất cứ thứ gì, dù danh sách đơn/máy/tài khoản đang trống (Admin chủ động xóa hết ≠ chưa khởi tạo).
+   - Thiết bị đã có bộ nhớ đệm → không gieo; chỉ (khi máy chủ đã xác nhận) bổ sung cờ nếu máy chủ cũ chưa có.
+   - Thiết bị mới → CHỜ bản đầy đủ từ máy chủ; máy chủ đã có dữ liệu thì chỉ ghi cờ (nhận diện hệ thống đang chạy), KHÔNG gieo.
+   - Chỉ khi máy chủ xác nhận hoàn toàn trống VÀ chưa có cờ (lần khởi tạo thật sự đầu tiên) mới gieo danh mục nền (máy, tài khoản đầu tiên) rồi ghi cờ CÙNG lượt ghi.
+   - Đơn hàng/nhân sự/phế liệu mẫu không bao giờ tự gieo vào máy chủ dùng chung (chỉ nhập tay từ trang Quản trị, và bỏ qua đơn đã có dấu xóa). */
+async function amgSeedSystemOnce(opts) {
+  opts = opts || {};
+  try {
+    if (!window.__isOfflineDb) return "skip";
+    if (window.__isRtdb) {
+      if (!opts.afterServer && window.__rtdbHasCache && window.__rtdbHasCache()) {
+        // Đã từng đồng bộ: mở ngay (kể cả mất mạng), không gieo. Khi máy chủ xác nhận thì bổ sung cờ nếu thiếu.
+        if (window.__rtdbWaitServer) window.__rtdbWaitServer(60000).then(ok => { if (ok) amgSeedSystemOnce({ afterServer: true }); }).catch(() => {});
+        return "cached";
+      }
+      if (!opts.afterServer && window.__rtdbWaitServer) { const confirmed = await window.__rtdbWaitServer(10000); if (!confirmed) return "no-server"; }
+    }
+    const flag = await db.collection("meta").doc("system").get();
+    if (flag.exists()) return "initialized";
+    const cols = [FS.orders, FS.machines, FS.users, FS.staff, FS.scrap, "productionRuns"];
+    let anyData = false;
+    for (const c of cols) { if ((await db.collection(c).get()).docs.length > 0) { anyData = true; break; } }
+    const batch = db.batch();
+    // cờ khởi tạo: ghi CÙNG lượt với dữ liệu nền
+    const u = window.__AMG_USER;
+    const seed = !anyData && !opts.afterServer; // máy chủ đã có dữ liệu (hệ thống đang chạy từ bản cũ) → chỉ ghi cờ
+    if (seed) {
+      genMachineSeed().forEach(m => batch.set(db.collection(FS.machines).doc(m.id), m));
+      DEFAULT_USERS.forEach(x => { const { pwHash, ...profile } = x; batch.set(db.collection(FS.users).doc(x.username), profile); });
+      // Chế độ tài khoản cục bộ một-máy (không có máy chủ chung): gieo thêm dữ liệu mẫu để giao diện không trống.
+      if (!window.__isRtdb) {
+        SEED_ORDERS.forEach(o => batch.set(db.collection(FS.orders).doc(o.id), o));
+        SEED_STAFF.forEach(x => batch.set(db.collection(FS.staff).doc(x.id), x));
+        SEED_SCRAP.forEach(x => batch.set(db.collection(FS.scrap).doc(x.id), x));
+      }
+    }
+    batch.set(db.collection("meta").doc("system"), { initialized: true, initializedAt: new Date().toISOString(), initializedBy: (u && (u.username || u.fullName)) || "system", seeded: seed, schema: 60 });
+    await batch.commit();
+    return seed ? "seeded" : "adopted";
+  } catch (e) {
+    console.warn("Khởi tạo hệ thống:", e && e.message ? e.message : e); // không ném lỗi: không được làm sập ứng dụng, và không gieo gì khi không chắc chắn
+    return "error";
+  }
+}
 /* ===================== APP DATA HOOK ===================== */
 function useAppData() {
   const [ready, setReady] = React.useState(false);
@@ -11,40 +58,8 @@ function useAppData() {
   const [certificates, setCertificates] = React.useState([]);
   const [certFolders, setCertFolders] = React.useState([]);
   const [storageError] = React.useState(false);
-  // Lần chạy offline đầu tiên (localStorage trống) → gieo dữ liệu mẫu gốc,
-  // để app không hiện trống trơn khi chưa cấu hình Firebase.
-  const seedIfEmptyOffline = React.useCallback(async () => {
-    if (!window.__isOfflineDb) return;
-    // Kiểm tra một lần xem collection có trống không (an toàn nếu onSnapshot gọi callback đồng bộ)
-    const isEmpty = col => new Promise(resolve => {
-      let unsub, done = false;
-      unsub = amgSnapDedup(db.collection(col), s => {
-        if (done) return;
-        done = true;
-        resolve(s.docs.length === 0);
-        if (unsub) unsub(); else Promise.resolve().then(() => unsub && unsub());
-      }, () => resolve(true));
-    });
-    // v59: CHỈ khởi tạo khi ĐÃ nhận bản đầy đủ từ máy chủ (không dựa vào bản lưu trên máy) — tránh gieo lên máy chủ thật chỉ vì thiết bị chưa kịp tải.
-    // Thiết bị đã từng đồng bộ (có bản lưu trên máy) → không khởi tạo gì và không chờ (mở được ngay cả khi mất mạng).
-    if (window.__isRtdb && window.__rtdbHasCache && window.__rtdbHasCache()) return;
-    if (window.__isRtdb && window.__rtdbWaitServer) { const confirmed = await window.__rtdbWaitServer(10000); if (!confirmed) return; }
-    const batch = db.batch();
-    let touched = false;
-    // Dữ liệu NỀN (danh mục máy) và tài khoản quản trị đầu tiên: chỉ tạo khi bộ sưu tập hoàn toàn trống, không bao giờ ghi đè.
-    if (await isEmpty(FS.machines)) { genMachineSeed().forEach(m => { batch.set(db.collection(FS.machines).doc(m.id), m); touched = true; }); }
-    if (await isEmpty(FS.users)) {
-      DEFAULT_USERS.forEach(u => { const { pwHash, ...profile } = u; batch.set(db.collection(FS.users).doc(u.username), profile); touched = true; });
-    }
-    // Dữ liệu MẪU (đơn hàng, nhân sự, phế liệu) KHÔNG còn tự gieo vào dữ liệu thật trên máy chủ dùng chung (v59).
-    // Chỉ chế độ tài khoản cục bộ một-máy (không có máy chủ chung) mới gieo để giao diện không trống; muốn nhập thủ công: Quản trị → "Nhập dữ liệu mẫu vào mục trống".
-    if (!window.__isRtdb) {
-      if (await isEmpty(FS.orders)) { SEED_ORDERS.forEach(o => { batch.set(db.collection(FS.orders).doc(o.id), o); touched = true; }); }
-      if (await isEmpty(FS.staff)) { SEED_STAFF.forEach(s => { batch.set(db.collection(FS.staff).doc(s.id), s); touched = true; }); }
-      if (await isEmpty(FS.scrap)) { SEED_SCRAP.forEach(s => { batch.set(db.collection(FS.scrap).doc(s.id), s); touched = true; }); }
-    }
-    if (touched) await batch.commit();
-  }, []);
+  // v60: việc khởi tạo hệ thống nằm ở hàm toàn cục amgSeedSystemOnce (kiểm thử được, không phụ thuộc React).
+  const seedIfEmptyOffline = React.useCallback(() => amgSeedSystemOnce(), []);
 
   React.useEffect(() => {
     let n = 0;
