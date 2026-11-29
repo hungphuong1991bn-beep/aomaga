@@ -74,10 +74,10 @@ function amgSyncView(s, nowMs) {
   if (s.readError || s.writeError || s.state === "error") return { key: "error", label: "Có lỗi đồng bộ", tone: "err", title: s.readError || s.writeError || "Không đọc được dữ liệu từ máy chủ" };
   if (s.conflicts > 0) return { key: "conflict", label: `Cần kiểm tra ${s.conflicts} xung đột`, tone: "warn", title: "Có " + s.conflicts + " thay đổi trùng trường với người khác. Máy chủ giữ nguyên, chưa ghi đè — bấm để đối chiếu." };
   if (s.failed > 0) return { key: "error", label: `${s.failed} thao tác bị từ chối`, tone: "err", title: "Máy chủ từ chối " + s.failed + " thao tác. Thao tác được giữ lại — bấm để xem và gửi lại." };
-  if (s.state === "offline") return { key: "offline", label: "Mất kết nối" + (s.pending ? ` (${s.pending} chờ gửi)` : ""), tone: "warn", title: "Đang dùng dữ liệu lưu trên máy. Sẽ tự đồng bộ khi có mạng." };
+  if (s.state === "offline") return { key: "offline", label: "Mất kết nối" + (s.pending ? ` (${s.pending} chờ gửi)` : "") + (s.lastSync ? " · lần cuối " + hm(s.lastSync).slice(0, 5) : ""), tone: "warn", title: "Đang dùng dữ liệu lưu trên máy. Sẽ tự đồng bộ khi có mạng." };
   if (s.state === "connecting" || !s.lastSync && s.state !== "online") return { key: "connecting", label: "Đang kết nối", tone: "info", title: "Đang kết nối máy chủ dữ liệu" };
   if (s.pending > 0) return { key: "syncing", label: `Đang đồng bộ (${s.pending})`, tone: "info", title: "Có thay đổi đang chờ gửi lên máy chủ" };
   if (s.lastRemote && now - s.lastRemote < 4000) return { key: "updated", label: "Vừa nhận cập nhật", tone: "ok", title: "Dữ liệu vừa được cập nhật từ thiết bị khác lúc " + hm(s.lastRemote) };
-  if (s.lastSync) return { key: "synced", label: "Đã đồng bộ", tone: "ok", title: "Đồng bộ lần cuối lúc " + hm(s.lastSync) };
+  if (s.lastSync) return { key: "synced", label: "Đã đồng bộ " + hm(s.lastSync).slice(0, 5), tone: "ok", title: "Đồng bộ lần cuối lúc " + hm(s.lastSync) };
   return { key: "connected", label: "Đã kết nối", tone: "ok", title: "Đã kết nối máy chủ dữ liệu" };
 }

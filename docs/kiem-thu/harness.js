@@ -12,6 +12,7 @@ function load(opts={}){
   run(fs.readFileSync((process.env.NM||'/home/claude/test/node_modules')+'/react/umd/react.development.js','utf8'),'react');
   run(fs.readFileSync((process.env.NM||'/home/claude/test/node_modules')+'/react-dom/umd/react-dom.development.js','utf8'),'react-dom');
   run(fs.readFileSync((process.env.NM||'/home/claude/test/node_modules')+'/xlsx/dist/xlsx.full.min.js','utf8'),'xlsx');
+  if(opts.pre) run(opts.pre,'pre'); // mã chạy TRƯỚC khi nạp ứng dụng (vd. đặt window.AMG_SYNC_CFG)
   if(opts.net!==false){ const rt=require('./fakertdb'); w.__server=opts.server||rt.makeServer(); rt.attach(w,w.__server,{latency:opts.latency||0}); } // RTDB giả lập (đúng lớp dữ liệu thật của v51+)
   if(opts.fake&&opts.net===false){ // Firebase "thật" (giả lập trung thực): không đi nhánh localStorage
     const {makeFakeFirestore}=require('./fakefs'); const fdb=opts.sharedDb||makeFakeFirestore(opts.fakeOpts||{});

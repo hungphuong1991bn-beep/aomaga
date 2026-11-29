@@ -32,3 +32,25 @@ Ngày: 2026-11-27 · Phiên bản đóng gói: 1.0.0 (mã nghiệp vụ web v56)
 **Windows:** cài EXE → mở → đăng nhập → mở các tab → Kế hoạch sản xuất/Giám sát máy → ghi sản lượng → xuất Excel (hộp thoại Lưu) → ngắt mạng (thanh "Mất kết nối") → nối lại (tự đồng bộ) → đóng khi còn dữ liệu chưa gửi (có hỏi) → gỡ → cài lại (dữ liệu cục bộ còn).
 **Android:** cài APK → đăng nhập → chọn nhóm máy → ghi sản lượng → xuất Excel (hộp thoại Chia sẻ) → Quay lại (đóng hộp thoại / thu nhỏ) → chuyển app khác rồi quay lại (giữ nguyên) → bật chế độ máy bay (cảnh báo mất kết nối) → bật lại → đối chiếu dữ liệu với máy tính.
 **Web:** mở GitHub Pages → PWA vẫn cài được → Service Worker không báo lỗi phiên bản.
+
+---
+
+## Cập nhật từ xa (OTA) — kết quả kiểm thử
+
+Chạy lại toàn bộ bộ kiểm thử có sẵn **sau** khi thêm OTA: tất cả đạt (check_assets 8, accept 27/18/20/21/26/23/14/15, roles 10, render 16, e2e…); `npm run verify` 44/44; `native_bridge` 7/7. (Lần chạy gốc trước khi sửa có 1 lỗi ngẫu nhiên ở `roles.js` do mô phỏng ô nhập của jsdom; lần sau không tái hiện — không liên quan OTA.)
+
+| Bộ kiểm thử | Phạm vi | Kết quả |
+|---|---|---|
+| `ota_core.js` | Dựng → ký → đăng (CLI thật) → thiết bị mô phỏng: tải phần khác biệt, sai chữ ký, tráo manifest, tệp bị sửa, phát lại con trỏ cũ, `../` trong manifest, hạ cấp dataSchema, minShell, mất mạng, đứt mạng giữa chừng, cách ly bản lỗi, quay lại thủ công/toàn đội, tệp trên đĩa bị sửa, `state.json` hỏng, dọn bản cũ, `verify-live` | 45/45 |
+| `e2e_ota_electron.js` | **Electron thật** (xvfb): chạy bản đóng gói sẵn → đẩy bản X → thiết bị đang mở tự nhận, tự đổi, `localStorage`/`sessionStorage` còn nguyên (cùng origin) → mất mạng vẫn chạy X → đẩy bản Y lỗi → tự quay lại X, không lặp → tệp trên đĩa bị sửa → về bản trong bộ cài | 13/13 |
+| `ota_android.js` | Mã `native/ota-android.js` thật + WebCrypto thật + Filesystem thật trên đĩa; `setServerBasePath` giả lập: ghim khoá, tải/kiểm, từ chối khi còn dữ liệu chưa gửi, chuyển trang, mở lạnh khi mất mạng, tệp sửa/khoá lạ, cách ly sau các lần mở lại, thiếu plugin, minShell | 14/14 |
+| `ota_client.js` | `core/ota.js` (jsdom): điều kiện an toàn (chưa gửi/hộp thoại/gõ dở), phiếu trao tay, nhịp thiết bị (không qua hàng đợi nghiệp vụ), báo mọi thiết bị | 12/12 |
+| `ota_app.js` | Ứng dụng thật: phiên đăng nhập + tab được khôi phục sau cập nhật; tài khoản khoá/không tồn tại/phiếu quá hạn không khôi phục | 8/8 |
+| Đóng gói | `electron-builder --dir`: asar chứa `electron/ota.js`, `ota/*`, `www/` có cầu nối OTA; bản đã đóng gói chạy và dựng được giao diện (chế độ đã cài: OTA chỉ bật khi có khoá công khai + HTTPS) | đạt |
+
+### Việc CHƯA kiểm thử được trong môi trường này — cần làm trên thiết bị/GitHub thật
+Tôi không có Windows để chạy bộ cài NSIS, không có thiết bị/giả lập Android (không có Android SDK), và không có quyền vào repository/GitHub Pages của bạn. Vì vậy các mục nghiệm thu sau **chưa được xác nhận thực tế**, bạn cần chạy:
+1. **Cài EXE lần đầu trên Windows** (NSIS) và **APK trên điện thoại thật**; xác nhận thiết bị nhận bản mới không cần cài lại. Phần Android mới được kiểm bằng giả lập + đọc mã nguồn Capacitor (`WebView.setServerBasePath/setServerAssetPath` có sẵn trong `@capacitor/android` đang dùng); hành vi thật của WebView (đặc biệt `window.stop()` rồi chuyển trang lúc mở lạnh, thời gian nhấp nháy màn hình khi chuyển) cần thử trên máy.
+2. **Chạy thật `ota-deploy.yml` trên GitHub**: tạo khoá (`npm run ota:keygen`), đặt Secret, đổi Pages sang nhánh `ota-hosting`, push một thay đổi giao diện, quan sát cả hai thiết bị. Workflow đã kiểm cú pháp YAML và logic bằng `verify-repo`, nhưng chưa chạy trên runner thật; độ trễ Pages (thường vài phút) do GitHub quyết định.
+3. **Nhiều thiết bị đồng thời** với Firebase thật: đã kiểm nhiều thiết bị mô phỏng cùng một máy chủ và nhịp thiết bị bằng giả lập; chưa thử với Realtime Database thật (đường ghi `amg/ota_devices`, `amg/ota_control` nằm trong nhánh `amg` đã mở theo luật hiện có).
+4. **Dữ liệu sản xuất thật trước/sau cập nhật** và **163 máy / 10 nhóm máy**: không có tệp dữ liệu/nghiệp vụ nào bị sửa và `localStorage` không đổi origin, nhưng hãy đối chiếu số liệu thật trên một thiết bị thử trước khi bật cho toàn xưởng.

@@ -59,7 +59,7 @@ const ADMIN={username:'admin',role:'admin',fullName:'Admin'},QD={username:'qd',r
      const logged=[]; t.w.__logged=logged;
      R(`(()=>{const root=document.createElement('div');document.body.appendChild(root);window.__r=ReactDOM.createRoot(root);window.__re=root;
        window.__r.render(React.createElement(DialogProvider,null,React.createElement(LoginScreen,{users:${JSON.stringify(users)},onLogin:p=>window.__logged.push(p),storageError:false})));})()`);
-     await new Promise(r=>setTimeout(r,100));
+     for(let i=0;i<100&&t.w.__re.querySelectorAll('input').length<2;i++) await new Promise(r=>setTimeout(r,20)); // chờ form đăng nhập vẽ xong (thay vì chờ cố định 100ms — phụ thuộc tốc độ máy)
      const inputs=[...t.w.__re.querySelectorAll('input')];
      const setv=(el,v)=>{const d=Object.getOwnPropertyDescriptor(t.w.HTMLInputElement.prototype,'value');d.set.call(el,v);el.dispatchEvent(new t.w.Event('input',{bubbles:true}));};
      setv(inputs[0],user); setv(inputs[1],pw);

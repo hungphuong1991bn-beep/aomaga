@@ -12,3 +12,4 @@
 
 Đường tải: **GitHub → Releases → chọn phiên bản → Assets** (`AOMAGA-MES-Setup-x64.exe`, `AOMAGA-MES-Android.apk`).
 Bản Web vẫn chạy trên GitHub Pages như cũ (không bị ảnh hưởng bởi các thư mục build).
+- [08 — Cập nhật từ xa (OTA): cài một lần, tự nhận bản mới](08-cap-nhat-tu-xa-ota.md)

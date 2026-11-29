@@ -6,7 +6,8 @@
    - Mọi dữ liệu cục bộ (localStorage, cấu hình cửa sổ, nhật ký) nằm trong thư mục người dùng (app.getPath('userData')),
      KHÔNG nằm trong thư mục cài đặt → nâng cấp/gỡ cài đặt không làm mất dữ liệu.
    - Cập nhật: electron-updater tải ngầm từ GitHub Releases, chỉ cài khi người dùng đóng ứng dụng hoặc tự chọn "Cài ngay". */
-const { app, BrowserWindow, Menu, dialog, shell, protocol, session, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, dialog, shell, protocol, session, ipcMain, net } = require('electron');
+const { createOta } = require('./ota');
 const path = require('path');
 const fs = require('fs');
 
@@ -14,6 +15,8 @@ const APP_NAME = 'AOMAGA MES';
 const APP_URL = 'app://aomaga/index.html';
 const WWW = path.join(__dirname, '..', 'www');
 const SMOKE = process.env.AMG_SMOKE === '1'; // chỉ dùng cho kiểm thử tự động
+const E2E = process.env.AMG_E2E === '1' && !app.isPackaged; // kiểm thử cập nhật từ xa end-to-end (không bao giờ bật trong bản đã cài)
+let ota = null;
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
@@ -36,7 +39,7 @@ process.on('uncaughtException', e => log('error', 'uncaughtException: ' + (e && 
 process.on('unhandledRejection', e => log('error', 'unhandledRejection: ' + (e && e.stack || e)));
 
 /* ---------- Một cửa sổ duy nhất ---------- */
-if (!SMOKE && !app.requestSingleInstanceLock()) { app.quit(); }
+if (!SMOKE && !E2E && !app.requestSingleInstanceLock()) { app.quit(); }
 
 let win = null, splash = null, forceClose = false, manualUpdateCheck = false;
 
@@ -68,8 +71,12 @@ function registerAppProtocol() {
       const u = new URL(req.url);
       let rel = decodeURIComponent(u.pathname);
       if (rel === '/' || rel === '') rel = '/index.html';
-      const file = path.normalize(path.join(WWW, rel));
-      if (file !== WWW && !file.startsWith(WWW + path.sep)) return new Response('Forbidden', { status: 403 });
+      // Gốc phục vụ: bản OTA đang chạy (chỉ các tệp có trong manifest đã ký) hoặc bản đóng gói sẵn www/
+      const root = path.resolve(ota ? ota.rootDir() : WWW);
+      const relNoSlash = rel.replace(/^\/+/, '');
+      if (ota && ota.allowed(relNoSlash) === false) { log('warn', 'app:// ngoài manifest: ' + req.url); return new Response('Not found', { status: 404 }); }
+      const file = path.normalize(path.join(root, rel));
+      if (file !== root && !file.startsWith(root + path.sep)) return new Response('Forbidden', { status: 403 });
       const data = await fs.promises.readFile(file);
       return new Response(data, { status: 200, headers: { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'no-cache' } });
     } catch (e) {
@@ -135,11 +142,12 @@ function buildMenu() {
       { label: 'Phóng to chữ', role: 'zoomIn' }, { label: 'Thu nhỏ chữ', role: 'zoomOut' }, { label: 'Cỡ chữ mặc định', role: 'resetZoom' },
       ...(app.isPackaged ? [] : [{ type: 'separator' }, { role: 'toggleDevTools', label: 'Công cụ nhà phát triển' }])] },
     { label: 'Trợ giúp', submenu: [
-      { label: 'Kiểm tra cập nhật', click: () => { if (autoUpdater) { manualUpdateCheck = true; autoUpdater.checkForUpdates().catch(() => {}); } else dialog.showMessageBox(win, { type: 'info', title: APP_NAME, message: 'Bản này chưa bật cập nhật tự động.' }); } },
+      { label: 'Kiểm tra cập nhật giao diện', click: async () => { if (!ota || !ota.enabled) { dialog.showMessageBox(win, { type: 'info', title: APP_NAME, message: 'Bản này chưa bật cập nhật giao diện từ xa.' }); return; } const r = await ota.check(); const s = ota.state(); dialog.showMessageBox(win, { type: r.status === 'error' ? 'warning' : 'info', title: APP_NAME, message: r.status === 'staged' ? 'Đã tải phiên bản ' + (s.staged && s.staged.version) + ' — sẽ tự áp dụng khi bạn tạm nghỉ thao tác.' : r.status === 'error' ? 'Không kiểm tra được cập nhật.' : 'Giao diện đang là bản mới nhất.', detail: r.status === 'error' ? (s.lastError || 'Kiểm tra kết nối mạng.') : 'Phiên bản giao diện: ' + ((s.current && s.current.version) || '') + ' (' + ((s.current && s.current.id) || '') + ')' }); } },
+      { label: 'Kiểm tra bản cài đặt (EXE)', click: () => { if (autoUpdater) { manualUpdateCheck = true; autoUpdater.checkForUpdates().catch(() => {}); } else dialog.showMessageBox(win, { type: 'info', title: APP_NAME, message: 'Bản này chưa bật cập nhật tự động.' }); } },
       { label: 'Mở thư mục nhật ký', click: () => shell.openPath(path.join(app.getPath('userData'), 'logs')) },
       { type: 'separator' },
       { label: 'Thông tin phiên bản', click: () => dialog.showMessageBox(win, { type: 'info', title: APP_NAME, message: `${APP_NAME} ${app.getVersion()}`,
-        detail: `CÔNG TY TNHH ĐỒNG KỸ THUẬT AOMAGA VIỆT NAM\n\nElectron ${process.versions.electron} · Chromium ${process.versions.chrome}\nDữ liệu cục bộ: ${app.getPath('userData')}` }) }] }
+        detail: `CÔNG TY TNHH ĐỒNG KỸ THUẬT AOMAGA VIỆT NAM\n\nGiao diện: ${ota && ota.enabled ? ((ota.state().current || {}).id || '') : 'đóng gói sẵn'}\nElectron ${process.versions.electron} · Chromium ${process.versions.chrome}\nDữ liệu cục bộ: ${app.getPath('userData')}` }) }] }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
 }
@@ -186,14 +194,15 @@ function createMainWindow() {
   });
   win.webContents.on('render-process-gone', (e, d) => {
     log('error', 'render-process-gone: ' + d.reason);
+    if (ota && ota.failBoot && d.reason !== 'clean-exit') { ota.failBoot('Tiến trình giao diện dừng: ' + d.reason); return; }
     if (d.reason !== 'clean-exit') dialog.showMessageBox(win, { type: 'error', title: APP_NAME, message: 'Giao diện gặp sự cố và sẽ được tải lại.', detail: 'Dữ liệu đã gửi lên máy chủ không bị ảnh hưởng.' }).then(() => win.reload());
   });
-  win.webContents.on('did-fail-load', (e, code, desc, url) => { if (code !== -3) log('error', `did-fail-load ${code} ${desc} ${url}`); });
+  win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => { if (code !== -3) { log('error', `did-fail-load ${code} ${desc} ${url}`); if (isMain && ota && ota.failBoot) ota.failBoot('Không nạp được giao diện: ' + desc); } });
   win.webContents.on('did-finish-load', () => { if (!win.isVisible()) win.show(); closeSplash(); });
   win.on('resize', saveState); win.on('move', saveState);
 
   win.on('close', async e => {
-    if (forceClose || SMOKE) { saveState(); return; }
+    if (forceClose || SMOKE || E2E) { saveState(); return; }
     e.preventDefault();
     if (await confirmRisk(win, 'Vẫn đóng ứng dụng')) { forceClose = true; saveState(); win.close(); }
   });
@@ -202,6 +211,17 @@ function createMainWindow() {
 }
 
 /* ---------- Kiểm thử khởi động tự động (AMG_SMOKE=1) ---------- */
+function runE2E() { // chỉ khi AMG_E2E=1 và chạy từ source: in kết quả dạng một dòng JSON để bộ kiểm thử đọc
+  win.webContents.on('did-finish-load', () => { win.webContents.executeJavaScript("if(!localStorage.getItem('amg_e2e_marker')) localStorage.setItem('amg_e2e_marker','keep-'+location.origin); if(!sessionStorage.getItem('amg_e2e_sess')) sessionStorage.setItem('amg_e2e_sess','s1')").catch(() => {}); });
+  win.webContents.on('did-finish-load', () => setTimeout(async () => {
+    try {
+      const r = await win.webContents.executeJavaScript(`({ build: window.AMG_BUILD && AMG_BUILD.id, version: window.AMG_BUILD && AMG_BUILD.version, platform: window.AMG_NATIVE && AMG_NATIVE.platform,
+        marker: localStorage.getItem('amg_e2e_marker'), hasOta: !!window.AMG_OTA, root: (document.getElementById('root')||{children:[]}).children.length, splash: !!document.getElementById('splash'),
+        handoff: sessionStorage.getItem('amg_ota_handoff') ? 'pending' : 'none', sess: sessionStorage.getItem('amg_e2e_sess'), origin: location.origin })`);
+      console.log('E2E_PROBE ' + JSON.stringify(Object.assign({ state: ota.state && ota.enabled ? { active: ota.state().active && ota.state().active.id, staged: ota.state().staged && ota.state().staged.id, hist: (ota.state().history || []).slice(0, 4).map(h => h.type) } : null }, r)));
+    } catch (e) { console.log('E2E_PROBE ' + JSON.stringify({ error: String(e) })); }
+  }, 3500));
+}
 function runSmoke() {
   const errors = [];
   win.webContents.on('console-message', (e, level, message) => { if (level >= 3) errors.push(message.slice(0, 200)); });
@@ -224,16 +244,30 @@ function runSmoke() {
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.on('window-all-closed', () => app.quit());
 
-app.whenReady().then(() => {
-  if (SMOKE) app.setPath('userData', process.env.AMG_SMOKE_USERDATA || path.join(app.getPath('temp'), 'amg-smoke-userdata'));
+app.whenReady().then(async () => {
+  if (SMOKE || E2E) app.setPath('userData', process.env.AMG_SMOKE_USERDATA || path.join(app.getPath('temp'), 'amg-smoke-userdata'));
   log('info', `Khởi động ${APP_NAME} ${app.getVersion()} (${process.platform} ${process.arch}) electron ${process.versions.electron}`);
   registerAppProtocol();
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb) => cb(false)); // ứng dụng không cần camera/mic/vị trí...
   ipcMain.handle('amg:get-version', () => app.getVersion());
+  // Cầu nối cập nhật: chỉ nhận lệnh từ giao diện của chính ứng dụng (app://aomaga/)
+  const fromApp = e => { try { return e.senderFrame && e.senderFrame.url.startsWith('app://aomaga/'); } catch (x) { return false; } };
+  const guard = fn => async (e, ...a) => { if (!fromApp(e)) return { status: 'denied' }; try { return await fn(...a); } catch (x) { log('error', 'ipc ota: ' + x.message); return { status: 'error', error: x.message }; } };
+  ipcMain.handle('amg:ota:state', guard(async () => ota.state()));
+  ipcMain.handle('amg:ota:check', guard(async () => ota.check()));
+  ipcMain.handle('amg:ota:apply', guard(async () => ota.apply({ force: false })));
+  ipcMain.handle('amg:ota:rollback', guard(async () => ota.rollback('Quản trị viên chọn quay lại phiên bản trước')));
+  ipcMain.handle('amg:ota:healthy', guard(async () => ota.healthy()));
+  ipcMain.handle('amg:ota:set-channel', guard(async ch => { await ota.setChannel(String(ch)); return ota.state(); }));
+  ota = createOta({ app, net, www: WWW, log, getWin: () => win, pendingInfo: async () => (win ? pendingInfo() : { pending: 0, modal: 0 }) });
   setupDownloads();
   buildMenu();
-  if (!SMOKE) createSplash();
+  if (!SMOKE && !E2E) createSplash();
+  if (!SMOKE) await ota.init(); // chọn bản giao diện sẽ chạy (đã kiểm SHA-256) TRƯỚC khi mở cửa sổ
   createMainWindow();
   if (SMOKE) runSmoke();
+  if (E2E) runE2E();
+  ota.onEvent((ev, st) => { if (win && !win.isDestroyed()) win.webContents.send('amg:ota-event', st); if (E2E) console.log('E2E_EVENT ' + ev.type); });
+  if (!SMOKE) ota.start();
   setupUpdater();
 });

@@ -1,0 +1,76 @@
+from lib import *
+res=[]
+def T(name,cond,extra=""):
+    res.append(cond); print("PASS" if cond else "FAIL",name,extra)
+def goto_staff(pg):
+    pg.locator("button.mes-nav-item").filter(has_text=re.compile(r"^\s*Nhân sự\s*$")).last.click(); pg.wait_for_timeout(900)
+def dbget(pg,col,id):
+    return pg.evaluate(f"(async()=>{{const s=await db.collection('{col}').doc('{id}').get();return s.exists?s.data():null}})()")
+with sync_playwright() as p:
+    b,pg,errs=open_app(p); login(pg); goto_staff(pg)
+    pg.get_by_role("tab",name="Danh sách nhân viên").click(); pg.wait_for_timeout(300)
+    # --- thêm: trùng mã
+    pg.get_by_role("button",name="Thêm nhân viên").first.click(); pg.wait_for_timeout(300)
+    m=pg.locator(".mes-modal-card")
+    m.locator("input").nth(0).fill("D-AMG146"); m.locator("input").nth(1).fill("Test Người Mới")
+    m.get_by_role("button",name="Thêm nhân viên").click(); pg.wait_for_timeout(300)
+    T("Trùng mã bị chặn", "Mã nhân viên đã tồn tại" in m.inner_text())
+    m.locator("input").nth(0).fill("D-AMG999")
+    m.locator("input[type=tel]").fill("12ab"); m.get_by_role("button",name="Thêm nhân viên").click(); pg.wait_for_timeout(200)
+    T("SĐT sai bị chặn", "Số điện thoại không hợp lệ" in m.inner_text())
+    m.locator("input[type=tel]").fill("0987654321"); m.locator("input[type=email]").fill("a@b.vn")
+    m.locator("input[list=hr-dl-pos]").fill("Tổ trưởng")
+    m.get_by_role("button",name="Thêm nhân viên").click(); pg.wait_for_timeout(300)
+    dlg=pg.locator(".mes-modal-card").last
+    T("Có hộp xác nhận trước khi thêm", "Thêm nhân viên Test Người Mới?" in dlg.inner_text())
+    dlg.get_by_role("button",name="Thêm nhân viên").click(); pg.wait_for_timeout(900)
+    T("Đã thêm → 54 nhân viên", "54 nhân viên" in pg.inner_text("body").lower().replace("54 nhân viên","54 nhân viên"))
+    rec=pg.evaluate("(async()=>{const s=await db.collection(FS.staff).get();return s.docs.map(d=>d.data()).find(x=>x.code==='D-AMG999')})()")
+    T("Bản ghi mới lưu đúng trường, không có undefined", rec and rec["phone"]=="0987654321" and rec["position"]=="Tổ trưởng" and rec["team"] and rec["id"].startswith("NV"), str(rec))
+    # --- sửa
+    pg.get_by_label("Tìm nhân viên").fill("D-AMG999"); pg.wait_for_timeout(300)
+    pg.locator("tbody tr").first.get_by_title("Sửa").click(); pg.wait_for_timeout(300)
+    m=pg.locator(".mes-modal-card").last
+    T("Mã NV chỉ đọc khi sửa", m.locator("input").nth(0).get_attribute("readonly") is not None)
+    m.locator("input[list=hr-dl-pos]").fill("Trưởng ca")
+    m.get_by_role("button",name="Lưu thay đổi").click(); pg.wait_for_timeout(300)
+    dlg=pg.locator(".mes-modal-card").last
+    t=dlg.inner_text(); T("Xác nhận hiện đúng thay đổi", "Chức vụ: Tổ trưởng → Trưởng ca" in t, t.replace("\n"," | "))
+    dlg.get_by_role("button",name="Hủy").click(); pg.wait_for_timeout(200)
+    T("Hủy → chưa lưu", (dbget(pg,"staff",rec["id"]) or {}).get("position")=="Tổ trưởng")
+    pg.locator(".mes-modal-card").last.get_by_role("button",name="Lưu thay đổi").click(); pg.wait_for_timeout(300)
+    pg.locator(".mes-modal-card").last.get_by_role("button",name="Lưu thay đổi").click(); pg.wait_for_timeout(800)
+    T("Xác nhận → đã lưu Trưởng ca", dbget(pg,"staff",rec["id"]).get("position")=="Trưởng ca")
+    # --- đổi trạng thái trong drawer
+    pg.locator("tbody tr").first.locator("button.hr-row-link").click(); pg.wait_for_timeout(300)
+    pg.get_by_label("Cập nhật trạng thái").select_option("Nghỉ phép"); pg.wait_for_timeout(300)
+    pg.locator(".mes-modal-card").last.get_by_role("button",name="Xác nhận đổi").click(); pg.wait_for_timeout(800)
+    T("Đổi trạng thái → Nghỉ phép", dbget(pg,"staff",rec["id"]).get("status")=="Nghỉ phép")
+    pg.locator(".hr-drawer [role=tab]",has_text="Lịch sử").click(); pg.wait_for_timeout(300)
+    T("Lịch sử thao tác ghi lại", "Cập nhật nhân viên: Test Người Mới" in pg.locator(".hr-drawer-b").inner_text())
+    pg.keyboard.press("Escape")
+    # --- xóa (admin) có xác nhận
+    pg.locator("tbody tr").first.get_by_title("Xóa").click(); pg.wait_for_timeout(300)
+    pg.locator(".mes-modal-card").last.get_by_role("button",name="Xóa").click(); pg.wait_for_timeout(800)
+    T("Xóa nhân viên thử", dbget(pg,"staff",rec["id"]) is None)
+    # --- điểm danh cũ còn chạy
+    pg.get_by_role("tab",name="Điểm danh theo ngày").click(); pg.wait_for_timeout(500)
+    T("Tab điểm danh cũ vẫn hoạt động", "Ca Ngày" in pg.inner_text("body") and pg.locator("table").count()>0)
+    print("ERRS",[e for e in errs if "ERR_FAILED" not in e])
+    b.close()
+    # --- nhân viên (quyền thấp)
+    b,pg,errs=open_app(p); login(pg,"nv1","nv123"); goto_staff(pg)
+    pg.get_by_role("tab",name="Danh sách nhân viên").click(); pg.wait_for_timeout(500)
+    body=pg.inner_text("body")
+    T("NV: không có nút Thêm/Tải lên", "Thêm nhân viên" not in body and "Tải lên từ Excel" not in body)
+    T("NV: không có cột SĐT & nút sửa/xóa", pg.locator("th",has_text="Số điện thoại").count()==0 and pg.get_by_title("Sửa").count()==0 and pg.get_by_title("Xóa").count()==0)
+    pg.get_by_role("button",name="Cột hiển thị").click()
+    T("NV: menu cột không có cột cá nhân", "Số điện thoại" not in pg.locator(".mes-card").last.inner_text() and "Ngày sinh" not in pg.locator(".mes-card").last.inner_text())
+    pg.get_by_role("button",name="Cột hiển thị").click()
+    pg.locator("tbody tr").first.locator("button.hr-row-link").click(); pg.wait_for_timeout(300)
+    d=pg.locator(".hr-drawer-b").inner_text()
+    T("NV: hồ sơ ẩn thông tin cá nhân", "chỉ hiển thị cho tài khoản có quyền quản lý nhân sự" in d and "Sửa hồ sơ" not in d)
+    print("NV tabs:",pg.locator(".hr-drawer [role=tab]").all_inner_texts())
+    print("ERRS",[e for e in errs if "ERR_FAILED" not in e])
+    b.close()
+print(res.count(False),"FAIL /",len(res))

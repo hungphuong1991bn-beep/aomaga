@@ -119,6 +119,8 @@ const closeModal=async()=>{ const b=doc.querySelector('.mes-mobile-modal-backdro
   { const eb=findBtn(/^(Đóng|OK|Đã hiểu|Xác nhận)$/); if(eb) await click(eb); }
   await click(findBtn(/^Thoát chọn nhiều$/)||findBtn(/^Thoát$/)); await sleep(200);
   // Đơn chưa có dữ liệu sản xuất: giữ đường xóa thường (E3/E4)
+  // v60: OR-2/OR-3 vừa bị xóa nên có dấu xóa (tombstone) — bộ test dùng lại đúng mã này làm dữ liệu thử, nên gỡ dấu xóa trên máy chủ giả lập (mô phỏng thiết lập lại dữ liệu thử, KHÔNG phải đường chạy thật).
+  await A(`window.__server.patch({"tombstones/orders:OR-2":null,"tombstones/orders:OR-3":null}); await new Promise(r=>setTimeout(r,300));`);
   await A(`const stages={};STAGES.forEach(s=>stages[s.key]={done:0,remain:0});await db.collection("orders").doc("OR-3").set(normalizeOrderStages({id:"OR-3",customer:"Công ty Alpha",spec:"0.5",materialCode:"B",quantity:300,orderDate:"2026-11-01",deliveryDate:"2026-12-10",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh"],routingConfirmed:true}));`); await sleep(400);
   nativeSet(search,'KH 26'); await sleep(250); await click(row('OR-26')); await sleep(400); await click(findBtn(/^XÓA ĐƠN$/,modal())); await sleep(300);
   ok('E3. Xóa đơn chưa có dữ liệu sản xuất: có hộp xác nhận', /Xóa đơn KH 26 · 0\.26/.test(txt(doc.body))&&!!findBtn(/^Xóa đơn$/)); await click(findBtn(/^Xóa đơn$/)); await sleep(700);
