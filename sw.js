@@ -1,12 +1,15 @@
-/* Service Worker v59.
-   - Mã ứng dụng (cùng nguồn): MẠNG TRƯỚC, cache dự phòng khi mất mạng → người dùng luôn nhận bản mới nhất khi có mạng.
-   - Thư viện CDN (đã ghim đúng phiên bản): cache trước.
-   - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ người dùng bấm "Tải lại" trên thanh thông báo. */
-const V = 'mes-1.1.0-21048ef';
-const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/
+/* Service Worker v65.
+   - Mã/thư viện có tham số phiên bản (?v=...): CACHE TRƯỚC (đổi phiên bản là đổi URL nên không bao giờ dùng nhầm bản cũ) → lần mở thứ hai trở đi gần như không cần mạng để khởi động.
+   - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
+   - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
+   LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
+const V = 'mes-1.1.0-f432324';
+const NAV_TIMEOUT_MS = 3500;
+const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/ // v64: thư viện đã host cùng site trong vendor/ (xem APP)
 const APP = [
   './',
   './assets/images.js',
+  './core/autorefresh.js',
   './core/backup.js',
   './core/boot.js',
   './core/collections.js',
@@ -68,6 +71,7 @@ const APP = [
   './modules/plan/plan_modals.js',
   './modules/quality/quality.js',
   './modules/records/pages_hr_docs.js',
+  './modules/records/pages_hr_training.js',
   './modules/records/pages_kho_qc.js',
   './modules/records/pages_ops_maint.js',
   './modules/records/section.js',
@@ -94,18 +98,20 @@ const APP = [
   './native/ota-config.js',
 ];
 
+// Xóa cache MÃ của SW: mặc định chỉ cache của phiên bản cũ; purgeAll=true (lệnh PURGE_CODE_CACHE khi khởi động bị kẹt) xóa cả cache hiện tại. Đây là chỗ DUY NHẤT xóa cache; dữ liệu nghiệp vụ không nằm ở đây.
+const dropCaches = purgeAll => caches.keys().then(ks => Promise.all((purgeAll ? ks : ks.filter(k => k !== V)).map(k => caches.delete(k))));
 self.addEventListener('install', e => e.waitUntil(
   caches.open(V).then(c => Promise.allSettled([
     ...CDN.map(u => c.add(u).catch(() => {})),
-    ...APP.map(u => c.add(new Request(u, { cache: 'reload' })).catch(() => {})),
+    ...APP.map(u => c.add(new Request(u, { cache: 'no-cache' })).catch(() => {})),
   ]))
 ));
 self.addEventListener('message', e => {
   if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); // chỉ do core/ota.js gửi khi đã an toàn dữ liệu
+  if (e.data && e.data.type === 'PURGE_CODE_CACHE') e.waitUntil(dropCaches(true)); // chỉ do màn hình khởi động gửi khi bị kẹt: xóa cache MÃ (dữ liệu nghiệp vụ nằm ở localStorage/IndexedDB, không đụng tới)
 });
 self.addEventListener('activate', e => e.waitUntil(
-  caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k))))
-    .then(() => self.clients.claim())
+  dropCaches(false).then(() => self.clients.claim())
 ));
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -115,21 +121,30 @@ self.addEventListener('fetch', e => {
   // Realtime Database (REST + luồng SSE): KHÔNG được cache/can thiệp, nếu không sẽ đọc phải dữ liệu cũ hoặc treo luồng
   if (u.hostname.endsWith('firebasedatabase.app') || u.hostname.endsWith('firebaseio.com')) return;
   const sameOrigin = u.origin === self.location.origin;
-  if (sameOrigin) {
-    // mạng trước, cache dự phòng
+  const put = (r) => { if (r && r.ok) { const copy = r.clone(); caches.open(V).then(c => c.put(req, copy)).catch(() => {}); } return r; };
+  const offline = () => caches.match(req, { ignoreSearch: true }).then(c => c || new Response('', { status: 503 }));
+  if (sameOrigin && u.searchParams.has('v')) {
+    // có tham số phiên bản → cache trước (URL đổi khi mã đổi)
     e.respondWith(
-      fetch(req, { cache: 'no-cache' }).then(r => {
-        if (r && r.ok) { const copy = r.clone(); caches.open(V).then(c => c.put(req, copy)).catch(() => {}); }
-        return r;
-      }).catch(() => caches.match(req, { ignoreSearch: true }).then(c => c || new Response('', { status: 503 })))
+      caches.open(V).then(c => c.match(req)).then(hit => hit || fetch(req).then(put).catch(offline))
     );
-  } else {
-    // thư viện CDN: cache trước
+  } else if (sameOrigin) {
+    // trang chính & tệp không đánh phiên bản: mạng trước (luôn thử lấy bản mới nhất), mạng chậm → dùng bản đã lưu
+    const net = fetch(req, { cache: 'no-cache' }).then(put);
+    const isNav = req.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('/index.html');
     e.respondWith(
-      caches.match(req).then(c => c || fetch(req).then(r => {
-        if (r && r.ok) { const copy = r.clone(); caches.open(V).then(cc => cc.put(req, copy)).catch(() => {}); }
-        return r;
-      }).catch(() => new Response('', { status: 503 })))
+      isNav
+        ? Promise.race([
+            net.catch(() => null),
+            new Promise(res => setTimeout(() => caches.match(req, { ignoreSearch: true }).then(c => res(c || null)), NAV_TIMEOUT_MS))
+          ]).then(r => r || net.catch(() => null)).then(r => r || offline())
+        : net.catch(offline)
+    );
+    e.waitUntil(net.catch(() => {})); // vẫn cập nhật bộ nhớ đệm ngầm khi đã trả bản cũ
+  } else {
+    // nguồn ngoài (nếu còn): cache trước
+    e.respondWith(
+      caches.match(req).then(c => c || fetch(req).then(put).catch(() => new Response('', { status: 503 })))
     );
   }
 });

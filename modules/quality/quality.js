@@ -62,7 +62,7 @@ function ScrapAddModal({
   return /*#__PURE__*/React.createElement(Modal, {
     title: isEdit ? "Sửa ghi nhận phế liệu" : "Ghi nhận phế liệu",
     onClose: onClose,
-    width: 460
+    width: 520
   }, /*#__PURE__*/React.createElement(Field, {
     label: "Lấy nhanh từ đơn hàng có sẵn (tuỳ chọn)",
     hint: "Chọn để tự điền khách hàng, quy cách & mã liệu, hoặc bỏ qua để tự nhập tay."
@@ -78,7 +78,7 @@ function ScrapAddModal({
   }, o.customer, " · ", o.spec)))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
-      gridTemplateColumns: "1fr 1fr",
+      gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))",
       gap: 12
     }
   }, /*#__PURE__*/React.createElement(Field, {
@@ -196,7 +196,7 @@ function ScrapAddModal({
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
-      gridTemplateColumns: "1fr 1fr",
+      gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))",
       gap: 14,
       marginBottom: 8
     }
@@ -267,6 +267,55 @@ function ScrapAddModal({
   }, /*#__PURE__*/React.createElement(Save, {
     size: 14
   }), isEdit ? " Lưu thay đổi" : " Lưu ghi nhận"));
+}
+/* ---------- Tiện ích dùng chung của trang Chất lượng & phế liệu ---------- */
+const qch = React.createElement;
+const QC_PCT_WARN = 2; // % phế liệu: > 2% vàng
+const QC_PCT_BAD = 5;  // % phế liệu: > 5% đỏ
+const QC_PCT_BAR_MAX = 10; // thanh tỷ lệ đầy ở 10%
+function qcPctColor(p) {
+  return p === null || p === undefined ? COLORS.textFaint : p > QC_PCT_BAD ? COLORS.red : p > QC_PCT_WARN ? COLORS.amber : COLORS.green;
+}
+// Loại lỗi suy từ chuỗi nguyên nhân đã ghi ("... (Lỗi Con Người) — ..." / "... (Lỗi do máy) — ...")
+function qcSourceOf(reason) {
+  const r = reason || "";
+  if (r.includes("Lỗi Con Người") || r.includes("Con Người")) return "human";
+  if (r.includes("Lỗi do máy") || r.includes("do máy")) return "machine";
+  return "";
+}
+function QcSeg({ tabs, active, onChange }) {
+  return qch("div", { className: "qc-seg mes-no-print", role: "tablist" }, tabs.map(t => qch("button", {
+    key: t.key,
+    type: "button",
+    role: "tab",
+    "aria-selected": active === t.key,
+    onClick: () => onChange(t.key)
+  }, t.label, t.count != null && qch("span", { className: "qc-n" }, t.count))));
+}
+function QcFilterBar({ period, date, onPeriod, onDate, source, onSource, summary, onExport }) {
+  return qch("div", { className: "qc-bar" }, qch("div", { className: "qc-filters" }, qch("select", {
+    className: "mes-input",
+    "aria-label": "Khoảng thời gian",
+    value: period,
+    onChange: e => onPeriod(e.target.value)
+  }, qch("option", { value: "all" }, "Tất cả thời gian"), qch("option", { value: "day" }, "Theo ngày"), qch("option", { value: "month" }, "Theo tháng")), period === "day" && qch("input", {
+    type: "date",
+    className: "mes-input",
+    "aria-label": "Chọn ngày",
+    value: date,
+    onChange: e => e.target.value && onDate(e.target.value)
+  }), period === "month" && qch("input", {
+    type: "month",
+    className: "mes-input",
+    "aria-label": "Chọn tháng",
+    value: date.slice(0, 7),
+    onChange: e => e.target.value && onDate(e.target.value + "-01")
+  }), onSource && qch("select", {
+    className: "mes-input",
+    "aria-label": "Loại lỗi",
+    value: source,
+    onChange: e => onSource(e.target.value)
+  }, qch("option", { value: "all" }, "Tất cả loại lỗi"), qch("option", { value: "human" }, "Do con người"), qch("option", { value: "machine" }, "Do máy"))), qch("div", { className: "qc-filters" }, summary && qch("span", { className: "qc-summary" }, summary), qch(Button, { size: "sm", onClick: onExport }, qch(Download, { size: 13 }), " Xuất Excel")));
 }
 function QCPage({
   scrap,
@@ -447,10 +496,7 @@ function QCPage({
   const [scrapExportSource, setScrapExportSource] = useState("all");
   function scrapMatchesSource(reason) {
     if (scrapExportSource === "all") return true;
-    const r = reason || "";
-    if (scrapExportSource === "human") return r.includes("Lỗi Con Người") || r.includes("Con Người");
-    if (scrapExportSource === "machine") return r.includes("Lỗi do máy") || r.includes("do máy");
-    return true;
+    return qcSourceOf(reason) === scrapExportSource;
   }
   function handleExportByMaterial() {
     if (!window.XLSX) {
@@ -524,523 +570,154 @@ function QCPage({
     const sourceSuffix = scrapExportSource === "human" ? "_do_nguoi" : scrapExportSource === "machine" ? "_do_may" : "";
     XLSX.writeFile(wb, `danh_sach_phe_lieu_${suffix}${sourceSuffix}.xlsx`);
   }
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(SectionHeading, {
+  /* ---------- Số liệu cho thẻ KPI & bảng (tính từ dữ liệu thật, không dữ liệu giả) ---------- */
+  const nowD = new Date();
+  const monthKeyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const curMonth = monthKeyOf(nowD);
+  const prevMonth = monthKeyOf(new Date(nowD.getFullYear(), nowD.getMonth() - 1, 1));
+  const monthQty = m => scrap.reduce((a, r) => String(r.date || "").slice(0, 7) === m ? a + (r.qty || 0) : a, 0);
+  const curQty = monthQty(curMonth);
+  const prevQty = monthQty(prevMonth);
+  const monthDelta = prevQty > 0 ? (curQty - prevQty) / prevQty * 100 : null;
+  const topStage = byStageDetailed.filter(r => r.scrapQty > 0).sort((a, b) => b.scrapQty - a.scrapQty)[0] || null;
+  const matRows = byMaterialAndDate.rows.filter(r => scrapInSelectedRange(r.date));
+  const matTotals = {};
+  byMaterialAndDate.materials.forEach(m => {
+    matTotals[m] = matRows.reduce((a, r) => a + (r[m] || 0), 0);
+  });
+  const matGrand = matRows.reduce((a, r) => a + r.total, 0);
+  const logRows = sorted.filter(r => scrapInSelectedRange(r.date) && scrapMatchesSource(r.reason));
+  const logTotal = logRows.reduce((a, r) => a + (r.qty || 0), 0);
+  const stageProd = byStageDetailed.reduce((a, r) => a + r.production, 0);
+  const stageScrap = byStageDetailed.reduce((a, r) => a + r.scrapQty, 0);
+  const stagePct = stageProd + stageScrap > 0 ? stageScrap / (stageProd + stageScrap) * 100 : null;
+  const [view, setView] = useState("stage");
+  const periodLabel = scrapExportPeriod === "day" ? `Ngày ${fmtDate(scrapExportDate)}` : scrapExportPeriod === "month" ? `Tháng ${scrapExportDate.slice(5, 7)}/${scrapExportDate.slice(0, 4)}` : "Toàn bộ thời gian";
+  const renderStageRow = (r, isSubtotal) => qch("tr", {
+    key: r.key,
+    className: isSubtotal ? "qc-row-sub" : undefined
+  }, qch("td", { style: { fontWeight: isSubtotal ? 700 : 600, color: isSubtotal ? COLORS.copperBright : COLORS.text } }, r.label), qch("td", { className: "mes-mono r" }, fmtNum(r.production)), qch("td", {
+    className: "mes-mono r",
+    style: { color: r.scrapQty > 0 ? COLORS.red : COLORS.textFaint }
+  }, fmtNum(r.scrapQty)), qch("td", null, r.pct === null ? qch("span", { style: { color: COLORS.textFaint } }, "—") : qch("div", { className: "qc-rate" }, qch(ProgressBar, {
+    pct: Math.min(100, r.pct / QC_PCT_BAR_MAX * 100),
+    color: qcPctColor(r.pct)
+  }), qch("span", { className: "mes-mono qc-pct", style: { color: qcPctColor(r.pct) } }, r.pct.toFixed(2), "%"))));
+  const stageRows = byStageDetailed.flatMap(r => {
+    const row = renderStageRow(r, false);
+    if (r.key !== "keo_sieu_tinh") return [row];
+    // Dòng tổng hợp riêng cho 3 khâu Kéo trung + Kéo tinh + Kéo siêu tinh
+    const keoStages = byStageDetailed.filter(x => ["keo_trung", "keo_tinh", "keo_sieu_tinh"].includes(x.key));
+    const subProd = keoStages.reduce((a, x) => a + x.production, 0);
+    const subScrap = keoStages.reduce((a, x) => a + x.scrapQty, 0);
+    const subPct = subProd + subScrap > 0 ? subScrap / (subProd + subScrap) * 100 : null;
+    return [row, renderStageRow({
+      key: "subtotal-keo",
+      label: "Tổng 3 khâu Kéo (Trung + Tinh + Siêu tinh)",
+      production: subProd,
+      scrapQty: subScrap,
+      pct: subPct
+    }, true)];
+  });
+  const tabs = [{ key: "stage", label: "Theo công đoạn" }, { key: "material", label: "Theo mã NVL", count: byMaterialAndDate.materials.length }, { key: "log", label: "Nhật ký ghi nhận", count: scrap.length }];
+  const kpiSubMonth = monthDelta === null ? prevQty === 0 && curQty === 0 ? "Chưa có ghi nhận trong tháng" : "Tháng trước chưa có số liệu" : qch(React.Fragment, null, qch("b", { style: { color: monthDelta > 0 ? COLORS.red : COLORS.green, fontWeight: 700 } }, monthDelta > 0 ? "▲" : monthDelta < 0 ? "▼" : "■", " ", Math.abs(monthDelta).toFixed(0), "%"), " so với tháng trước");
+  return qch("div", { className: "qc-page" }, qch(SectionHeading, {
     eyebrow: "Kiểm soát chất lượng",
-    title: "Phế liệu & chất lượng sản phẩm",
+    title: "Chất lượng & phế liệu",
+    subtitle: "Theo dõi phế liệu, tỷ lệ phế liệu theo công đoạn và mã nguyên vật liệu",
     icon: Recycle,
     iconColor: COLORS.red,
-    action: /*#__PURE__*/React.createElement(Button, {
-      variant: "primary",
-      onClick: () => setShowAdd(true)
-    }, /*#__PURE__*/React.createElement(Plus, {
-      size: 14
-    }), " Ghi nhận phế liệu")
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 14,
-      marginBottom: 18,
-      flexWrap: "wrap"
-    }
-  }, /*#__PURE__*/React.createElement(StatCard, {
+    action: qch(Button, { variant: "primary", onClick: () => setShowAdd(true) }, qch(Plus, { size: 14 }), " Ghi nhận phế liệu")
+  }), qch("div", { className: "dx-kpis", style: { marginBottom: 16 } }, qch(StatCard, {
     icon: Recycle,
     label: "Tổng phế liệu",
     value: `${fmtNum(total)} kg`,
-    sub: /*#__PURE__*/React.createElement(React.Fragment, null, `${scrap.length} lượt ghi nhận`, " · ", /*#__PURE__*/React.createElement("b", {
-      style: {
-        color: scrapPctColor,
-        fontWeight: 800
-      }
-    }, totalScrapPct !== null ? totalScrapPct.toFixed(2) + "%" : "—"), " phế liệu tương đương"),
+    sub: `${scrap.length} lượt ghi nhận`,
     accent: COLORS.red
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "mes-card",
-    style: {
-      padding: 16,
-      flex: 2,
-      minWidth: 320,
-      height: 130,
-      border: `1px solid ${COLORS.violet}55`,
-      borderTop: `4px solid ${COLORS.violet}`,
-      boxShadow: `0 2px 8px ${COLORS.violet}22`
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: FZ(12),
-      color: COLORS.textDim,
-      fontWeight: 600,
-      marginBottom: 6,
-      textTransform: "uppercase"
-    }
-  }, "Phế liệu theo công đoạn"), /*#__PURE__*/React.createElement(ResponsiveContainer, {
-    width: "100%",
-    height: 90
-  }, /*#__PURE__*/React.createElement(BarChart, {
-    data: byStage
-  }, /*#__PURE__*/React.createElement(XAxis, {
+  }), qch(StatCard, {
+    icon: Gauge,
+    label: "Tỷ lệ phế liệu",
+    value: totalScrapPct !== null ? totalScrapPct.toFixed(2) + "%" : "—",
+    sub: "Phế liệu / (sản lượng + phế liệu)",
+    accent: scrapPctColor
+  }), qch(StatCard, {
+    icon: CalendarDays,
+    label: "Phế liệu tháng này",
+    value: `${fmtNum(curQty)} kg`,
+    sub: kpiSubMonth,
+    accent: COLORS.blue
+  }), qch(StatCard, {
+    icon: AlertTriangle,
+    label: "Công đoạn phế nhiều nhất",
+    value: topStage ? topStage.label : "—",
+    sub: topStage ? `${fmtNum(topStage.scrapQty)} kg${topStage.pct !== null ? " · " + topStage.pct.toFixed(2) + "%" : ""}` : "Chưa có ghi nhận",
+    accent: COLORS.amber
+  })), qch("section", { className: "mes-card dx-card" }, qch("div", { className: "qc-bar" }, qch(QcSeg, { tabs, active: view, onChange: setView }), view === "stage" && qch("div", { className: "qc-legend" }, qch("span", null, qch("i", { style: { background: COLORS.green } }), "≤ ", QC_PCT_WARN, "%"), qch("span", null, qch("i", { style: { background: COLORS.amber } }), QC_PCT_WARN, "–", QC_PCT_BAD, "%"), qch("span", null, qch("i", { style: { background: COLORS.red } }), "> ", QC_PCT_BAD, "%"))), view === "stage" && qch(React.Fragment, null, qch("div", { className: "qc-split" }, qch("div", { className: "qc-chart" }, qch("div", { className: "qc-sub" }, "Phế liệu theo công đoạn (kg)"), qch(ResponsiveContainer, { width: "100%", height: 250 }, qch(BarChart, { data: byStage, margin: { top: 6, right: 6, left: 0, bottom: 0 } }, qch(XAxis, {
     dataKey: "name",
-    tick: {
-      fill: COLORS.textFaint,
-      fontSize: FZ(12)
-    },
-    axisLine: {
-      stroke: COLORS.border
-    },
+    tick: { fill: COLORS.textFaint, fontSize: 12 },
+    axisLine: { stroke: COLORS.border },
     tickLine: false
-  }), /*#__PURE__*/React.createElement(YAxis, {
-    hide: true
-  }), /*#__PURE__*/React.createElement(Tooltip, {
-    contentStyle: {
-      background: COLORS.bgPanel2,
-      border: `1px solid ${COLORS.border}`,
-      borderRadius: 8,
-      fontSize: FZ(12)
-    }
-  }), /*#__PURE__*/React.createElement(Bar, {
-    dataKey: "value",
-    fill: COLORS.red,
-    radius: [4, 4, 0, 0]
-  }))))), /*#__PURE__*/React.createElement("div", {
-    className: "mes-card",
-    style: {
-      marginBottom: 14,
-      padding: 14,
-      display: "flex",
-      alignItems: "flex-end",
-      gap: 10,
-      flexWrap: "wrap",
-      border: `1px solid ${COLORS.green}55`,
-      borderTop: `4px solid ${COLORS.green}`
-    }
-  }, /*#__PURE__*/React.createElement(Field, {
-    label: "Kỳ báo cáo"
-  }, /*#__PURE__*/React.createElement("select", {
+  }), qch(YAxis, {
+    width: 42,
+    tick: { fill: COLORS.textFaint, fontSize: 12 },
+    axisLine: false,
+    tickLine: false
+  }), qch(Tooltip, {
+    cursor: { fill: COLORS.bgPanel2 },
+    formatter: v => [fmtNum(v) + " kg", "Phế liệu"],
+    contentStyle: { background: COLORS.bgPanel, border: `1px solid ${COLORS.border}`, borderRadius: 8, fontSize: 12 }
+  }), qch(Bar, { dataKey: "value", fill: COLORS.red, radius: [4, 4, 0, 0], maxBarSize: 38 })))), qch("div", { className: "mes-scroll-x" }, qch("table", { className: "mes-table qc-table" }, qch("thead", null, qch("tr", null, qch("th", null, "Công đoạn"), qch("th", { className: "r" }, "Sản lượng (kg)"), qch("th", { className: "r" }, "Phế liệu (kg)"), qch("th", null, "Tỷ lệ phế liệu"))), qch("tbody", null, stageRows), qch("tfoot", null, qch("tr", null, qch("td", null, "Tổng cộng"), qch("td", { className: "mes-mono r" }, fmtNum(stageProd)), qch("td", { className: "mes-mono r", style: { color: COLORS.red } }, fmtNum(stageScrap)), qch("td", { className: "mes-mono", style: { color: qcPctColor(stagePct) } }, stagePct !== null ? stagePct.toFixed(2) + "%" : "—")))))), qch("div", { className: "qc-bar qc-bar--foot" }, qch("div", { className: "qc-filters" }, qch("span", { className: "qc-lbl" }, "Xuất báo cáo theo kỳ"), qch("select", {
     className: "mes-input",
+    "aria-label": "Kỳ báo cáo",
     value: exportPeriod,
-    onChange: e => setExportPeriod(e.target.value),
-    style: {
-      width: 130
-    }
-  }, /*#__PURE__*/React.createElement("option", {
-    value: "day"
-  }, "Theo ngày"), /*#__PURE__*/React.createElement("option", {
-    value: "week"
-  }, "Theo tuần"), /*#__PURE__*/React.createElement("option", {
-    value: "month"
-  }, "Theo tháng"))), /*#__PURE__*/React.createElement(Field, {
-    label: exportPeriod === "month" ? "Chọn tháng (ngày bất kỳ trong tháng)" : exportPeriod === "week" ? "Chọn ngày trong tuần" : "Chọn ngày"
-  }, /*#__PURE__*/React.createElement("input", {
+    onChange: e => setExportPeriod(e.target.value)
+  }, qch("option", { value: "day" }, "Theo ngày"), qch("option", { value: "week" }, "Theo tuần"), qch("option", { value: "month" }, "Theo tháng")), qch("input", {
     type: "date",
     className: "mes-input",
+    "aria-label": exportPeriod === "month" ? "Chọn tháng (ngày bất kỳ trong tháng)" : exportPeriod === "week" ? "Chọn ngày trong tuần" : "Chọn ngày",
     value: exportDate,
-    onChange: e => setExportDate(e.target.value),
-    style: {
-      width: 170
-    }
-  })), /*#__PURE__*/React.createElement(Button, {
-    variant: "primary",
-    onClick: handleExportScrapRate,
-    style: {
-      background: `linear-gradient(135deg, ${COLORS.green}, #0F7A38)`
-    }
-  }, /*#__PURE__*/React.createElement(Download, {
-    size: 14
-  }), " Xuất Excel tỷ lệ phế liệu"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: FZ(12),
-      color: COLORS.textFaint,
-      marginBottom: 8
-    }
-  }, getExportRange().label)), /*#__PURE__*/React.createElement("div", {
-    className: "mes-card mes-scroll-x",
-    style: {
-      marginBottom: 18,
-      border: `1px solid ${COLORS.blue}55`,
-      borderTop: `4px solid ${COLORS.blue}`,
-      boxShadow: `0 2px 8px ${COLORS.blue}22`
-    }
-  }, /*#__PURE__*/React.createElement("table", {
-    className: "mes-table"
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Công đoạn"), /*#__PURE__*/React.createElement("th", {
-    style: {
-      textAlign: "right"
-    }
-  }, "Sản lượng (kg)"), /*#__PURE__*/React.createElement("th", {
-    style: {
-      textAlign: "right"
-    }
-  }, "Phế liệu (kg)"), /*#__PURE__*/React.createElement("th", null, "Tỷ lệ phế liệu"))), /*#__PURE__*/React.createElement("tbody", null, (() => {
-    const renderStageRow = (r, isSubtotal) => /*#__PURE__*/React.createElement("tr", {
-      key: r.key,
-      style: isSubtotal ? {
-        background: COLORS.bgInset,
-        borderTop: `1px solid ${COLORS.copper}55`,
-        borderBottom: `1px solid ${COLORS.copper}55`
-      } : undefined
-    }, /*#__PURE__*/React.createElement("td", {
-      style: {
-        fontWeight: isSubtotal ? 700 : 600,
-        color: isSubtotal ? COLORS.copperBright : COLORS.text
-      }
-    }, r.label), /*#__PURE__*/React.createElement("td", {
-      className: "mes-mono",
-      style: {
-        textAlign: "right",
-        fontWeight: isSubtotal ? 700 : 400
-      }
-    }, fmtNum(r.production)), /*#__PURE__*/React.createElement("td", {
-      className: "mes-mono",
-      style: {
-        textAlign: "right",
-        fontWeight: isSubtotal ? 700 : 400,
-        color: r.scrapQty > 0 ? COLORS.red : COLORS.textFaint
-      }
-    }, fmtNum(r.scrapQty)), /*#__PURE__*/React.createElement("td", {
-      style: {
-        width: 220
-      }
-    }, r.pct === null ? /*#__PURE__*/React.createElement("span", {
-      style: {
-        color: COLORS.textFaint
-      }
-    }, "—") : /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: "flex",
-        alignItems: "center",
-        gap: 8
-      }
-    }, /*#__PURE__*/React.createElement(ProgressBar, {
-      pct: Math.min(100, r.pct),
-      color: r.pct > 5 ? COLORS.red : r.pct > 2 ? COLORS.amber : COLORS.green
-    }), /*#__PURE__*/React.createElement("span", {
-      className: "mes-mono",
-      style: {
-        fontSize: FZ(13),
-        fontWeight: 700,
-        color: r.pct > 5 ? COLORS.red : r.pct > 2 ? COLORS.amber : COLORS.green,
-        flexShrink: 0
-      }
-    }, r.pct.toFixed(2), "%"))));
-    return byStageDetailed.flatMap(r => {
-      const row = renderStageRow(r, false);
-      if (r.key !== "keo_sieu_tinh") return [row];
-      // Chèn dòng tổng hợp riêng cho 3 khâu Kéo trung + Kéo tinh + Kéo siêu tinh
-      const keoStages = byStageDetailed.filter(x => ["keo_trung", "keo_tinh", "keo_sieu_tinh"].includes(x.key));
-      const subProd = keoStages.reduce((a, x) => a + x.production, 0);
-      const subScrap = keoStages.reduce((a, x) => a + x.scrapQty, 0);
-      const subPct = subProd + subScrap > 0 ? subScrap / (subProd + subScrap) * 100 : null;
-      const subtotalRow = renderStageRow({
-        key: "subtotal-keo",
-        label: "Tổng 3 khâu Kéo (Trung + Tinh + Siêu tinh)",
-        production: subProd,
-        scrapQty: subScrap,
-        pct: subPct
-      }, true);
-      return [row, subtotalRow];
-    });
-  })()), /*#__PURE__*/React.createElement("tfoot", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("td", {
-    style: {
-      fontWeight: 700,
-      borderTop: `2px solid ${COLORS.border}`
-    }
-  }, "Tổng cộng"), /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono",
-    style: {
-      textAlign: "right",
-      fontWeight: 700,
-      borderTop: `2px solid ${COLORS.border}`
-    }
-  }, fmtNum(byStageDetailed.reduce((a, r) => a + r.production, 0))), /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono",
-    style: {
-      textAlign: "right",
-      fontWeight: 700,
-      color: COLORS.red,
-      borderTop: `2px solid ${COLORS.border}`
-    }
-  }, fmtNum(byStageDetailed.reduce((a, r) => a + r.scrapQty, 0))), /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono",
-    style: {
-      fontWeight: 800,
-      color: COLORS.copperBright,
-      borderTop: `2px solid ${COLORS.border}`
-    }
-  }, (() => {
-    const totalProd = byStageDetailed.reduce((a, r) => a + r.production, 0);
-    const totalScrap = byStageDetailed.reduce((a, r) => a + r.scrapQty, 0);
-    return totalProd + totalScrap > 0 ? `${(totalScrap / (totalProd + totalScrap) * 100).toFixed(2)}%` : "—";
-  })()))))), byMaterialAndDate.materials.length > 0 && /*#__PURE__*/React.createElement("div", {
-    className: "mes-card mes-scroll-x",
-    style: {
-      marginBottom: 18,
-      padding: 18,
-      border: `1px solid ${COLORS.orange}55`,
-      borderTop: `4px solid ${COLORS.orange}`,
-      boxShadow: `0 2px 8px ${COLORS.orange}22`
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      flexWrap: "wrap",
-      gap: 10,
-      marginBottom: 14
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "mes-display",
-    style: {
-      fontSize: FZ(15),
-      fontWeight: 700
-    }
-  }, "Phế liệu theo Mã NVL — tổng hợp theo ngày"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      flexWrap: "wrap",
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("select", {
-    className: "mes-input",
-    value: scrapExportPeriod,
-    onChange: e => setScrapExportPeriod(e.target.value),
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 8px",
-      width: 110
-    }
-  }, /*#__PURE__*/React.createElement("option", {
-    value: "all"
-  }, "Tất cả"), /*#__PURE__*/React.createElement("option", {
-    value: "day"
-  }, "Theo ngày"), /*#__PURE__*/React.createElement("option", {
-    value: "month"
-  }, "Theo tháng")), scrapExportPeriod === "day" && /*#__PURE__*/React.createElement("input", {
-    type: "date",
-    className: "mes-input",
-    value: scrapExportDate,
-    onChange: e => setScrapExportDate(e.target.value),
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 8px",
-      width: 140
-    }
-  }), scrapExportPeriod === "month" && /*#__PURE__*/React.createElement("input", {
-    type: "month",
-    className: "mes-input",
-    value: scrapExportDate.slice(0, 7),
-    onChange: e => setScrapExportDate(e.target.value + "-01"),
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 8px",
-      width: 130
-    }
-  }), /*#__PURE__*/React.createElement(Button, {
-    onClick: handleExportByMaterial,
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 10px"
-    }
-  }, /*#__PURE__*/React.createElement(Download, {
-    size: 13
-  }), " Xuất Excel"), byMaterialAndDate.materials.map(m => /*#__PURE__*/React.createElement(Badge, {
+    onChange: e => e.target.value && setExportDate(e.target.value)
+  }), qch("span", { className: "qc-summary" }, getExportRange().label)), qch(Button, { size: "sm", onClick: handleExportScrapRate }, qch(Download, { size: 13 }), " Xuất Excel tỷ lệ phế liệu"))), view === "material" && qch(React.Fragment, null, qch(QcFilterBar, {
+    period: scrapExportPeriod,
+    date: scrapExportDate,
+    onPeriod: setScrapExportPeriod,
+    onDate: setScrapExportDate,
+    summary: `${periodLabel} · ${fmtNum(matGrand)} kg`,
+    onExport: handleExportByMaterial
+  }), byMaterialAndDate.materials.length === 0 ? qch(EmptyState, { icon: Recycle, title: "Chưa có dữ liệu theo mã NVL", hint: "Số liệu xuất hiện sau khi ghi nhận phế liệu có chọn mã liệu." }) : qch(React.Fragment, null, qch("div", { className: "qc-chips" }, byMaterialAndDate.materials.map(m => qch(Badge, { key: m, color: m === "Khác" ? COLORS.textFaint : COLORS.copper }, "Mã ", m, ": ", fmtNum(matTotals[m]), " kg"))), qch("div", { className: "mes-scroll-x" }, qch("table", { className: "mes-table qc-table" }, qch("thead", null, qch("tr", null, qch("th", null, "Ngày"), byMaterialAndDate.materials.map(m => qch("th", { key: m, className: "r" }, "Mã ", m, " (kg)")), qch("th", { className: "r" }, "Tổng ngày (kg)"))), qch("tbody", null, matRows.length === 0 ? qch("tr", null, qch("td", { colSpan: byMaterialAndDate.materials.length + 2, style: { textAlign: "center", color: COLORS.textFaint, padding: 24 } }, "Không có số liệu trong khoảng thời gian đã chọn")) : matRows.map(r => qch("tr", { key: r.date }, qch("td", { className: "mes-mono", style: { fontWeight: 600 } }, fmtDate(r.date)), byMaterialAndDate.materials.map(m => qch("td", {
     key: m,
-    color: m === "Khác" ? COLORS.textFaint : COLORS.copper
-  }, "Mã ", m, ": ", fmtNum(byMaterialAndDate.byMaterialTotals[m]), " kg")))), /*#__PURE__*/React.createElement("table", {
-    className: "mes-table"
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Ngày"), byMaterialAndDate.materials.map(m => /*#__PURE__*/React.createElement("th", {
-    key: m,
-    style: {
-      textAlign: "right"
-    }
-  }, "Mã ", m, " (kg)")), /*#__PURE__*/React.createElement("th", {
-    style: {
-      textAlign: "right"
-    }
-  }, "Tổng ngày (kg)"))), /*#__PURE__*/React.createElement("tbody", null, byMaterialAndDate.rows.map(r => /*#__PURE__*/React.createElement("tr", {
-    key: r.date
-  }, /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono",
-    style: {
-      fontWeight: 600
-    }
-  }, fmtDate(r.date)), byMaterialAndDate.materials.map(m => /*#__PURE__*/React.createElement("td", {
-    key: m,
-    className: "mes-mono",
-    style: {
-      textAlign: "right",
-      color: r[m] ? COLORS.red : COLORS.textFaint
-    }
-  }, r[m] ? fmtNum(r[m]) : "—")), /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono",
-    style: {
-      textAlign: "right",
-      fontWeight: 700,
-      color: COLORS.copperBright
-    }
-  }, fmtNum(r.total))))), /*#__PURE__*/React.createElement("tfoot", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("td", {
-    style: {
-      fontWeight: 700,
-      borderTop: `2px solid ${COLORS.border}`
-    }
-  }, "Tổng cộng"), byMaterialAndDate.materials.map(m => /*#__PURE__*/React.createElement("td", {
-    key: m,
-    className: "mes-mono",
-    style: {
-      textAlign: "right",
-      fontWeight: 700,
-      borderTop: `2px solid ${COLORS.border}`
-    }
-  }, fmtNum(byMaterialAndDate.byMaterialTotals[m]))), /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono",
-    style: {
-      textAlign: "right",
-      fontWeight: 800,
-      color: COLORS.copperBright,
-      borderTop: `2px solid ${COLORS.border}`
-    }
-  }, fmtNum(total)))))), /*#__PURE__*/React.createElement("div", {
-    className: "mes-card mes-scroll-x",
-    style: {
-      border: `1px solid #0D948855`,
-      borderTop: `4px solid #0D9488`,
-      boxShadow: `0 2px 8px #0D948822`
-    }
-  }, sorted.length > 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      padding: "14px 18px 0"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "mes-display",
-    style: {
-      fontSize: FZ(15),
-      fontWeight: 700
-    }
-  }, "Danh sách ghi nhận phế liệu"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: 8,
-      flexWrap: "wrap",
-      alignItems: "center"
-    }
-  }, /*#__PURE__*/React.createElement("select", {
-    className: "mes-input",
-    value: scrapExportPeriod,
-    onChange: e => setScrapExportPeriod(e.target.value),
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 8px",
-      width: 110
-    }
-  }, /*#__PURE__*/React.createElement("option", {
-    value: "all"
-  }, "Tất cả"), /*#__PURE__*/React.createElement("option", {
-    value: "day"
-  }, "Theo ngày"), /*#__PURE__*/React.createElement("option", {
-    value: "month"
-  }, "Theo tháng")), scrapExportPeriod === "day" && /*#__PURE__*/React.createElement("input", {
-    type: "date",
-    className: "mes-input",
-    value: scrapExportDate,
-    onChange: e => setScrapExportDate(e.target.value),
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 8px",
-      width: 140
-    }
-  }), scrapExportPeriod === "month" && /*#__PURE__*/React.createElement("input", {
-    type: "month",
-    className: "mes-input",
-    value: scrapExportDate.slice(0, 7),
-    onChange: e => setScrapExportDate(e.target.value + "-01"),
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 8px",
-      width: 130
-    }
-  }), /*#__PURE__*/React.createElement("select", {
-    className: "mes-input",
-    value: scrapExportSource,
-    onChange: e => setScrapExportSource(e.target.value),
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 8px",
-      width: 140
-    }
-  }, /*#__PURE__*/React.createElement("option", {
-    value: "all"
-  }, "Tất cả loại lỗi"), /*#__PURE__*/React.createElement("option", {
-    value: "human"
-  }, "Do con người"), /*#__PURE__*/React.createElement("option", {
-    value: "machine"
-  }, "Do máy")), /*#__PURE__*/React.createElement(Button, {
-    onClick: handleExportScrapList,
-    style: {
-      fontSize: FZ(13),
-      padding: "6px 10px"
-    }
-  }, /*#__PURE__*/React.createElement(Download, {
-    size: 13
-  }), " Xuất Excel"))), sorted.length === 0 ? /*#__PURE__*/React.createElement(EmptyState, {
+    className: "mes-mono r",
+    style: { color: r[m] ? COLORS.red : COLORS.textFaint }
+  }, r[m] ? fmtNum(r[m]) : "—")), qch("td", { className: "mes-mono r", style: { fontWeight: 700, color: COLORS.copperBright } }, fmtNum(r.total))))), qch("tfoot", null, qch("tr", null, qch("td", null, "Tổng cộng"), byMaterialAndDate.materials.map(m => qch("td", { key: m, className: "mes-mono r" }, fmtNum(matTotals[m]))), qch("td", { className: "mes-mono r", style: { color: COLORS.copperBright } }, fmtNum(matGrand)))))))), view === "log" && qch(React.Fragment, null, qch(QcFilterBar, {
+    period: scrapExportPeriod,
+    date: scrapExportDate,
+    onPeriod: setScrapExportPeriod,
+    onDate: setScrapExportDate,
+    source: scrapExportSource,
+    onSource: setScrapExportSource,
+    summary: `${logRows.length}/${scrap.length} lượt · ${fmtNum(logTotal)} kg`,
+    onExport: handleExportScrapList
+  }), scrap.length === 0 ? qch(EmptyState, {
     icon: FlaskConical,
-    title: "Chưa có dữ liệu phế liệu"
-  }) : /*#__PURE__*/React.createElement("table", {
-    className: "mes-table"
-  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", null, /*#__PURE__*/React.createElement("th", null, "Ngày"), /*#__PURE__*/React.createElement("th", null, "Công đoạn"), /*#__PURE__*/React.createElement("th", null, "Khách hàng"), /*#__PURE__*/React.createElement("th", null, "Quy cách"), /*#__PURE__*/React.createElement("th", null, "Mã liệu"), /*#__PURE__*/React.createElement("th", null, "Khối lượng"), /*#__PURE__*/React.createElement("th", null, "Nguyên nhân"), /*#__PURE__*/React.createElement("th", null, "Người ghi"), isAdmin && /*#__PURE__*/React.createElement("th", null))), /*#__PURE__*/React.createElement("tbody", null, sorted.map(s => /*#__PURE__*/React.createElement("tr", {
-    key: s.id
-  }, /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono"
-  }, fmtDate(s.date)), /*#__PURE__*/React.createElement("td", null, STAGE_MAP[s.stage]?.label || s.stage), /*#__PURE__*/React.createElement("td", {
-    style: {
-      fontWeight: 600
-    }
-  }, s.customer || "—"), /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono"
-  }, s.spec || "—"), /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono"
-  }, s.materialCode || "—"), /*#__PURE__*/React.createElement("td", {
-    className: "mes-mono",
-    style: {
-      color: COLORS.red
-    }
-  }, fmtNum(s.qty), " ", s.unit), /*#__PURE__*/React.createElement("td", {
-    style: {
-      color: COLORS.textDim,
-      maxWidth: 220
-    }
-  }, s.reason || "—"), /*#__PURE__*/React.createElement("td", {
-    style: {
-      color: COLORS.textFaint,
-      fontSize: FZ(12)
-    }
-  }, s.recordedBy), isAdmin && /*#__PURE__*/React.createElement("td", {
-    style: {
-      display: "flex",
-      gap: 4
-    }
-  }, /*#__PURE__*/React.createElement(IconButton, {
-    icon: Pencil,
-    onClick: () => setEditingRecord(s),
-    title: "Sửa"
-  }), /*#__PURE__*/React.createElement(IconButton, {
-    icon: Trash2,
-    danger: true,
-    onClick: async () => {
-      if (await askConfirm("Xóa ghi nhận phế liệu này?", {
-        danger: true,
-        confirmLabel: "Xóa"
-      })) onDelete(s.id);
-    },
-    title: "Xóa"
-  }))))))), showAdd && /*#__PURE__*/React.createElement(ScrapAddModal, {
+    title: "Chưa có dữ liệu phế liệu",
+    hint: "Ghi nhận lượt phế liệu đầu tiên để bắt đầu theo dõi.",
+    action: qch(Button, { variant: "primary", onClick: () => setShowAdd(true) }, qch(Plus, { size: 14 }), " Ghi nhận phế liệu")
+  }) : logRows.length === 0 ? qch(EmptyState, { icon: FlaskConical, title: "Không có ghi nhận phù hợp", hint: "Thử đổi khoảng thời gian hoặc loại lỗi." }) : qch("div", { className: "mes-scroll-x" }, qch("table", { className: "mes-table qc-table" }, qch("thead", null, qch("tr", null, qch("th", null, "Ngày"), qch("th", null, "Công đoạn"), qch("th", null, "Khách hàng"), qch("th", null, "Quy cách"), qch("th", null, "Mã liệu"), qch("th", { className: "r" }, "Khối lượng"), qch("th", null, "Nguyên nhân"), qch("th", null, "Người ghi"), isAdmin && qch("th", null))), qch("tbody", null, logRows.map(r => {
+    const src = qcSourceOf(r.reason);
+    return qch("tr", { key: r.id }, qch("td", { className: "mes-mono" }, fmtDate(r.date)), qch("td", null, STAGE_MAP[r.stage]?.label || r.stage), qch("td", { style: { fontWeight: 600 } }, r.customer || "—"), qch("td", { className: "mes-mono" }, r.spec || "—"), qch("td", { className: "mes-mono" }, r.materialCode || "—"), qch("td", { className: "mes-mono r", style: { color: COLORS.red, whiteSpace: "nowrap" } }, fmtNum(r.qty), " ", r.unit), qch("td", { style: { color: COLORS.textDim, minWidth: 200 } }, src && qch(Badge, { color: src === "human" ? COLORS.blue : COLORS.orange }, src === "human" ? "Con người" : "Máy"), src && " ", (src ? (r.reason || "").replace(/\s*\((?:Lỗi Con Người|Lỗi do máy)\)/, "") : r.reason) || "—"), qch("td", { style: { color: COLORS.textFaint, fontSize: FZ(12) } }, r.recordedBy), isAdmin && qch("td", null, qch("div", { style: { display: "flex", gap: 4, justifyContent: "flex-end" } }, qch(IconButton, { icon: Pencil, onClick: () => setEditingRecord(r), title: "Sửa" }), qch(IconButton, {
+      icon: Trash2,
+      danger: true,
+      onClick: async () => {
+        if (await askConfirm("Xóa ghi nhận phế liệu này?", { danger: true, confirmLabel: "Xóa" })) onDelete(r.id);
+      },
+      title: "Xóa"
+    }))));
+  })))))), showAdd && qch(ScrapAddModal, {
     currentUser: currentUser,
     orders: orders,
     onClose: () => setShowAdd(false),
     onSave: onAdd
-  }), editingRecord && /*#__PURE__*/React.createElement(ScrapAddModal, {
+  }), editingRecord && qch(ScrapAddModal, {
     currentUser: currentUser,
     orders: orders,
     editRecord: editingRecord,
@@ -1048,4 +725,3 @@ function QCPage({
     onSave: onUpdate
   }));
 }
-

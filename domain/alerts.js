@@ -50,8 +50,6 @@ function amgComputeAlerts({ orders, machines, attendance, now, extra }) {
   const dueP = (ex.maintenance || []).filter(m => m.kind === "dinh_ky" && m.status === "xong" && m.nextDue && m.nextDue <= plus(7));
   const dueAll = due.concat(dueP);
   if (dueAll.length) out.push({ id: "b-due", level: dueAll.some(m => m.nextDue < todayKey) ? "err" : "warn", title: `${dueAll.length} việc bảo trì đến hạn (≤ 7 ngày)`, detail: dueAll.slice(0, 4).map(m => m.machineId).join(", "), tab: "maintenance" });
-  const docExp = (ex.documents || []).filter(d => d.status === "da_duyet" && d.expiryDate && d.expiryDate <= plus(30));
-  if (docExp.length) out.push({ id: "d-exp", level: "warn", title: `${docExp.length} tài liệu sắp/đã hết hiệu lực`, detail: docExp.slice(0, 4).map(d => d.code || d.id).join(", "), tab: "docs" });
   const rank = { err: 0, warn: 1, info: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }

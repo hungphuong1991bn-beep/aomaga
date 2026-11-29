@@ -53,7 +53,7 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
   var DEVICE_KEY = "amg_mes_device_v1";
   // Trường "dấu vết" (không phải dữ liệu nghiệp vụ): hai người cùng ghi thì lấy lần ghi sau, KHÔNG coi là xung đột.
   var SOFT_FIELDS = { updatedAt: 1, updatedBy: 1, version: 1, lastEditedBy: 1 };
-  var NO_CACHE = { certificates: true, sessions: true }; // sessions: bản ghi phiên (băm mã) không lưu vào bộ nhớ đệm dữ liệu // ảnh/PDF chứng chỉ quá nặng cho localStorage
+  var NO_CACHE = { sessions: true }; // sessions: bản ghi phiên (băm mã) không lưu vào bộ nhớ đệm dữ liệu
   /* v60 — DẤU XÓA (tombstone). Khi một đơn bị xóa, MỘT lượt ghi nguyên tử trên máy chủ vừa xóa đơn vừa ghi dấu xóa vào /amg/tombstones/orders:<id>
      (ai xóa, lúc nào, lý do, phiên bản lúc xóa, bản chụp để khôi phục, thời điểm MÁY CHỦ nhận). Từ đó: mọi lệnh ghi cũ nhắm vào đơn đó
      (hàng đợi cũ, thiết bị khác, nhập dữ liệu...) bị chặn lúc gửi và bị bỏ qua lúc đọc. Chỉ khôi phục có kiểm soát (Admin) mới gỡ được dấu xóa. */
@@ -572,7 +572,7 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
     if (reconciling || !ready || !serverConfirmed || !online()) return;
     reconciling = true;
     try {
-      var cols = Object.keys(data).filter(function (c) { return c !== "certificates"; }), refreshed = [];
+      var cols = Object.keys(data), refreshed = [];
       for (var i = 0; i < cols.length; i++) {
         var c = cols[i], r;
         try { r = await fetch(BASE + "/" + ROOT + "/" + encKey(c) + ".json?shallow=true"); } catch (e) { return; }
@@ -889,6 +889,7 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
     try {
       tomb = decodeDoc(await rawGet(pathOf(TS_COL, tsId(col, id))));
       if (tomb && tomb.status === "deleted") {
+        if (tomb.purged) throw rerr("Đơn này đã được Admin dọn khỏi danh sách khôi phục (" + (tomb.purgedBy || "?") + ", " + (tomb.purgedAt || "?") + ") — chỉ lấy lại được từ tệp sao lưu.", "purged");
         if (!tomb.snapshot) throw rerr("Dấu xóa không có bản chụp dữ liệu nên không thể khôi phục tự động.", "no-snapshot");
         var exists = await rawGet(pathOf(col, id));
         if (exists) throw rerr("Đơn đang tồn tại trên máy chủ — không cần khôi phục.", "exists");
@@ -919,6 +920,49 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
     return { restored: true, orderId: id, rid: rid };
   }
 
+  /* ---------- v63: DỌN ĐƠN ĐÃ XÓA (chỉ Admin) ----------
+     Admin xóa bản chụp khôi phục của các "Đơn đã xóa" khỏi máy chủ (từng đơn hoặc tất cả). Bắt buộc: Admin + confirmed:true + lý do.
+     QUAN TRỌNG: dấu chặn (id + status "deleted") được GIỮ LẠI ở dạng rút gọn (purged:true, không còn bản chụp) — nếu xóa luôn dấu chặn thì
+     F5 / hàng đợi cũ / thiết bị khác có thể ghi lại đúng đơn đó. Sau khi dọn: không còn khôi phục được (chỉ lấy từ tệp sao lưu).
+     Ghi tombstoneLog (event "purge", chỉ nhãn đơn, không kèm bản chụp) + nhật ký Audit order_purge. */
+  async function purgeDeleted(col, ids, opts) {
+    opts = opts || {};
+    var u = window.__AMG_USER, isAdmin = typeof amgIsRoot === "function" ? amgIsRoot(u) : !!(u && u.role === "admin");
+    if (!isAdmin) throw rerr("Chỉ Admin được dọn đơn đã xóa.", "forbidden");
+    if (col !== "orders") throw rerr("Chỉ hỗ trợ dọn đơn hàng đã xóa.", "unsupported");
+    if (opts.confirmed !== true) throw rerr("Cần xác nhận rõ ràng trước khi dọn.", "need-confirm");
+    var why = String(opts.reason || "").trim(); if (why.length < 3) throw rerr("Vui lòng ghi lý do dọn (≥ 3 ký tự).", "need-reason");
+    var by = curUser() || "admin", all, list = [];
+    try { all = await rawGet(TS_COL); } catch (e) { if (e && e.code) throw e; throw rerr("Cần kết nối máy chủ để dọn đơn đã xóa.", "network"); }
+    var want = ids === "all" ? null : new Set([].concat(ids || []));
+    Object.keys(all || {}).forEach(function (k) {
+      var t = decodeDoc(all[k]);
+      if (!t || t.status !== "deleted" || (t.col || "orders") !== col || t.purged) return;
+      if (want && !want.has(t.id)) return;
+      list.push({ key: k, t: t });
+    });
+    if (!list.length) return { purged: 0, ids: [] };
+    var at = new Date().toISOString(), done = [];
+    for (var i = 0; i < list.length; i += 40) {
+      var chunk = list.slice(i, i + 40), w = {}, labels = [];
+      chunk.forEach(function (x) {
+        var sn = x.t.snapshot || {}, label = ((sn.customer || x.t.id) + (sn.spec ? " · " + sn.spec : "")).slice(0, 160);
+        var nt = Object.assign({}, x.t, { purged: true, purgedAt: at, purgedBy: by, purgeReason: why.slice(0, 500), snapshot: null, label: label });
+        w[pathOf(TS_COL, x.key)] = { d: JSON.stringify(nt), t: Date.now(), sv: { ".sv": "timestamp" } };
+        labels.push(label); x.nt = nt;
+      });
+      var lid = newId("tl_");
+      w[pathOf(TSLOG_COL, lid)] = { d: JSON.stringify({ id: lid, event: "purge", col: col, count: chunk.length, docIds: chunk.map(function (x) { return x.t.id; }), labels: labels, by: by, reason: why, at: at, dev: DEV.id }), t: Date.now() };
+      var aid = "AL-PURGE-" + lid;
+      w[pathOf("auditLog", aid)] = { d: JSON.stringify({ id: aid, type: "order_purge", ts: at, user: by, targetId: chunk[0].t.id, detail: "Admin " + by + " DỌN " + chunk.length + " đơn đã xóa khỏi danh sách khôi phục (" + labels.slice(0, 5).join("; ") + (labels.length > 5 ? "…" : "") + ") — lý do: " + why + ". Dấu chặn được giữ để đơn không tự sống lại. Thiết bị " + DEV.id + "." }), t: Date.now() };
+      var r; try { r = await fetch(ROOT_URL, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(w) }); } catch (e) { throw rerr("Mất kết nối khi dọn — đã dọn " + done.length + "/" + list.length + " đơn, hãy bấm dọn lại để hoàn tất.", "network"); }
+      if (!r.ok) throw rerr("Máy chủ từ chối lệnh dọn (" + r.status + ") — đã dọn " + done.length + "/" + list.length + " đơn.", "server");
+      chunk.forEach(function (x) { done.push(x.t.id); (data[TS_COL] = data[TS_COL] || {})[x.key] = JSON.parse(JSON.stringify(x.nt)); raws[pathOf(TS_COL, x.key)] = JSON.stringify(x.nt); });
+    }
+    saveCacheSoon(); notify(TS_COL);
+    return { purged: done.length, ids: done };
+  }
+
   window.__isOfflineDb = true; // = "tài khoản cục bộ, không Firebase Auth" (tên giữ nguyên để tương thích)
   window.__isRtdb = true;
   window.__db = {
@@ -935,6 +979,7 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
     casDoc: casDoc,
     confirmDeleted: confirmDeleted,
     restoreDeleted: restoreDeleted,
+    purgeDeleted: purgeDeleted,
     settings: function () {}
   };
 })();
@@ -967,7 +1012,6 @@ const FS = {
   attendance: "attendance",
   schedule: "schedule",
   users: "users",
-  certificates: "certificates",
   tombstones: "tombstones",
   tombstoneLog: "tombstoneLog",
   meta: "meta"

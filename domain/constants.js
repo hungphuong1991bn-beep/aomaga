@@ -310,12 +310,6 @@ const NAV_ITEMS = [{
   icon: Users,
   roles: ["admin", "manager", "employee"]
 }, {
-  key: "certificates",
-  group: "chatluong",
-  label: "Chứng nhận ISO - UL",
-  icon: AwardIcon,
-  roles: ["admin", "manager", "employee"]
-}, {
   key: "reports",
   group: "baocao",
   label: "Báo cáo & Biểu đồ",
@@ -356,13 +350,6 @@ const NAV_ITEMS = [{
   icon: Users,
   roles: ["admin", "manager", "employee"],
   mod: "nhansu"
-}, {
-  key: "docs",
-  group: "baocao",
-  label: "Hồ sơ & tài liệu",
-  icon: FileTextIcon,
-  roles: ["admin", "manager", "employee"],
-  mod: "tailieu"
 }, {
   key: "reports2",
   group: "baocao",

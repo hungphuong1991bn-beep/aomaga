@@ -707,6 +707,15 @@ const Factory = _svg(() => [/*#__PURE__*/React.createElement("path", {
     key: 2,
     points: "12,7 12,12 16,14.5"
   })]),
+  AwardIcon = _svg(() => [/*#__PURE__*/React.createElement("circle", {
+    key: 1,
+    cx: 12,
+    cy: 8.5,
+    r: 5.5
+  }), /*#__PURE__*/React.createElement("path", {
+    key: 2,
+    d: "M8.6 13.2L7 21l5-2.8 5 2.8-1.6-7.8"
+  })]),
   RunFastIcon = _svg(() => [/*#__PURE__*/React.createElement("circle", {
     key: 1,
     cx: 14.3,
@@ -720,13 +729,4 @@ const Factory = _svg(() => [/*#__PURE__*/React.createElement("path", {
   }), /*#__PURE__*/React.createElement("path", {
     key: 3,
     d: "M18.5 8.5l2 1M2 15.5l3-1M19 19l3 .8"
-  })]),
-  AwardIcon = _svg(() => [/*#__PURE__*/React.createElement("circle", {
-    key: 1,
-    cx: 12,
-    cy: 8,
-    r: 6
-  }), /*#__PURE__*/React.createElement("path", {
-    key: 2,
-    d: "M8.2 13.2 6.5 21l5.5-3 5.5 3-1.7-7.8"
   })]);

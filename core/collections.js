@@ -11,6 +11,5 @@ const AMG_COLLECTIONS = {
   plans:       { mod: "dieuhanh", prefix: "KH",  label: "Kế hoạch sản xuất" },
   handovers:   { mod: "dieuhanh", prefix: "BG",  label: "Biên bản bàn giao ca" },
   training:    { mod: "nhansu",   prefix: "DT",  label: "Đào tạo / đánh giá kỹ năng" },
-  overtime:    { mod: "nhansu",   prefix: "TC",  label: "Tăng ca" },
-  documents:   { mod: "tailieu",  prefix: "TL",  label: "Tài liệu" }
+  overtime:    { mod: "nhansu",   prefix: "TC",  label: "Tăng ca" }
 };
