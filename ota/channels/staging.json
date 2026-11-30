@@ -2,13 +2,13 @@
   "schema": 1,
   "app": "aomaga-mes",
   "channel": "staging",
-  "seq": 1796001499,
-  "version": "1.1.0",
-  "id": "1.1.0-6ff7ee1",
-  "build": 21,
-  "release": "releases/1.1.0-6ff7ee1",
-  "manifestSha256": "6a674de7e17959d6ee24e4ce25b582a145ea6c52c8f5b17083f83c7a2a52f736",
-  "issuedAt": "2026-11-30T01:18:19.080Z",
+  "seq": 1796020665,
+  "version": "1.1.53",
+  "id": "1.1.53-0871a98",
+  "build": 24,
+  "release": "releases/1.1.53-0871a98",
+  "manifestSha256": "01c1f18c3d252b8691e324f1b79ba37c3c2e459ef36d4877c032a83956d0812d",
+  "issuedAt": "2026-11-30T06:37:45.624Z",
   "reason": "deploy",
   "minShell": {
     "electron": "1.1.0",
@@ -27,6 +27,6 @@
     "Add files via upload",
     "Add files via upload",
     "Add files via upload",
-    "Update .gitignore"
+    "Add files via upload"
   ]
 }
