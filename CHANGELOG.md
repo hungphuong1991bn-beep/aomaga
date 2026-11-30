@@ -1,3 +1,10 @@
+## Chưa phát hành — Điều hành sản xuất & Chế độ TV kiểu MES công nghiệp (v67)
+- Tab "Điều hành sản xuất" thiết kế lại theo giao diện navy: tiêu đề (AOMAGA MES + phiên bản, đồng hồ thời gian thực, ca hiện tại, trạng thái đồng bộ Firebase, nút bật/tắt Chế độ TV); 5 KPI tính từ dữ liệu thật (tổng máy, đang chạy, chờ lệnh, dừng/bảo trì, đơn đang sản xuất).
+- Máy tự gom nhóm theo danh mục loại máy thật, mỗi nhóm có tiêu đề + số máy; mỗi máy là một thẻ độc lập (mã, tên, trạng thái, đơn/khách/quy cách, công đoạn, số lượng, % tiến độ, người vận hành, thời gian chạy; CHỜ LỆNH / BẢO TRÌ / DỪNG MÁY). Lệnh đang chạy tách riêng với lệnh kế tiếp; thao tác trong menu ⋮ của thẻ.
+- Bảng "Đơn đang sản xuất" (khách hàng, sản phẩm, quy cách, công đoạn, máy thực hiện, số lượng, tiến độ, thời gian chạy, trạng thái) và khu "Cảnh báo điều hành" (máy dừng, bảo trì, đơn quá hạn, chưa phân máy, máy nhàn rỗi) sắp theo mức ưu tiên/thời gian; không có cảnh báo giả.
+- Chế độ TV: co giãn theo độ phân giải (1366×768 → 4K), tự chia trang và xoay nhóm 10 giây có chỉ báo, phím ←/→/Space/Esc, "Bản đồ máy" hiển thị toàn bộ máy cùng lúc; không thanh cuộn ngang. Không ghi dữ liệu mẫu lên Firebase.
+- domain/opslive.js bổ sung groups/watch/runsView (cộng thêm, `alerts` cũ giữ nguyên). Nâng ?v=67.0 và cache SW mes-v67-dieu-hanh; cập nhật e2e_ops52, e2e_roles52, check_assets, accept57.
+
 ## Chưa phát hành — Bảng Đơn hàng & BOM gọn và cao cấp hơn (v66)
 - Bỏ 2 cột "Công đoạn hiện tại" và "Máy đang SX" khỏi bảng/thẻ đơn hàng (thông tin này đã có trong chi tiết đơn; Xuất Excel vẫn giữ 2 cột). Bảng còn 13 cột nên chuyển sang dạng bảng sớm hơn (từ vùng nội dung ≥ 1290px) thay vì 1440px.
 - Cột Thao tác thu gọn thành nút ⋮ (menu nổi: Xem chi tiết / Sửa đơn / Xóa đơn; tự lật lên khi hết chỗ, đóng bằng Esc/bấm ra ngoài/cuộn). Ở chế độ "Chọn nhiều" cột này thành nút tròn ✓ chọn đơn.

@@ -20,8 +20,8 @@ async function session(user,label,fn){
   await E0.sleep(300);
   const checks={};
   const probe=async(E)=>{ const {doc,sleep,clickText,findBtn,click,txt}=E; const r={};
-    await clickText(/^Điều hành sản xuất/); await sleep(900); const row=doc.querySelector('tr[data-order="RL-1"]');
-    r.opsComplete=!!(row&&findBtn(/^HOÀN THÀNH ĐƠN$/,row)); r.opsAssign=!!findBtn(/^Phân máy$/,doc.querySelector('tr[data-order="RL-1"]')||doc.body);
+    await clickText(/^Điều hành sản xuất/); await sleep(900); const row=doc.querySelector('.ops-or-r[data-order="RL-1"]');
+    r.opsComplete=!!(row&&findBtn(/^HOÀN THÀNH ĐƠN$/,row)); r.opsAssign=!!findBtn(/^Phân máy$/,doc.querySelector('.ops-or-r[data-order="RL-1"]')||doc.body);
     await clickText(/^Kế hoạch sản xuất/); await sleep(1500); const prow=[...doc.querySelectorAll('.amg-row')].find(x=>x.getAttribute('data-order')==='RL-1');
     r.planComplete=!!(prow&&findBtn(/^HOÀN THÀNH ĐƠN$/,prow));
     await clickText(/^Đơn hàng & BOM/); await sleep(700); const orow=[...doc.querySelectorAll('.amg-row')].find(x=>x.getAttribute('data-order')==='RL-2');
