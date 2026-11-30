@@ -1,3 +1,8 @@
+## Chưa phát hành — Sửa cột Trạng thái tràn/bị che bởi Thao tác ở bảng Kế hoạch (v68)
+- Nguyên nhân: tổng độ rộng tối thiểu các cột (≈1228px) lớn hơn ngưỡng chuyển sang dạng bảng (1180px) nên lưới tràn, chip trạng thái (không xuống dòng) bị cột Thao tác đè lên.
+- Giảm độ rộng tối thiểu từng cột (co giãn theo tỷ lệ), nâng ngưỡng dạng bảng lên 1200px; chip trạng thái dài như "Chờ công đoạn tiếp theo" tự xuống dòng gọn trong cột, chấm tròn căn đầu dòng; nút Thao tác gọn hơn, tiêu đề cột Thao tác căn giữa.
+- Nâng ?v=68.0 và cache Service Worker mes-v68-ke-hoach.
+
 ## Chưa phát hành — Điều hành sản xuất & Chế độ TV kiểu MES công nghiệp (v67)
 - Tab "Điều hành sản xuất" thiết kế lại theo giao diện navy: tiêu đề (AOMAGA MES + phiên bản, đồng hồ thời gian thực, ca hiện tại, trạng thái đồng bộ Firebase, nút bật/tắt Chế độ TV); 5 KPI tính từ dữ liệu thật (tổng máy, đang chạy, chờ lệnh, dừng/bảo trì, đơn đang sản xuất).
 - Máy tự gom nhóm theo danh mục loại máy thật, mỗi nhóm có tiêu đề + số máy; mỗi máy là một thẻ độc lập (mã, tên, trạng thái, đơn/khách/quy cách, công đoạn, số lượng, % tiến độ, người vận hành, thời gian chạy; CHỜ LỆNH / BẢO TRÌ / DỪNG MÁY). Lệnh đang chạy tách riêng với lệnh kế tiếp; thao tác trong menu ⋮ của thẻ.

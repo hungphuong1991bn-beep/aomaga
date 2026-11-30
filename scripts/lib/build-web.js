@@ -91,7 +91,7 @@ function buildWeb(opts) {
   }
   if (html.indexOf('<!-- Service Worker -->') < 0) fail('không tìm thấy khối Service Worker trong index.html');
 
-  // Chuỗi truy vấn ?v=67.0 (do người viết đặt tay) → mã bản phát hành: tệp đổi nội dung thì URL đổi, không bị bộ nhớ đệm HTTP giữ bản cũ
+  // Chuỗi truy vấn ?v=68.0 (do người viết đặt tay) → mã bản phát hành: tệp đổi nội dung thì URL đổi, không bị bộ nhớ đệm HTTP giữ bản cũ
   html = html.replace(/(src="(?!https?:)[^"?]+)\?v=[^"]*"/g, `$1?v=${id}"`);
 
   const headAt = html.indexOf('<head>');
