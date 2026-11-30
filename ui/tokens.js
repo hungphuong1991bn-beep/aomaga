@@ -15,7 +15,7 @@ const AMG_PALETTES = {
     amber: "#B45309", orange: "#C2410C", green: "#15803D", greenDim: "#DCFCE7",
     red: "#B91C1C", redDim: "#FDECEC", blue: "#2563EB", violet: "#7C3AED",
     navy: "#0B2A4A",
-    sidebarBg: "#0068FF", sidebarBg2: "#0052D4", sidebarActiveText: "#0068FF"
+    sidebarBg: "#073A87", sidebarBg2: "#052B66", sidebarActiveText: "#073A87"
   },
   dark: {
     bg: "#0A1424", bgPanel: "#111F36", bgPanel2: "#17294A", bgInset: "#0E1A2E",
@@ -25,7 +25,7 @@ const AMG_PALETTES = {
     amber: "#F2B04C", orange: "#FB923C", green: "#4FD08A", greenDim: "#10321F",
     red: "#FF7078", redDim: "#3E1519", blue: "#78AEF2", violet: "#B197FC",
     navy: "#0B2A4A",
-    sidebarBg: "#0A4FB5", sidebarBg2: "#073A87", sidebarActiveText: "#0A4FB5"
+    sidebarBg: "#052B66", sidebarBg2: "#031C45", sidebarActiveText: "#052B66"
   }
 };
 const COLORS = Object.assign({}, AMG_PALETTES.light);

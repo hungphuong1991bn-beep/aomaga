@@ -65,7 +65,7 @@ function GlobalStyle() {
     @keyframes mesFadeIn{from{opacity:0}to{opacity:1}}
 
     /* ═══════ SIDEBAR ═══════ */
-    .mes-sidebar{width:var(--sb-w);flex:0 0 var(--sb-w);height:100%;min-height:0;display:flex;flex-direction:column;background:linear-gradient(190deg,${COLORS.sidebarBg},${COLORS.sidebarBg2});color:#fff;transition:width .18s ease,flex-basis .18s ease;box-shadow:1px 0 0 rgba(255,255,255,.04) inset,2px 0 16px rgba(0,82,212,.30);position:relative;z-index:60;}
+    .mes-sidebar{width:var(--sb-w);flex:0 0 var(--sb-w);height:100%;min-height:0;display:flex;flex-direction:column;background:linear-gradient(190deg,${COLORS.sidebarBg},${COLORS.sidebarBg2});color:#fff;transition:width .18s ease,flex-basis .18s ease;box-shadow:1px 0 0 rgba(255,255,255,.04) inset,2px 0 16px rgba(5,43,102,.35);position:relative;z-index:60;}
     .mes-sidebar--collapsed{width:var(--sb-w-c);flex-basis:var(--sb-w-c);}
     .mes-sb-head{flex:0 0 auto;display:flex;align-items:center;gap:11px;padding:16px 14px;min-height:64px;border-bottom:1px solid rgba(255,255,255,.18);}
     .mes-sidebar--collapsed .mes-sb-head{justify-content:center;padding:16px 8px;}
