@@ -7,9 +7,12 @@ android {
         applicationId "vn.aomaga.mes"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // Số phiên bản do quy trình phát hành truyền vào (tag v1.2.3 → versionName 1.2.3, versionCode 1002003). Mặc định cho bản build tay.
-        versionCode (System.getenv("AMG_VERSION_CODE") ?: "1").toInteger()
-        versionName (System.getenv("AMG_VERSION_NAME") ?: "1.0.0")
+        // Số phiên bản do quy trình phát hành truyền vào (tag v1.2.3 → versionName 1.2.3, versionCode theo công thức MAJOR·10.000.000 + MINOR·100.000 + PATCH). Mặc định cho bản build tay.
+        // Viết tường minh (có def + ngoặc đúng chỗ): dạng cũ `versionCode (x).toInteger()` bị Groovy hiểu thành `versionCode(x).toInteger()` → lỗi "Value is null".
+        def amgVersionCode = (System.getenv("AMG_VERSION_CODE") ?: "").trim() ?: "1"
+        def amgVersionName = (System.getenv("AMG_VERSION_NAME") ?: "").trim() ?: "1.0.0"
+        versionCode Integer.parseInt(amgVersionCode)
+        versionName amgVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
