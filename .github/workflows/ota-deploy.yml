@@ -55,10 +55,13 @@ jobs:
       OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 30 }
+        with: { fetch-depth: 0 }   # đủ lịch sử để đếm commit → số phiên bản tự động
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci
+      - name: Số phiên bản tự động (MAJOR.MINOR từ package.json + số commit)
+        id: ver
+        run: node scripts/compute-version.js
       - name: Kiểm tra khoá ký + khoá công khai
         run: |
           [ -n "$OTA_SIGNING_KEY" ] || { echo "::error::Thiếu GitHub Secret OTA_SIGNING_KEY (chạy npm run ota:keygen một lần, xem docs/deployment/08-cap-nhat-tu-xa-ota.md)"; exit 1; }
@@ -68,7 +71,7 @@ jobs:
       - name: Dựng bản phát hành
         id: build
         run: |
-          npm run ota:build -- --out dist-release --notes-file notes.txt
+          npm run ota:build -- --out dist-release --notes-file notes.txt --version "${{ steps.ver.outputs.version }}"
           echo "id=$(node -p "require('./dist-release/release.json').id")" >> "$GITHUB_OUTPUT"
       - name: Lấy nhánh máy chủ (ota-hosting)
         run: |

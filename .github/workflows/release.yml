@@ -1,11 +1,20 @@
 name: Build & Phát hành (Windows EXE + Android APK)
 
-# Tạo tag vX.Y.Z (ví dụ v1.0.0) → tự kiểm thử, build EXE + APK, tạo GitHub Release và tải file lên.
-# "Run workflow" thủ công: chỉ build và lưu file ở mục Artifacts để thử, KHÔNG tạo Release.
+# Số phiên bản TỰ ĐỘNG (scripts/compute-version.js): MAJOR.MINOR từ package.json + PATCH = số commit của nhánh
+# → build ở bất kỳ commit nào cũng ra đúng phiên bản mới nhất của commit đó (vd 1.1.413), không cần sửa số tay.
+# • "Run workflow" (chọn nhánh main): build EXE + APK bản mới nhất, lưu ở mục Artifacts.
+#   Tích "Tạo GitHub Release" để đăng luôn lên trang Releases (tag vX.Y.Z tự đặt) — dùng khi cần phát bộ cài mới.
+# • Tạo tag vX.Y.Z thủ công (cách cũ): dùng đúng số trong tag, cần mục ## [X.Y.Z] trong CHANGELOG.md, tự tạo Release.
+# EXE/APK chỉ cần cài MỘT LẦN: từ đó mọi lần đẩy code lên main, workflow "OTA" tự đưa bản mới tới máy (không cài lại).
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tao_release:
+        description: 'Tạo GitHub Release (đăng EXE/APK lên trang Releases)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,16 +40,13 @@ jobs:
       AMG_TEST_OUT: /tmp/amg-test-out
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # cần đủ lịch sử để đếm commit → số phiên bản tự động
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm }
       - run: npm ci
-      - name: Xác định số phiên bản
+      - name: Xác định số phiên bản (tự động theo commit, hoặc theo tag)
         id: v
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$(node -p "require('./package.json').version")"; fi
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Tag phải dạng vX.Y.Z (nhận được: $GITHUB_REF_NAME)"; exit 1; }
-          CODE="$(node -e "const [a,b,c]='$VERSION'.split('.').map(Number);console.log(a*1000000+b*1000+c)")"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"; echo "code=$CODE" >> "$GITHUB_OUTPUT"
+        run: node scripts/compute-version.js
       - name: Tag phải có mục trong CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/v')
         run: grep -q "^## \[${{ steps.v.outputs.version }}\]" CHANGELOG.md || { echo "::error::Thiếu mục ## [${{ steps.v.outputs.version }}] trong CHANGELOG.md"; exit 1; }
@@ -166,12 +172,13 @@ jobs:
   release:
     name: Tạo GitHub Release
     needs: [verify, windows, android]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.tao_release)
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - uses: actions/download-artifact@v4
@@ -185,10 +192,12 @@ jobs:
       - name: Soạn nội dung Release từ CHANGELOG
         env:
           AMG_UNSIGNED_APK: ${{ needs.android.outputs.signed == 'true' && '0' || '1' }}
-        run: node scripts/release-notes.js "${GITHUB_REF_NAME}" "${GITHUB_REPOSITORY}" > release-notes.md
+        run: node scripts/release-notes.js "v${{ needs.verify.outputs.version }}" "${GITHUB_REPOSITORY}" > release-notes.md
       - uses: softprops/action-gh-release@v2
         with:
-          name: AOMAGA MES ${{ github.ref_name }}
+          tag_name: v${{ needs.verify.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: AOMAGA MES v${{ needs.verify.outputs.version }}
           body_path: release-notes.md
           files: |
             artifacts/windows/AOMAGA-MES-Setup-x64.exe
