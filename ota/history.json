@@ -2,6 +2,31 @@
   "schema": 1,
   "items": [
     {
+      "ts": "2026-11-30T01:06:14.890Z",
+      "channel": "staging",
+      "reason": "deploy",
+      "version": "1.1.0",
+      "id": "1.1.0-4859335",
+      "build": 20,
+      "commit": "4859335",
+      "builtAt": "2026-11-30T01:06:14.188Z",
+      "notes": [
+        "Add files via upload",
+        "Add files via upload",
+        "Add files via upload",
+        "Add files via upload",
+        "Add files via upload",
+        "Add files via upload",
+        "Add files via upload",
+        "Add files via upload",
+        "Add files via upload",
+        "Add files via upload",
+        "Update .gitignore",
+        "Add files via upload"
+      ],
+      "seq": 1796000774
+    },
+    {
       "ts": "2026-11-30T00:59:55.772Z",
       "channel": "stable",
       "reason": "deploy",
@@ -377,5 +402,5 @@
       "seq": 1795918673
     }
   ],
-  "updatedAt": "2026-11-30T00:59:55.772Z"
+  "updatedAt": "2026-11-30T01:06:14.890Z"
 }
