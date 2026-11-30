@@ -39,8 +39,8 @@ function RunChips({ openRuns }) {
 /* ---------- v54: bảng Kế hoạch sản xuất — bố cục cột chuyên nghiệp ----------
    8 cột, mỗi ô tự xuống dòng (không cắt chữ, không chồng chữ). Không còn cột Mã đơn: đơn gọi bằng Khách hàng + Quy cách.
    Rộng ≥ AMG_PLAN_WIDE_MIN: bảng nhiều cột; hẹp hơn: thẻ gọn có đủ thông tin. */
-const AMG_PLAN_WIDE_MIN = 1180;
-const AMG_PLAN_COLS = "minmax(190px,2fr) 118px minmax(170px,1.55fr) minmax(176px,1.45fr) minmax(112px,1fr) 100px 124px 108px";
+const AMG_PLAN_WIDE_MIN = 1200;
+const AMG_PLAN_COLS = "minmax(170px,2fr) minmax(100px,.7fr) minmax(150px,1.4fr) minmax(160px,1.4fr) minmax(100px,.9fr) minmax(88px,.7fr) minmax(128px,1fr) minmax(112px,.8fr)";
 const AMG_PLAN_HEAD = [["Đơn hàng", ""], ["Số lượng", ""], ["Quy trình", ""], ["Tiến độ công đoạn", ""], ["Máy phụ trách", ""], ["Ngày giao", ""], ["Trạng thái", ""], ["Thao tác", "r"]];
 
 // Người vận hành + ca của các lệnh đang mở (đọc từ chính lệnh máy)

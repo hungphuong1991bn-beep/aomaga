@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.0-4859335",
+  "id": "1.1.0-6ff7ee1",
   "version": "1.1.0",
-  "build": 20,
-  "commit": "4859335",
-  "builtAt": "2026-11-30T01:06:14.188Z",
+  "build": 21,
+  "commit": "6ff7ee1",
+  "builtAt": "2026-11-30T01:18:18.239Z",
   "notes": [
     "Add files via upload",
     "Add files via upload",
@@ -17,8 +17,8 @@
     "Add files via upload",
     "Add files via upload",
     "Add files via upload",
-    "Update .gitignore",
-    "Add files via upload"
+    "Add files via upload",
+    "Update .gitignore"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -179,7 +179,7 @@
     },
     {
       "p": "index.html",
-      "h": "a9fde77531e3529966c8921db8205c85f02f5e6724afab6078bbb87697b0186a",
+      "h": "1ba6dc9eed65e9c2cc3f44e9fe57e17488d248940b5fabb1997209e06c4e1574",
       "s": 34649
     },
     {
@@ -324,8 +324,8 @@
     },
     {
       "p": "modules/plan/plan.js",
-      "h": "23a5da3f52f9c52ff49d8d366573cd2f7688e9527ca21eae588d186c5501bf1b",
-      "s": 57727
+      "h": "bfaf9319ac5f9c5b08a1f45493a7c41b4091a9bd01fd7731b7693190ab0444e3",
+      "s": 57776
     },
     {
       "p": "modules/plan/plan_modals.js",
@@ -389,7 +389,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "8c930402f48e6ea0c452e208197a878528e67f5240754507a28d3534da84ca73",
+      "h": "7cb976ae6bf44728b3df975746f3cd73fbda0d609069d17e75d9c14368dcd319",
       "s": 505
     },
     {
@@ -399,7 +399,7 @@
     },
     {
       "p": "sw.js",
-      "h": "02958e949a75da6413a181ae21e2b32653e3d8ed27dc1768fefba76950c49326",
+      "h": "a943ef80d73b234fd84892886f75ba148f04d82871207cd281555fa41e2ee32e",
       "s": 6787
     },
     {
@@ -414,8 +414,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "a4a1e0b5e62abfeb3648ecb6a62a347a57fe00dbfae195b4dc0563ebd4015235",
-      "s": 99614
+      "h": "9ee2414f461ef7de45910208dc7c1fe80dc79dcd0564a1e75fad8e478835c5fd",
+      "s": 100195
     },
     {
       "p": "ui/grid.js",
@@ -474,7 +474,7 @@
     },
     {
       "p": "version.json",
-      "h": "f5262fd3154b915d13579bf3752f61f5abedf7245408fa05bef55809734fcc80",
+      "h": "6ae5ee92c32724b7a25e2d2775b651ebd84f4cd6acd7bf62f52c25208457c9ce",
       "s": 152
     }
   ]
