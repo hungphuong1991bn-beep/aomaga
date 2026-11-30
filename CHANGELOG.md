@@ -1,3 +1,10 @@
+## Chưa phát hành — Số phiên bản tự động mỗi lần đẩy code (CI/CD)
+- Mỗi lần đẩy code lên `main` có ngay phiên bản mới: số = MAJOR.MINOR (từ `package.json`) + PATCH là số commit của nhánh (vd 1.1.413 → 1.1.414). Không cần sửa số tay hay tạo tag.
+- Mới: `scripts/compute-version.js` — dùng chung cho OTA, build EXE và APK. `versionCode` Android = MAJOR·10.000.000 + MINOR·100.000 + PATCH.
+- `ota-deploy.yml` (đẩy `main`) dựng bản OTA đúng số tự động → máy đã cài EXE/APK tự nhận bản mới, không cài lại.
+- `release.yml` chạy tay (Run workflow) build EXE + APK đúng phiên bản mới nhất của nhánh; tích "Tạo GitHub Release" để đăng lên trang Releases. Tag `vX.Y.Z` thủ công vẫn dùng được.
+- `build-release.js` thêm `--version`; `release-notes.js` lấy tiêu đề commit khi không có mục CHANGELOG; `verify-repo.js` thêm kiểm tra V2.
+
 ## Chưa phát hành — Sửa cột Trạng thái tràn/bị che bởi Thao tác ở bảng Kế hoạch (v68)
 - Nguyên nhân: tổng độ rộng tối thiểu các cột (≈1228px) lớn hơn ngưỡng chuyển sang dạng bảng (1180px) nên lưới tràn, chip trạng thái (không xuống dòng) bị cột Thao tác đè lên.
 - Giảm độ rộng tối thiểu từng cột (co giãn theo tỷ lệ), nâng ngưỡng dạng bảng lên 1200px; chip trạng thái dài như "Chờ công đoạn tiếp theo" tự xuống dòng gọn trong cột, chấm tròn căn đầu dòng; nút Thao tác gọn hơn, tiêu đề cột Thao tác căn giữa.

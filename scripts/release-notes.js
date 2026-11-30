@@ -16,6 +16,10 @@ out.push(head ? head[0].replace(/^## /, '**Phiên bản:** ') : `**Phiên bản:
 out.push('## Tải về', '', `- Windows 10/11 64-bit: [AOMAGA-MES-Setup-x64.exe](${base}/AOMAGA-MES-Setup-x64.exe)`);
 out.push(unsigned ? `- Android (**bản thử nghiệm ký debug**, chưa phải bản phát hành chính thức): [AOMAGA-MES-Android-DEBUG.apk](${base}/AOMAGA-MES-Android-DEBUG.apk)` : `- Android: [AOMAGA-MES-Android.apk](${base}/AOMAGA-MES-Android.apk)`, '');
 out.push('> Bộ cài Windows chưa ký số sẽ hiện cảnh báo SmartScreen ("Windows đã bảo vệ PC của bạn") → bấm **Thông tin thêm → Vẫn chạy**. Chỉ tải từ trang Releases chính thức của công ty.', '');
-out.push(m ? m[1].trim() : '_Chưa có mô tả cho phiên bản này trong CHANGELOG.md._', '');
+let body = m ? m[1].trim() : '';
+if (!body) { // bản tự động (không có mục trong CHANGELOG) → lấy tiêu đề các commit gần nhất
+  try { body = '## Thay đổi gần đây\n\n' + require('child_process').execFileSync('git', ['log', '-n', '12', '--no-merges', '--pretty=- %s'], { cwd: path.join(__dirname, '..') }).toString().trim(); } catch (e) { body = ''; }
+}
+out.push(body || '_Chưa có mô tả cho phiên bản này._', '');
 out.push('Phiên bản Web vẫn truy cập qua GitHub Pages như cũ. Cập nhật không làm mất dữ liệu: dữ liệu nằm trên Firebase dùng chung và bộ nhớ đệm riêng của từng thiết bị.');
 process.stdout.write(out.join('\n') + '\n');
