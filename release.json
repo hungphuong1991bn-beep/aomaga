@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.54-90131ad",
-  "version": "1.1.54",
-  "build": 25,
-  "commit": "90131ad",
-  "builtAt": "2026-11-30T06:57:50.221Z",
+  "id": "1.1.55-c7bcab8",
+  "version": "1.1.55",
+  "build": 26,
+  "commit": "c7bcab8",
+  "builtAt": "2026-11-30T07:30:03.943Z",
   "notes": [
     "Add files via upload",
     "Add files via upload",
@@ -179,7 +179,7 @@
     },
     {
       "p": "index.html",
-      "h": "abc705b33b632da3a3a26b871354a726de3617dfde732ef39fafd55a0d3aa196",
+      "h": "9624e0a3e703389f489914537e4728f8dbb7319315593851aa046e85269fc8a3",
       "s": 34729
     },
     {
@@ -379,7 +379,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "0b732770bbdec7d953987da1a604ead509c230cded15397549240c6a6bc4dc87",
+      "h": "fefe9e0320964affecf8e9536bfd00f8184055089475252a8d54686b92403e0b",
       "s": 5584
     },
     {
@@ -389,7 +389,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "9d408f33b5d192036f76491eca577ff0261a0df1e36a736769c2a15e00b3d389",
+      "h": "1ad397d0da58cdf9e819b575832f7939ce093121f47c6583ea56f09158320244",
       "s": 507
     },
     {
@@ -399,7 +399,7 @@
     },
     {
       "p": "sw.js",
-      "h": "d0284ddbbd823ae9b916d5e9ac14199453db74b1c21b268fd97c928ba4fdcc94",
+      "h": "1efcb6794fe6ecfe2ccce42720ce72664c7308c9c38814ca42f3c4da6068ed48",
       "s": 6788
     },
     {
@@ -414,8 +414,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "9ee2414f461ef7de45910208dc7c1fe80dc79dcd0564a1e75fad8e478835c5fd",
-      "s": 100195
+      "h": "cf4a737a30a7c2d08b7afa3e26b48cf66188daf8cf4ab30e86f5e3eb5f6396cd",
+      "s": 100191
     },
     {
       "p": "ui/grid.js",
@@ -444,7 +444,7 @@
     },
     {
       "p": "ui/tokens.js",
-      "h": "3efba750498d0a9f438d50be721eae8407034bc2b7a293fde578a3a62da874fa",
+      "h": "bd5bb18c054553068d0b5936a63779d79a42186b9d852f994357f6e524308e87",
       "s": 4897
     },
     {
@@ -474,7 +474,7 @@
     },
     {
       "p": "version.json",
-      "h": "af64e8a9881702c2494c00c1fa56faa09cd0a438ae2d0e8e9c53cc208eef8bc9",
+      "h": "ec56ddc0bac2e0d165c20cb0682904c4aeddb366539cd5628dd3a0a97dc6925a",
       "s": 154
     }
   ]
