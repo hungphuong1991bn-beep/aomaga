@@ -17,7 +17,8 @@ const cap = JSON.parse(rd('capacitor.config.json'));
 /* --- Phiên bản & định danh --- */
 ok('V1. package.json có phiên bản semver', /^\d+\.\d+\.\d+$/.test(pkg.version), pkg.version);
 { let vOk = false, vMsg = ''; try { const out = JSON.parse(cp.execFileSync(process.execPath, [path.join(ROOT, 'scripts/compute-version.js'), '--json'], { env: Object.assign({}, process.env, { GITHUB_REF: '', AMG_ALLOW_SHALLOW: '1' }), stdio: 'pipe' }).toString()); vOk = /^\d+\.\d+\.\d+$/.test(out.version) && Number.isInteger(out.code) && out.code > 0; vMsg = out.version + ' / ' + out.code; } catch (e) { vMsg = e.message; }
-  ok('V2. Số phiên bản tự động (scripts/compute-version.js) hợp lệ, dùng ở cả OTA và build EXE/APK', vOk && /compute-version\.js/.test(rd('.github/workflows/ota-deploy.yml')) && /compute-version\.js/.test(rd('.github/workflows/release.yml')), vMsg); }
+  const missingWf = ['ota-deploy.yml', 'release.yml'].filter(f => !/compute-version\.js/.test(rd('.github/workflows/' + f)));
+  ok('V9. Số phiên bản tự động (scripts/compute-version.js) hợp lệ, dùng ở cả OTA và build EXE/APK', vOk && !missingWf.length, vMsg + (missingWf.length ? ' :: workflow chưa gọi compute-version.js: ' + missingWf.join(', ') + ' (cần chép đè bản mới vào .github/workflows/)' : '')); }
 ok('V2. Tên ứng dụng AOMAGA MES (Windows + Android)', pkg.productName === 'AOMAGA MES' && eb.productName === 'AOMAGA MES' && cap.appName === 'AOMAGA MES');
 ok('V3. Mã gói Android ổn định vn.aomaga.mes (Capacitor + Gradle + electron-builder)', cap.appId === 'vn.aomaga.mes' && eb.appId === 'vn.aomaga.mes' && /applicationId "vn\.aomaga\.mes"/.test(rd('android/app/build.gradle')));
 
