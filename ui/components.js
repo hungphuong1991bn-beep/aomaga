@@ -199,3 +199,11 @@ function PanelCard({ title, icon: Icon, iconColor, note, action, children, flush
     /*#__PURE__*/React.createElement("div", { className: "dx-card-t" }, Icon && /*#__PURE__*/React.createElement(Icon, { size: 17, color: iconColor || COLORS.blue, style: { flexShrink: 0 } }), /*#__PURE__*/React.createElement("span", null, title), note && /*#__PURE__*/React.createElement("span", { className: "dx-card-n" }, note)),
     action), /*#__PURE__*/React.createElement("div", { className: "dx-card-b" + (flush ? " dx-card-b--flush" : "") }, children));
 }
+
+/* ---------- Logo AOMAGA chính thức (LOGO_DATA_URI trong assets/images.js) — tỷ lệ gốc 2:1, không méo, nền trắng để rõ nét ở cả giao diện sáng/tối ---------- */
+function AmgBrandLogo({ height = 48, className, style }) {
+  return /*#__PURE__*/React.createElement("span", {
+    className: "amg-brand-logo " + (className || ""),
+    style: Object.assign({ height, aspectRatio: "2 / 1" }, style)
+  }, /*#__PURE__*/React.createElement("img", { src: LOGO_DATA_URI, alt: "AOMAGA VIỆT NAM", draggable: false, decoding: "async" }));
+}

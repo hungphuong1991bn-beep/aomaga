@@ -120,6 +120,12 @@
       return Promise.all([j('channels/' + ch + '.json'), j('history.json').catch(function () { return { items: [] }; })]).then(function (a) { return { pointer: a[0], history: (a[1] && a[1].items) || [] }; });
     },
     heartbeat: function () { return heartbeat(); },
+    // Danh sách thiết bị đã báo cáo (ota_devices ghi dạng đối tượng thô, KHÔNG qua lớp {d:...} của bộ sưu tập) → đọc thẳng bằng REST
+    listDevices: function () {
+      var u = rtdbUrl('ota_devices'); if (!u) return Promise.reject(new Error('chưa cấu hình máy chủ dữ liệu'));
+      return fetch(u).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (o) { return o && typeof o === 'object' ? Object.keys(o).map(function (k) { return o[k]; }).filter(function (d) { return d && typeof d === 'object'; }) : []; });
+    },
     nudgeAll: function () { return rtdbPut('ota_control/nudge', { ts: Date.now(), by: (window.__AMG_USER && (window.__AMG_USER.username || window.__AMG_USER.fullName)) || '' }); }
   };
   function baseUrl() { try { return CFG.baseUrl || new URL('ota/', document.baseURI).href; } catch (e) { return 'ota/'; } }

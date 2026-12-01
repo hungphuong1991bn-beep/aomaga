@@ -522,7 +522,7 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
   }
   var lastActivity = Date.now();
   function onMsg(ev, isPatch) {
-    lastActivity = Date.now();
+    lastActivity = Date.now(); status.lastAlive = lastActivity;
     var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
     handle(m.path || "/", m.data, isPatch);
     flushDirty();
@@ -541,8 +541,8 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
     if (typeof EventSource === "undefined") { setStatus({ state: "error", readError: "Trình duyệt không hỗ trợ đồng bộ thời gian thực." }); return; }
     es = new EventSource(ROOT_URL);
     lastActivity = Date.now();
-    es.addEventListener("open", function () { lastActivity = Date.now(); setStatus({ state: "online", readError: "" }); });
-    es.addEventListener("keep-alive", function () { lastActivity = Date.now(); }); // Firebase gửi tín hiệu giữ kết nối ~30 giây/lần
+    es.addEventListener("open", function () { lastActivity = Date.now(); setStatus({ state: "online", readError: "", lastAlive: lastActivity }); });
+    es.addEventListener("keep-alive", function () { lastActivity = Date.now(); setStatus({ lastAlive: lastActivity }); }); // Firebase gửi tín hiệu giữ kết nối ~30 giây/lần
     es.addEventListener("put", function (ev) { onMsg(ev, false); });
     es.addEventListener("patch", function (ev) { onMsg(ev, true); });
     es.addEventListener("cancel", onDenied);

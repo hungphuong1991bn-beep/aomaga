@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.56-dfe0411",
-  "version": "1.1.56",
-  "build": 27,
-  "commit": "dfe0411",
-  "builtAt": "2026-11-30T07:42:52.637Z",
+  "id": "1.1.58-dfab5f9",
+  "version": "1.1.58",
+  "build": 29,
+  "commit": "dfab5f9",
+  "builtAt": "2026-12-01T01:19:40.505Z",
   "notes": [
     "Add files via upload",
     "Add files via upload",
@@ -74,8 +74,8 @@
     },
     {
       "p": "core/ota.js",
-      "h": "3a3e691a058af01e35af71b30158ae54f9e0f0c645e376822be95a77ecc6dade",
-      "s": 14133
+      "h": "b3ad9ef0e2657905c37fa88b9c67772593024e3276c60c99e0ab497ceb4e856d",
+      "s": 14761
     },
     {
       "p": "core/policy.js",
@@ -84,8 +84,8 @@
     },
     {
       "p": "core/runtime.js",
-      "h": "e819acd7ef807249d7f8c14a55b2a4486f70046c12b037d03dc0838adf0a82be",
-      "s": 69667
+      "h": "8414c946d546183481d7fe75861428438ff7e3b393e43db836defe8709e860a1",
+      "s": 69765
     },
     {
       "p": "core/security.js",
@@ -134,8 +134,8 @@
     },
     {
       "p": "domain/constants.js",
-      "h": "3ba0c702ce39179110367d8370159a64b7c6e85aa8525795ee3ed8e0e4b17312",
-      "s": 9711
+      "h": "53a765f45305c86ce253c80039e8cb49802d579407298923777fc6d30705f162",
+      "s": 9695
     },
     {
       "p": "domain/downtime.js",
@@ -169,8 +169,8 @@
     },
     {
       "p": "domain/search.js",
-      "h": "728f68568e4fe2b935b8179ff4313ff4f16388fac38e72eeed301aa2953e80b0",
-      "s": 8127
+      "h": "6b1f49c9497ee98cd8bae70f608aa666c2168b24f8a23f801b89ea90c42ff312",
+      "s": 9712
     },
     {
       "p": "domain/stages.js",
@@ -179,7 +179,7 @@
     },
     {
       "p": "index.html",
-      "h": "903ab12c7c57447b74a01f8218bfad3c9b53a60aae5068a27211c03957d7bdce",
+      "h": "f399d7d0b20aec075eeab69e1f6bce36e5196029d97fb3ddc9b409c9bd9fce4f",
       "s": 34729
     },
     {
@@ -194,8 +194,8 @@
     },
     {
       "p": "modules/admin/admin.js",
-      "h": "7397a319bb2822825ecbc8a530e21c8f49ec5edf854696383182db3f95cecffe",
-      "s": 14692
+      "h": "90cb24b490911d103e2eaff14a31f3214c35e5ff3c43ad5542d10fc8cc1b1240",
+      "s": 14936
     },
     {
       "p": "modules/admin/backupcard.js",
@@ -209,8 +209,8 @@
     },
     {
       "p": "modules/admin/updatecenter.js",
-      "h": "9f1f608b04908ced7acf6d432e841a19fe344008053c73706057fac26400849a",
-      "s": 13146
+      "h": "95968025fe7ac616f3d5ef9a24cd1e40c65162eeb395d31fa16b073f77828155",
+      "s": 29219
     },
     {
       "p": "modules/admin/userform.js",
@@ -219,8 +219,8 @@
     },
     {
       "p": "modules/app/appinner.js",
-      "h": "460be1931afc8290b222c371cedeea768bc70f13d6602baaa0f13220d8f79634",
-      "s": 41428
+      "h": "ef4e84f02d406583936a30c164d04aeefc65f959a4271c3e89ee5b3b0231f967",
+      "s": 41415
     },
     {
       "p": "modules/auth/login.js",
@@ -234,8 +234,8 @@
     },
     {
       "p": "modules/dashboard/overview.js",
-      "h": "b8018d2d5b2cad74911e87f03ff9be711cc9692a891b0760533c11156de09c0a",
-      "s": 40541
+      "h": "ef98363d98d9ae7cfe0f1c58e0851c6a223718b0fc978a5cc15229005c25fd66",
+      "s": 39962
     },
     {
       "p": "modules/dashboard/roleoverview.js",
@@ -379,7 +379,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "558f07af36d09c417c5a747ff9c9bec8b35f9059ec1df1e5a0d9777ec1b9244d",
+      "h": "4019546dd5beaa038b9a3deb938d03fbb48853e07aa30580e1bd3b6b838c6cf1",
       "s": 5584
     },
     {
@@ -389,7 +389,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "08132b054d396a426561fc35ebaa9e7fc93a73677705fa2d8f9149cecd10344a",
+      "h": "227b4177ff7d3e68ccd07dabbf51f95e4df85f0cb6f159702044c5b68b81818c",
       "s": 507
     },
     {
@@ -399,13 +399,13 @@
     },
     {
       "p": "sw.js",
-      "h": "7a2dd3c0010a541f33edbb3c5db7b39e8a78775abdb07f3a95f8ee5dfd61cc9d",
+      "h": "d89a40e7fdca85d0d937fce4924a9c35c57073dcccce5681426aa3a8e843602b",
       "s": 6788
     },
     {
       "p": "ui/components.js",
-      "h": "05276753d5c9c4793dbdd192c3aeb9a81e765170749bd797de0a13e363b36696",
-      "s": 7532
+      "h": "f3f72c5fb81576d4fc1ae6fe231d3271d998256924fb88c578bf1f943b6b5b88",
+      "s": 8093
     },
     {
       "p": "ui/dialog.js",
@@ -414,8 +414,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "ce12d43e112d81b16ec7b7c50eb122785999067e19493503f515d48f0bc2ed7c",
-      "s": 100191
+      "h": "0e3e46c534037108648dcbc238e6d29b4a1ae963e169b6a2c834b381403fa08d",
+      "s": 112578
     },
     {
       "p": "ui/grid.js",
@@ -434,8 +434,8 @@
     },
     {
       "p": "ui/layout.js",
-      "h": "0b7e8e066980856d0ed3004f7a59e842df74789df1fda430762ac9d4efe5509b",
-      "s": 20720
+      "h": "daf44c9bc2b02f11b8f1c422d039ebf493e1eb0b744a51a7171f011c41dbbdb2",
+      "s": 23285
     },
     {
       "p": "ui/recordkit.js",
@@ -474,7 +474,7 @@
     },
     {
       "p": "version.json",
-      "h": "bf0a460059cf74d4da414990ac1e18fad4f0b0990b82fb6d188b393da318ee83",
+      "h": "20b98b72f4b5c86686965508d887361e38b56212e2d8fd1c7e448061d719274b",
       "s": 154
     }
   ]

@@ -118,7 +118,7 @@ function AdminPage({ users, auditLog, currentUser, onAddUser, onUpdateUser, onDe
   const syncColor = online ? COLORS.green : st.state === "connecting" ? COLORS.orange : COLORS.red;
   const tabs = [["accounts", "Tài khoản", users.length, Users], ["deleted", "Đơn đã xóa", deleted, RotateCcwIcon], ["data", "Dữ liệu & đồng bộ", null, DatabaseIcon], ["update", "Cập nhật", null, Download], ["audit", "Nhật ký", auditLog.length, History]];
   return rkh("div", { className: "mes-page ad-root" },
-    rkh(SectionHeading, { eyebrow: "Quản trị hệ thống", title: "Trung tâm quản trị", icon: ShieldCheck, iconColor: COLORS.violet }),
+    rkh(SectionHeading, { eyebrow: "Quản trị hệ thống", title: "Trung tâm quản trị", subtitle: "AOMAGA VIỆT NAM · MES · Phiên bản v" + ((window.AMG_OTA && window.AMG_OTA.info().version) || (typeof AMG_CONFIG !== "undefined" ? AMG_CONFIG.version : "")), icon: ShieldCheck, iconColor: COLORS.violet, action: tab === "update" ? null : rkh(AmgBrandLogo, { height: 44 }) }),
     rkh("div", { className: "ad-stats" },
       rkh(AdStat, { icon: ServerIcon, color: syncColor, label: "Máy chủ dữ liệu", value: online ? "Đang đồng bộ" : st.state === "offline" ? "Mất kết nối" : st.state === "error" ? "Lỗi" : "Đang kết nối", sub: st.pending ? st.pending + " thay đổi chờ gửi" : "Không có thay đổi chờ gửi", onClick: () => setTab("data") }),
       rkh(AdStat, { icon: Users, color: COLORS.violet, label: "Tài khoản", value: users.length, sub: adminCount + " quản trị viên", onClick: () => setTab("accounts") }),

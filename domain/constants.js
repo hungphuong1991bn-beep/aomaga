@@ -270,7 +270,7 @@ const ATTENDANCE_STATUSES = [{
 const NAV_ITEMS = [{
   key: "dashboard",
   group: "dieuhanh",
-  label: "Tổng quan & Nhập liệu",
+  label: "Tổng quan",
   icon: LayoutDashboard,
   roles: ["admin", "manager", "employee"]
 }, {

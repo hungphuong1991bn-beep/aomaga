@@ -120,18 +120,32 @@ function SyncPanel({ st, v, onClose }) {
         h("div", { style: { display: "flex", gap: 6, marginTop: 3 } }, btn("Gửi lại", () => api.__rtdbRetryFailed(f.id), "r"), btn("Bỏ", () => api.__rtdbDiscardFailed(f.id), "d"))))) : null,
     h("div", { style: { marginTop: 8 } }, btn("Đồng bộ lại ngay", () => api.__rtdbResync && api.__rtdbResync(), "s")));
 }
+// v69 — Chấm sáng đồng bộ realtime (Global Header, DUY NHẤT một bản). Trạng thái lấy từ lớp dữ liệu thật (luồng SSE tới Firebase Realtime Database,
+// sự kiện online/offline của trình duyệt, keep-alive của máy chủ) qua amgSyncView — KHÔNG dùng setInterval giả lập, KHÔNG suy ra online chỉ vì trang đang mở.
+// Chỉ có một bộ hẹn giờ một lần (setTimeout) để đánh giá lại khi luồng im lặng quá hạn, và một bộ hẹn giờ tắt nhãn "vừa nhận cập nhật".
+const AMG_SYNC_COLOR = { online: "green", syncing: "blue", connecting: "amber", offline: "red", error: "red", attention: "amber" };
 function SyncBadge() {
   const h = React.createElement;
   const [st, setSt] = useState(() => Object.assign({}, window.__rtdbStatus || {}));
   const [, tick] = useState(0);
   const [open, setOpen] = useState(false);
+  const [note, setNote] = useState(null);
   const wrapRef = useRef(null);
+  const prevPhase = useRef(null);
   useEffect(() => {
     if (!window.__rtdbSubscribe) return;
     setSt(Object.assign({}, window.__rtdbStatus));
     return window.__rtdbSubscribe(x => setSt(Object.assign({}, x)));
   }, []);
   useEffect(() => { if (!st.lastRemote) return; const id = setTimeout(() => tick(n => n + 1), 4100); return () => clearTimeout(id); }, [st.lastRemote]);
+  // Đánh giá lại đúng thời điểm luồng quá hạn im lặng (không dò định kỳ)
+  useEffect(() => {
+    if (!st.lastAlive || st.state !== "online") return;
+    const wait = st.lastAlive + 90000 - Date.now() + 50;
+    if (wait <= 0) return;
+    const id = setTimeout(() => tick(n => n + 1), wait);
+    return () => clearTimeout(id);
+  }, [st.lastAlive, st.state]);
   useEffect(() => {
     if (!open) return;
     const away = e => { if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false); };
@@ -140,12 +154,27 @@ function SyncBadge() {
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
   const v = amgSyncView(st, Date.now());
-  const col = { ok: COLORS.green, info: COLORS.blue, warn: COLORS.amber, err: COLORS.red }[v.tone];
+  const phase = v.phase || "online";
+  // Thông báo khi MẤT kết nối / KẾT NỐI LẠI (chỉ khi chuyển trạng thái thật, không báo lúc mở ứng dụng)
+  useEffect(() => {
+    const prev = prevPhase.current; prevPhase.current = phase;
+    if (!prev || prev === phase) return;
+    const down = p => p === "offline" || p === "error";
+    let n = null;
+    if (down(phase) && !down(prev)) n = { tone: "err", text: phase === "offline" ? "Mất kết nối máy chủ. Dữ liệu được giữ trên máy và sẽ tự gửi khi có mạng." : "Có lỗi đồng bộ với máy chủ. Chạm vào chỉ báo đồng bộ để xem chi tiết." };
+    else if (down(prev) && (phase === "online" || phase === "syncing")) n = { tone: "ok", text: "Đã kết nối lại máy chủ. Dữ liệu đang được đồng bộ." };
+    if (!n) return;
+    setNote(n);
+    const id = setTimeout(() => setNote(null), n.tone === "ok" ? 4500 : 7000);
+    return () => clearTimeout(id);
+  }, [phase]);
+  const col = COLORS[AMG_SYNC_COLOR[phase]] || COLORS.green;
   return h("span", { ref: wrapRef, style: { position: "relative", display: "inline-flex", flexShrink: 0 } },
-    h("span", { className: "mes-sync mes-sync--" + v.key, title: v.title, role: "status", "aria-live": "polite", "data-sync": v.key, onClick: () => setOpen(o => !o), style: { cursor: "pointer", color: col, borderColor: col + "55", background: col + "14" } },
-      h("span", { className: "mes-sync-dot" + (v.key === "syncing" || v.key === "connecting" || v.key === "updated" ? " pulse-dot" : ""), style: { background: col } }),
-      h("span", { className: "mes-sync-text" }, v.label)),
-    open ? h(SyncPanel, { st, v, onClose: () => setOpen(false) }) : null);
+    h("button", { type: "button", className: "mes-sync mes-sync--" + v.key + " mes-sync--" + phase, title: v.title, role: "status", "aria-live": "polite", "aria-label": v.label + (v.sub ? ". " + v.sub : ""), "data-sync": v.key, "data-sync-phase": phase, "aria-expanded": open, onClick: () => setOpen(o => !o), style: { color: col, borderColor: col + "55", background: col + "14" } },
+      h("span", { className: "mes-sync-dot", "aria-hidden": "true", style: { background: col } }),
+      h("span", { className: "mes-sync-text" }, h("b", null, v.label), v.sub ? h("small", null, v.sub) : null)),
+    open ? h(SyncPanel, { st, v, onClose: () => setOpen(false) }) : null,
+    note ? h("div", { className: "mes-sync-toast mes-sync-toast--" + note.tone, role: "status", "aria-live": "polite", "data-testid": "sync-toast", onClick: () => setNote(null) }, h("span", { className: "mes-sync-dot", "aria-hidden": "true", style: { background: note.tone === "ok" ? COLORS.green : COLORS.red } }), note.text) : null);
 }
 // Tìm kiếm toàn hệ thống: Ctrl/⌘+K mở, ESC đóng, ↑↓ chọn, Enter mở đúng tab + đúng bản ghi.
 function GlobalSearch({ index, onPick }) {

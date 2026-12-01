@@ -608,7 +608,7 @@ function AppInner() {
     audit("user_update", `Nhập dữ liệu mẫu vào mục trống (${added.join(", ")}). Không xóa, không ghi đè.`);
   }
   const pageTitles = {
-    dashboard: "Tổng quan sản xuất",
+    dashboard: "Tổng quan",
     orders: "Đơn hàng & BOM",
     machines: "Kế hoạch sản xuất",
     completed: "Đơn hàng hoàn thành",
