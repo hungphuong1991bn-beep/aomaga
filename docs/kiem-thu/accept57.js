@@ -127,12 +127,12 @@ async function refresh(){ const [machines,runs,orders]=await Promise.all([list('
   });
 
   /* ===== B. Giao diện thật ===== */
-  await T('11. Lời chào lấy đúng tên + vai trò tài khoản đăng nhập; có ngày giờ thực, nút Làm mới, trạng thái đồng bộ',async()=>{
+  await T('11. Lời chào lấy đúng tên + vai trò tài khoản đăng nhập; có ngày giờ thực, nút Làm mới; không lặp ca/phạm vi/đồng bộ của Header',async()=>{
     mountOv(ADMIN); await sleep(250);
     eq(txt($('[data-testid="ov-hello"]')),'Xin chào, Nguyễn Văn An!'); ok(/Trung tâm điều hành sản xuất AOMAGA MES/.test(txt($('.ov-banner'))));
-    ok(/Admin/.test(txt($('[data-testid="ov-role"]')))); ok(/^\d\d:\d\d:\d\d$/.test(txt($('[data-testid="ov-clock"]')))); ok($('[data-sync]'),'trạng thái đồng bộ'); ok($('.ov-refresh'));
+    ok(/^\d\d:\d\d:\d\d$/.test(txt($('[data-testid="ov-clock"]')))); ok(!$('[data-sync]'),'v69: trạng thái đồng bộ chỉ ở Global Header, không lặp trong Tổng quan'); ok(!$('.ov-tags'),'v69: đã bỏ cụm ca/phạm vi/vai trò thừa'); ok(!/Toàn nhà máy|Ca Ngày|Ca Đêm|Đã đồng bộ/.test(txt($('.ov-banner'))),'v69: banner không lặp thông tin của Header'); ok($('.ov-refresh'));
     const t1=txt($('[data-testid="ov-clock"]')); await sleep(1200); ok(txt($('[data-testid="ov-clock"]'))!==t1,'đồng hồ chạy');
-    unmount(); mountOv(NV); await sleep(250); eq(txt($('[data-testid="ov-hello"]')),'Xin chào, Trần Thị Bình!'); ok(/Nhân viên · Tổ KÉO/.test(txt($('[data-testid="ov-role"]'))));
+    unmount(); mountOv(NV); await sleep(250); eq(txt($('[data-testid="ov-hello"]')),'Xin chào, Trần Thị Bình!');
   });
   await T('12. Đã gỡ 4 khu nhập liệu trùng; Tổng quan không có ô nhập số liệu nghiệp vụ',async()=>{
     mountOv(ADMIN); await sleep(250); const body=txt($('[data-testid="ov-page"]'));
@@ -218,7 +218,7 @@ async function refresh(){ const [machines,runs,orders]=await Promise.all([list('
     ok(/focus0\.status/.test(src('modules/orders/ordersboard.js'))&&/focus0\.stage/.test(src('modules/orders/ordersboard.js')));
     ok(/initialStatus/.test(src('modules/plan/command_center.js'))&&/initialStatus/.test(src('modules/plan/plan.js')));
     ok(/onNavigateFocus: navigateFocus,\s*\n\s*isAdmin/.test(src('modules/app/appinner.js')),'DashboardPage nhận onNavigateFocus');
-    const h=src('index.html'); ok(h.includes('domain/overview.js?v=68.0')&&h.includes('modules/dashboard/overview.js?v=68.0')); ok(src('sw.js').includes('modules/dashboard/overview.js'));
+    const h=src('index.html'); ok(h.includes('domain/overview.js?v=69.0')&&h.includes('modules/dashboard/overview.js?v=69.0')); ok(src('sw.js').includes('modules/dashboard/overview.js'));
   });
   console.log(out.join('\n')); console.log(`\n${pass} pass, ${fail} fail`);
   if(errs.length) console.log('console.error:',errs.slice(0,3));

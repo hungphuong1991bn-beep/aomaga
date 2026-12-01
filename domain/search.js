@@ -68,15 +68,20 @@ function amgTakeFocus(tab) {
 }
 // Trạng thái đồng bộ HIỂN THỊ — suy ra từ trạng thái kết nối thật của lớp dữ liệu (window.__rtdbStatus), không phải từ việc giao diện vừa vẽ.
 function amgSyncView(s, nowMs) {
+  // v69: thêm `phase` (online | syncing | connecting | offline | error | attention) và `sub` (dòng phụ) để Global Header vẽ chấm sáng đúng trạng thái.
+  // "online" CHỈ khi luồng realtime đã mở VÀ đã nhận dữ liệu từ máy chủ (lastSync) VÀ luồng còn tín hiệu sống (lastAlive, nếu lớp dữ liệu có báo).
   s = s || {}; const now = nowMs || Date.now();
+  const STALE_MS = 90000; // máy chủ gửi keep-alive ~30 giây/lần; im lặng quá 90 giây = chưa xác nhận còn kết nối
   const hm = ms => { const d = new Date(ms), p = n => String(n).padStart(2, "0"); return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
-  if (s.readError || s.writeError || s.state === "error") return { key: "error", label: "Có lỗi đồng bộ", tone: "err", title: s.readError || s.writeError || "Không đọc được dữ liệu từ máy chủ" };
-  if (s.conflicts > 0) return { key: "conflict", label: `Cần kiểm tra ${s.conflicts} xung đột`, tone: "warn", title: "Có " + s.conflicts + " thay đổi trùng trường với người khác. Máy chủ giữ nguyên, chưa ghi đè — bấm để đối chiếu." };
-  if (s.failed > 0) return { key: "error", label: `${s.failed} thao tác bị từ chối`, tone: "err", title: "Máy chủ từ chối " + s.failed + " thao tác. Thao tác được giữ lại — bấm để xem và gửi lại." };
-  if (s.state === "offline") return { key: "offline", label: "Mất kết nối" + (s.pending ? ` (${s.pending} chờ gửi)` : "") + (s.lastSync ? " · lần cuối " + hm(s.lastSync).slice(0, 5) : ""), tone: "warn", title: "Đang dùng dữ liệu lưu trên máy. Sẽ tự đồng bộ khi có mạng." };
-  if (s.state === "connecting" || !s.lastSync && s.state !== "online") return { key: "connecting", label: "Đang kết nối", tone: "info", title: "Đang kết nối máy chủ dữ liệu" };
-  if (s.pending > 0) return { key: "syncing", label: `Đang đồng bộ (${s.pending})`, tone: "info", title: "Có thay đổi đang chờ gửi lên máy chủ" };
-  if (s.lastRemote && now - s.lastRemote < 4000) return { key: "updated", label: "Vừa nhận cập nhật", tone: "ok", title: "Dữ liệu vừa được cập nhật từ thiết bị khác lúc " + hm(s.lastRemote) };
-  if (s.lastSync) return { key: "synced", label: "Đã đồng bộ " + hm(s.lastSync).slice(0, 5), tone: "ok", title: "Đồng bộ lần cuối lúc " + hm(s.lastSync) };
-  return { key: "connected", label: "Đã kết nối", tone: "ok", title: "Đã kết nối máy chủ dữ liệu" };
+  if (s.readError || s.writeError || s.state === "error") return { key: "error", phase: "error", label: "Có lỗi đồng bộ", sub: "Chạm để xem chi tiết", tone: "err", title: s.readError || s.writeError || "Không đọc được dữ liệu từ máy chủ" };
+  if (s.conflicts > 0) return { key: "conflict", phase: "attention", label: `Cần kiểm tra ${s.conflicts} xung đột`, sub: "Online", tone: "warn", title: "Có " + s.conflicts + " thay đổi trùng trường với người khác. Máy chủ giữ nguyên, chưa ghi đè — bấm để đối chiếu." };
+  if (s.failed > 0) return { key: "error", phase: "error", label: `${s.failed} thao tác bị từ chối`, sub: "Chạm để xem chi tiết", tone: "err", title: "Máy chủ từ chối " + s.failed + " thao tác. Thao tác được giữ lại — bấm để xem và gửi lại." };
+  if (s.state === "offline") return { key: "offline", phase: "offline", label: "Mất kết nối" + (s.pending ? ` (${s.pending} chờ gửi)` : ""), sub: s.lastSync ? "Đồng bộ cuối " + hm(s.lastSync).slice(0, 5) : "Chưa đồng bộ", tone: "warn", title: "Đang dùng dữ liệu lưu trên máy. Sẽ tự đồng bộ khi có mạng." + (s.lastSync ? " Lần đồng bộ cuối lúc " + hm(s.lastSync) + "." : "") };
+  if (s.state === "connecting" || !s.lastSync && s.state !== "online") return { key: "connecting", phase: "connecting", label: "Đang kết nối", sub: "Đang xác nhận máy chủ", tone: "info", title: "Đang kết nối máy chủ dữ liệu" };
+  if (s.state === "online" && !s.lastSync) return { key: "connecting", phase: "connecting", label: "Đang kết nối", sub: "Đang xác nhận máy chủ", tone: "info", title: "Luồng dữ liệu đã mở, đang chờ máy chủ gửi dữ liệu đầu tiên" };
+  if (s.lastAlive && now - s.lastAlive > STALE_MS) return { key: "connecting", phase: "connecting", label: "Đang xác nhận kết nối", sub: "Đồng bộ cuối " + hm(s.lastSync).slice(0, 5), tone: "info", title: "Chưa nhận tín hiệu từ máy chủ trong " + Math.round((now - s.lastAlive) / 1000) + " giây — đang nối lại." };
+  if (s.pending > 0) return { key: "syncing", phase: "syncing", label: `Đang đồng bộ (${s.pending})`, sub: "Đang gửi thay đổi", tone: "info", title: "Có thay đổi đang chờ gửi lên máy chủ" };
+  if (s.lastRemote && now - s.lastRemote < 4000) return { key: "updated", phase: "online", label: "Online", sub: "Vừa nhận cập nhật", tone: "ok", title: "Dữ liệu vừa được cập nhật từ thiết bị khác lúc " + hm(s.lastRemote) };
+  if (s.lastSync) return { key: "synced", phase: "online", label: "Online", sub: "Đồng bộ " + hm(s.lastSync).slice(0, 5), tone: "ok", title: "Đang online — đồng bộ lần cuối lúc " + hm(s.lastSync) };
+  return { key: "connected", phase: "online", label: "Online", sub: "Đã kết nối", tone: "ok", title: "Đã kết nối máy chủ dữ liệu" };
 }

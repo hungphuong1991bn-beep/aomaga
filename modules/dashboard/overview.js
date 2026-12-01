@@ -59,23 +59,15 @@ function OvBar({ pct, tone, thin }) {
 /* ---------- 1. Lời chào ---------- */
 function OvBanner({ user, ov, onRefresh, refreshing }) {
   const h = React.createElement;
-  const roleKey = amgRoleOf(user), role = AMG_ROLES[roleKey] || "";
-  const unit = amgIsPower(user) ? "" : user.team ? `Tổ ${user.team}` : "";
   const name = String(user.fullName || user.username || "").trim() || "bạn";
-  const shift = amgCurrentShift(ov.now);
   return h("section", { className: "ov-banner", "aria-label": "Lời chào" },
     h("div", { className: "ov-banner-l" },
       h("div", { className: "ov-greet" }, `${amgOvGreeting(ov.now)}!`),
       h("h1", { className: "ov-hello mes-display", "data-testid": "ov-hello" }, `Xin chào, ${name}!`),
-      h("div", { className: "ov-desc" }, "Chào mừng bạn đến với Trung tâm điều hành sản xuất AOMAGA MES."),
-      h("div", { className: "ov-tags" },
-        h("span", { className: "ov-tag", "data-testid": "ov-role" }, [role, unit].filter(Boolean).join(" · ") || "Tài khoản"),
-        h("span", { className: "ov-tag" }, `${shift.label} · ${shift.range}`),
-        h("span", { className: "ov-tag" }, ov.scope.power ? "Toàn nhà máy" : "Theo quyền được cấp"))),
+      h("div", { className: "ov-desc" }, "Chào mừng bạn đến với Trung tâm điều hành sản xuất AOMAGA MES.")),
     h("div", { className: "ov-banner-r" },
       h(OvClock, null),
       h("div", { className: "ov-banner-act" },
-        h(SyncBadge, null),
         h("button", { type: "button", className: "ov-refresh", onClick: onRefresh, "aria-busy": refreshing ? "true" : "false", "aria-label": "Làm mới dữ liệu", title: "Nối lại luồng dữ liệu, gửi thay đổi đang chờ và tính lại số liệu" },
           h(RefreshCw, { size: 15, className: refreshing ? "ov-spin" : "" }), "Làm mới"))));
 }

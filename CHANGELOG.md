@@ -1,3 +1,12 @@
+## Chưa phát hành — Trung tâm cập nhật mới, Tổng quan gọn, chấm đồng bộ realtime, sửa bố cục (v69)
+- Tab "Tổng & nhập liệu/Tổng quan sản xuất" hiển thị là "Tổng quan" (sidebar, tiêu đề, header); giữ nguyên key `dashboard`, route, quyền.
+- Tổng quan: bỏ cụm "vai trò · ca · phạm vi" và huy hiệu đồng bộ trùng với Header; không còn khoảng trống.
+- Global Header (một bản duy nhất): chấm Online xanh nhấp nháy nhẹ + vòng sáng lan tỏa; Đang đồng bộ/kết nối = vòng quay; Mất kết nối/Lỗi = đỏ, đứng yên; thông báo khi mất/nối lại; tôn trọng prefers-reduced-motion. Trạng thái lấy từ luồng Firebase thật (SSE + keep-alive `lastAlive`), chỉ "Online" khi đã nhận dữ liệu từ máy chủ; không dùng setInterval giả lập.
+- Trung tâm cập nhật thiết kế lại (logo AOMAGA, thẻ phiên bản, kết nối, tiến trình theo bước thật, nội dung thay đổi, kênh Stable/Beta, báo thiết bị, quay lại bản trước, thiết bị, lịch sử, thông tin & bản quyền); thao tác ảnh hưởng hệ thống đều có xác nhận.
+- Sửa lỗi: danh sách thiết bị luôn trống (ota_devices ghi dạng thô nhưng đọc qua lớp {d}) → thêm `AMG_OTA.listDevices()` đọc REST; nút "Báo mọi thiết bị" trước đây báo nhầm "mới nhất".
+- Sửa bảng công đoạn Tổng quan bị chữ chồng (cuộn ngang trong thẻ); ô ma trận quyền không ngắt giữa "VTSXCP".
+- Nâng ?v=69.0 và cache Service Worker mes-v69-tong-quan.
+
 ## Chưa phát hành — Số phiên bản tự động mỗi lần đẩy code (CI/CD)
 - Mỗi lần đẩy code lên `main` có ngay phiên bản mới: số = MAJOR.MINOR (từ `package.json`) + PATCH là số commit của nhánh (vd 1.1.413 → 1.1.414). Không cần sửa số tay hay tạo tag.
 - Mới: `scripts/compute-version.js` — dùng chung cho OTA, build EXE và APK. `versionCode` Android = MAJOR·10.000.000 + MINOR·100.000 + PATCH.
