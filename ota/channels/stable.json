@@ -2,13 +2,13 @@
   "schema": 1,
   "app": "aomaga-mes",
   "channel": "stable",
-  "seq": 1796111390,
-  "version": "1.1.61",
-  "id": "1.1.61-65a390a",
-  "build": 32,
-  "release": "releases/1.1.61-65a390a",
-  "manifestSha256": "347233072d0e92cd3123e88701b512c6de6357853b086f6047dcfcfa56b311c9",
-  "issuedAt": "2026-12-01T07:49:50.345Z",
+  "seq": 1796111846,
+  "version": "1.1.62",
+  "id": "1.1.62-1abbbbc",
+  "build": 33,
+  "release": "releases/1.1.62-1abbbbc",
+  "manifestSha256": "cbbeab61bae78d5f680ab2372f0faa58e1479a1da8b1c457ee8f1fa56b89dbe7",
+  "issuedAt": "2026-12-01T07:57:26.914Z",
   "reason": "deploy",
   "minShell": {
     "electron": "1.1.0",
@@ -17,16 +17,15 @@
   "dataSchema": 1,
   "notes": [
     "Kế hoạch có STT/Quy cách/Nguyên liệu/Ưu tiên, ghi chú cập nhật rõ nghĩa, Tổng quan cân đối, nhớ tên khách hàng (v70)",
+    "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật tài liệu",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Trung tâm cập nhật và 5 mục khác (12 tệp)",
-    "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật Tài liệu (1 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 7 mục khác (17 tệp)",
     "Cập nhật Giao diện chung (2 tệp)",
     "Cập nhật Bộ cài & cập nhật, Quy trình phát hành, Giao diện chung (24 tệp)",
     "Cập nhật Bộ cài & cập nhật (1 tệp)",
     "Cập nhật Quy trình phát hành (2 tệp)",
-    "Cập nhật Tài liệu, Quy trình phát hành (5 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng, Kế hoạch sản xuất và 2 mục khác (7 tệp)"
+    "Cập nhật Tài liệu, Quy trình phát hành (5 tệp)"
   ]
 }
