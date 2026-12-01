@@ -39,6 +39,18 @@ function ucDescribe(r) {
   }
 }
 
+// Ghi chú cũ do GitHub sinh ("Add files via upload"...) không nói gì → hiển thị rõ ràng thay vì lặp tiếng Anh vô nghĩa
+const UC_GENERIC_NOTE = /^(add(ed)? (files?|folder|new files?)( via upload)?|upload(ed)?( files?)?( via .*)?|update(d)?( [\w./\- ]+)?|create(d)?( [\w./\- ]+)?|delete(d)?( [\w./\- ]+)?|rename(d)?( .*)?|initial commit|commit)$/i;
+const ucNoteText = n => { const t = String(n || "").trim(); return UC_GENERIC_NOTE.test(t) ? { text: "Cập nhật chung — bản phát hành này chưa có mô tả chi tiết", generic: true } : { text: t, generic: false }; };
+const ucNoteKind = t => /^(sửa lỗi|fix|khắc phục)/i.test(t) ? { l: "Sửa lỗi", c: "amber" } : /^(thêm|mới|bổ sung|add\b|new)/i.test(t) ? { l: "Mới", c: "green" } : /^(nâng cấp|cải tiến|tối ưu|đổi|chỉnh|cập nhật|update)/i.test(t) ? { l: "Cải tiến", c: "blue" } : null;
+function UcNoteList({ notes, limit }) {
+  const seen = {}, items = (notes || []).map(ucNoteText).filter(x => { if (seen[x.text]) return false; seen[x.text] = 1; return true; }).slice(0, limit || 30);
+  const allGeneric = items.length > 0 && items.every(x => x.generic);
+  return ucH("div", null,
+    ucH("ul", { className: "uc-notes" }, items.map((x, i) => { const k = x.generic ? null : ucNoteKind(x.text); return ucH("li", { key: i, className: x.generic ? "uc-note-gen" : "" }, k ? ucH(Badge, { color: COLORS[k.c] }, k.l) : null, " ", x.text); })),
+    allGeneric ? ucH("div", { className: "uc-hint" }, "Gợi ý: đặt tiêu đề commit mô tả rõ thay đổi (vd \"Thêm cột STT vào bảng kế hoạch\") — hệ thống sẽ hiển thị đúng nội dung đó. Từ bản sau, nếu để mặc định, hệ thống tự liệt kê các chức năng/tệp đã sửa.") : null);
+}
+
 function UcStat({ label, value, sub, tone, icon: Icon, mono }) {
   const c = tone ? (COLORS[tone] || tone) : COLORS.text;
   return ucH("div", { className: "mes-card uc-stat" },
@@ -225,7 +237,7 @@ function UpdateCenterCard() {
     /* ===== Nội dung thay đổi + Điều khiển ===== */
     ucH("div", { className: "uc-cols" },
       ucH(UcPanel, { title: "Nội dung thay đổi", icon: Sparkles, note: notesFor ? "v" + notesFor.version : "" },
-        notes.length ? ucH("ul", { className: "uc-notes" }, notes.map((n, i) => ucH("li", { key: i }, n))) : ucH("div", { className: "uc-empty" }, ptr ? "Phiên bản này không kèm ghi chú thay đổi." : "Chưa có thông tin phiên bản mới từ máy chủ phát hành.")),
+        notes.length ? ucH(UcNoteList, { notes }) : ucH("div", { className: "uc-empty" }, ptr ? "Phiên bản này không kèm ghi chú thay đổi." : "Chưa có thông tin phiên bản mới từ máy chủ phát hành.")),
       ucH(UcPanel, { title: "Điều khiển cập nhật", icon: Cog },
         ucH("div", { className: "uc-ctl" },
           ucH("div", { className: "uc-ctl-row" },
@@ -263,7 +275,7 @@ function UpdateCenterCard() {
       ucH(UcPanel, { title: "Lịch sử phát hành (máy chủ)", icon: History, note: "Kênh " + (ch === "staging" ? "Beta" : "Stable") },
         histRemote.length ? ucH("ol", { className: "uc-tl" }, histRemote.map((h, i) => ucH("li", { key: i },
           ucH("div", { className: "uc-tl-h" }, ucH("b", { className: "mes-mono" }, "v" + h.version), ucH(Badge, { color: h.reason === "rollback" ? COLORS.red : COLORS.green }, h.reason === "rollback" ? "QUAY LẠI" : "Triển khai"), ucH("small", null, ucFmt(h.ts))),
-          h.notes && h.notes[0] ? ucH("div", { className: "uc-tl-n" }, h.notes[0]) : null))) : ucH("div", { className: "uc-empty" }, conn.state === "err" ? "Không đọc được lịch sử từ máy chủ phát hành." : "Chưa có lịch sử phát hành.")),
+          h.notes && h.notes.length ? ucH("div", { className: "uc-tl-n" }, ucH(UcNoteList, { notes: h.notes, limit: 4 })) : null))) : ucH("div", { className: "uc-empty" }, conn.state === "err" ? "Không đọc được lịch sử từ máy chủ phát hành." : "Chưa có lịch sử phát hành.")),
       ucH(UcPanel, { title: "Lịch sử trên thiết bị này", icon: ClockIcon },
         histLocal.length ? ucH("ol", { className: "uc-tl" }, histLocal.map((h, i) => ucH("li", { key: i },
           ucH("div", { className: "uc-tl-h" }, ucH("b", null, h.type + (h.version ? " v" + h.version : "")), ucH("small", null, ucFmtMs(h.ts))),

@@ -12,5 +12,5 @@ run(){ local dir="$1" f="$2"; ( cd "$HERE/$dir" && timeout 900 node "$f" > "$OUT
 run . check_assets.js; run . accept.js; run . accept48.js; run . accept52.js; run . accept55.js; run . accept56.js; run . accept57.js; run . accept58_hr.js; run . accept59_sync.js; run . accept60_tombstone.js; run . accept63_purge.js; run . accept64_autorefresh.js; run . accept61_session_sync.js; run . accept62_hr_shifts.js; run . roles.js; run . ota_core.js; run . ota_android.js; run . ota_client.js; run . ota_app.js
 # render.js đọc bản chụp dữ liệu do accept.js ghi (/tmp/db.json) nên phải chạy sau accept.js
 ( cd "$HERE" && timeout 300 node render.js > $OUTDIR/amg_render.out 2>&1 ); rc=$?; printf '%-22s rc=%s  %s PASS, %s FAIL\n' render.js $rc "$(grep -c '^PASS' $OUTDIR/amg_render.out)" "$(grep -c '^FAIL' $OUTDIR/amg_render.out)"; [ $rc -ne 0 ] && total_fail=$((total_fail+1))
-for f in e2e_admin63.js e2e12.js e2e48.js e2e_bad.js e2e_header52.js e2e_ops52.js e2e_orders52.js e2e_completed52.js e2e_roles52.js; do run e2e "$f"; done
+for f in e2e_admin63.js e2e12.js e2e48.js e2e_bad.js e2e_header52.js e2e_ops52.js e2e_orders52.js e2e_completed52.js e2e_roles52.js e2e_v70.js; do run e2e "$f"; done
 echo; [ $total_fail -eq 0 ] && echo "TẤT CẢ ĐẠT" || echo "CÓ $total_fail BỘ TEST LỖI"; exit $total_fail

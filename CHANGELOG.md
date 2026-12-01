@@ -1,3 +1,10 @@
+## Chưa phát hành — Kế hoạch có STT/Quy cách/Nguyên liệu/Ưu tiên, ghi chú cập nhật rõ nghĩa, Tổng quan cân đối, nhớ tên khách hàng (v70)
+- Kế hoạch sản xuất → Kế hoạch & phân công: bảng thêm cột STT (đánh số liên tục qua các trang), Quy cách (chuyển từ dòng dưới tên khách hàng sang cột riêng), Nguyên liệu và Mức ưu tiên (luôn hiện nhãn, kể cả "Bình thường"). Bảng 12 cột, chuyển sang dạng thẻ khi vùng nội dung hẹp hơn 1380px (thẻ cũng đủ các trường mới).
+- Quản trị hệ thống → Cập nhật → Nội dung thay đổi: trước đây lấy nguyên tiêu đề commit nên chỉ hiện "Add files via upload". Nay `scripts/ota/gen-notes.js` giữ tiêu đề commit rõ nghĩa; nếu là tiêu đề mặc định của GitHub thì mô tả theo chức năng/tệp thật sự đổi (vd "Cập nhật Kế hoạch sản xuất, Tổng quan (3 tệp)"); nếu mọi commit đều chung chung thì thêm dòng đầu từ tiêu đề mục mới nhất của CHANGELOG. Giao diện gắn nhãn Mới/Cải tiến/Sửa lỗi, bỏ trùng, và hiển thị thân thiện với bản cũ chỉ có "Add files via upload". Lịch sử phát hành hiện tối đa 4 ghi chú mỗi bản. `ota-deploy.yml` dùng script mới.
+- Tổng quan: hai thẻ "Tiến độ sản xuất theo công đoạn" và "Điều hành máy móc" cao bằng nhau; hàng công đoạn giãn đều. Thẻ máy móc thêm dải tổng hợp (Tổng máy · Đang chạy · Chờ lệnh · Dừng/bảo trì · Tỷ lệ hoạt động), 10 nhóm máy xếp lưới 2 cột đều nhau kèm vòng tỷ lệ.
+- Đơn hàng & BOM → Thêm đơn hàng: ô Khách hàng tự gợi ý từ các đơn đã có và danh sách ghi nhớ trên thiết bị (vẫn còn dù đơn đã xóa); gõ không dấu vẫn tìm được, hỗ trợ phím ↑ ↓ Enter Esc; gõ trùng tên đã lưu thì dùng đúng cách viết đã lưu (không sinh "Hòa An"/"HÒA AN"); tên mới được ghi nhớ khi lưu đơn.
+- Nâng ?v=70.0 và cache Service Worker mes-v70-nang-cap-giao-dien.
+
 ## Chưa phát hành — Trung tâm cập nhật mới, Tổng quan gọn, chấm đồng bộ realtime, sửa bố cục (v69)
 - Tab "Tổng & nhập liệu/Tổng quan sản xuất" hiển thị là "Tổng quan" (sidebar, tiêu đề, header); giữ nguyên key `dashboard`, route, quyền.
 - Tổng quan: bỏ cụm "vai trò · ca · phạm vi" và huy hiệu đồng bộ trùng với Header; không còn khoảng trống.
