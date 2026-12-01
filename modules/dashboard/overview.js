@@ -127,16 +127,22 @@ function OvMachines({ ov, go, can }) {
   const total = ov.counts.machines.total;
   const pickGroup = k => { setOpen(o => (o === k ? null : k)); setFl("all"); };
   const list = g ? g.list.filter(m => fl === "all" || m.bucket === fl) : [];
+  const sum = ov.groups.reduce((a, x) => ({ running: a.running + (x.running || 0), waiting: a.waiting + (x.waiting || 0), stopped: a.stopped + (x.stopped || 0) }), { running: 0, waiting: 0, stopped: 0 });
+  const rate = total ? sum.running / total * 100 : null;
   return h(OvCard, { id: "machines", title: `Điều hành máy móc (${ov.groups.filter(x => x.total > 0).length} nhóm – ${total} máy)`, icon: Cog, flush: true,
     action: h("button", { type: "button", className: "ov-link", onClick: () => go({ tab: "machines", focus: { screen: "monitor" }, groupKey: "all" }) }, "Xem chi tiết ", h(ArrowRight, { size: 13 })) },
-    total === 0 ? ovEmpty("Chưa có dữ liệu máy móc.") : h("div", null,
+    total === 0 ? ovEmpty("Chưa có dữ liệu máy móc.") : h("div", { className: "ov-mwrap" },
+      h("div", { className: "ov-msum", "data-testid": "ov-msum" }, [
+        ["Tổng máy", total, "text"], ["Đang chạy", sum.running, "green"], ["Chờ lệnh", sum.waiting, "blue"], ["Dừng / bảo trì", sum.stopped, "red"]
+      ].map(([l, v, t]) => h("div", { key: l, className: "ov-msum-i" }, h("span", { className: "ov-msum-l" }, l), h("b", { className: "ov-msum-v", style: { color: t === "text" ? undefined : OV_TONE(t) } }, v))),
+        h("div", { className: "ov-msum-i ov-msum-rate" }, h("span", { className: "ov-msum-l" }, "Tỷ lệ hoạt động"), h("b", { className: "ov-msum-v", style: { color: OV_TONE(rate >= 80 ? "green" : rate >= 50 ? "amber" : "red") } }, ovPct(rate)), h(OvBar, { pct: rate, tone: rate >= 80 ? "green" : rate >= 50 ? "amber" : "red", thin: true }))),
       h("div", { className: "ov-mgrid" }, ov.groups.map(x => h("button", { key: x.key, type: "button", className: "ov-mg" + (open === x.key ? " ov-mg--on" : "") + (x.flags.length ? " ov-mg--warn" : ""), "data-group": x.key, "aria-expanded": open === x.key, onClick: () => pickGroup(x.key), title: `Xem danh sách ${x.total} máy của nhóm ${x.label}`, style: { borderLeftColor: x.color } },
         h("div", { className: "ov-mg-main" },
           h("div", { className: "ov-mg-n" }, x.label.replace(/^Máy\s+/, "Máy ")),
           h("div", { className: "ov-mg-c" }, h("b", null, x.total), " máy"),
-          h("div", { className: "ov-mg-s" }, h("span", { className: "ov-ok" }, "● ", x.running, " chạy"), h("span", { className: "ov-wait" }, "● ", x.waiting, " chờ"), h("span", { className: "ov-stop" }, "● ", x.stopped, " dừng"))),
-        h(OvRing, { pct: x.rate }),
-        x.flags.length ? h("div", { className: "ov-mg-flag" }, "⚠ " + x.flags.join(" · ")) : null))),
+          h("div", { className: "ov-mg-s" }, h("span", { className: "ov-ok" }, "● ", x.running, " chạy"), h("span", { className: "ov-wait" }, "● ", x.waiting, " chờ"), h("span", { className: "ov-stop" }, "● ", x.stopped, " dừng")),
+          x.flags.length ? h("div", { className: "ov-mg-flag" }, "⚠ " + x.flags.join(" · ")) : null),
+        h(OvRing, { pct: x.rate, size: 42 })))),
       g ? h("div", { className: "ov-mdetail", "data-testid": "ov-mdetail" },
         h("div", { className: "ov-mdetail-h" },
           h("b", null, `${g.label} — ${g.total} máy`),

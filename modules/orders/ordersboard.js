@@ -44,6 +44,47 @@ function amgMergeOrderEdit(cur, updated, baseEditor, user) {
   if (clash.length) { const e = new Error("Đơn này vừa được người khác sửa các trường: " + clash.join(", ") + ". Chưa có gì bị ghi đè. Hãy đóng biểu mẫu, mở lại để xem bản mới nhất rồi nhập lại thay đổi của bạn."); e.code = "version-conflict"; throw e; }
   return merged;
 }
+/* ---------- Ghi nhớ tên khách hàng (v70) ----------
+   Gợi ý lấy từ: (1) mọi đơn đã có (đang mở và đã hoàn thành), (2) danh sách ghi nhớ trên thiết bị (vẫn còn dù đơn đã bị xóa).
+   Gõ không dấu vẫn tìm được ("hoa an" → "HÒA AN"). Chọn gợi ý hoặc gõ tên có sẵn → dùng đúng cách viết đã lưu, tránh trùng "Hòa An"/"HÒA AN". */
+const AMG_CUST_KEY = "amg_customers_v1";
+const amgCustNorm = v => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/\s+/g, " ").trim().toLowerCase();
+const amgCustMemory = {
+  get() { try { const a = JSON.parse(localStorage.getItem(AMG_CUST_KEY) || "[]"); return Array.isArray(a) ? a.filter(x => typeof x === "string" && x.trim()) : []; } catch (e) { return []; } },
+  add(name) { const n = String(name || "").trim(); if (!n) return; try { const k = amgCustNorm(n), list = amgCustMemory.get().filter(x => amgCustNorm(x) !== k); list.unshift(n); localStorage.setItem(AMG_CUST_KEY, JSON.stringify(list.slice(0, 500))); } catch (e) { /* chế độ riêng tư: bỏ qua */ } }
+};
+function amgCustomerOptions(orders) { // [{name, count}] — dùng nhiều nhất lên đầu, cùng tần suất thì theo vần
+  const map = new Map();
+  (orders || []).forEach(o => { const n = String((o && o.customer) || "").trim(); if (!n) return; const k = amgCustNorm(n), e = map.get(k); if (e) e.count++; else map.set(k, { name: n, count: 1 }); });
+  amgCustMemory.get().forEach(n => { const k = amgCustNorm(n); if (!map.has(k)) map.set(k, { name: n, count: 0 }); });
+  return [...map.values()].sort((a, b) => (b.count - a.count) || a.name.localeCompare(b.name, "vi"));
+}
+function CustomerInput({ value, onChange, options, error, placeholder }) {
+  const [open, setOpen] = useState(false), [hi, setHi] = useState(0);
+  const boxRef = React.useRef(null);
+  const q = amgCustNorm(value);
+  const list = useMemo(() => (q ? options.filter(o => amgCustNorm(o.name).includes(q)) : options).slice(0, 8), [options, q]);
+  const exact = options.find(o => amgCustNorm(o.name) === q);
+  useEffect(() => { setHi(0); }, [q]);
+  useEffect(() => { if (!open) return undefined; const f = e => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); }; document.addEventListener("mousedown", f); return () => document.removeEventListener("mousedown", f); }, [open]);
+  const pick = o => { onChange(o.name); setOpen(false); };
+  const onKey = e => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHi(i => Math.min(list.length - 1, i + 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setHi(i => Math.max(0, i - 1)); }
+    else if (e.key === "Enter" && open && list[hi] && q) { e.preventDefault(); pick(list[hi]); }
+    else if (e.key === "Escape" && open) { e.stopPropagation(); setOpen(false); }
+  };
+  return rkh("div", { className: "cust-box", ref: boxRef },
+    rkh("input", { className: "mes-input", value, placeholder, autoComplete: "off", role: "combobox", "aria-expanded": open && list.length > 0, "aria-autocomplete": "list", "data-testid": "order-customer",
+      style: { width: "100%", borderColor: error ? COLORS.red : undefined },
+      onFocus: () => setOpen(true), onChange: e => { onChange(e.target.value); setOpen(true); }, onKeyDown: onKey,
+      onBlur: () => { if (exact && exact.name !== value) onChange(exact.name); } }), // gõ trùng tên đã lưu → dùng đúng cách viết đã lưu
+    open && list.length > 0 && rkh("ul", { className: "cust-list", role: "listbox" },
+      !q && rkh("li", { className: "cust-head" }, "Khách hàng đã dùng"),
+      list.map((o, i) => rkh("li", { key: o.name, role: "option", "aria-selected": i === hi, className: "cust-opt" + (i === hi ? " is-hi" : ""), onMouseDown: e => { e.preventDefault(); pick(o); }, onMouseEnter: () => setHi(i) },
+        rkh("span", { className: "cust-name" }, o.name), o.count > 0 && rkh("span", { className: "cust-cnt" }, o.count + " đơn")))),
+    open && q && !exact && rkh("div", { className: "cust-new" }, "Khách hàng mới — sẽ được ghi nhớ khi lưu đơn"));
+}
 /* ---------- Biểu mẫu thêm / sửa đơn ---------- */
 function OrderEditor({ mode, order, orders, runs, machines, onSave, onClose }) {
   const { askConfirm } = useDialog();
@@ -67,6 +108,7 @@ function OrderEditor({ mode, order, orders, runs, machines, onSave, onClose }) {
   const [errs, setErrs] = useState({});
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF(p => Object.assign({}, p, { [k]: v }));
+  const custOptions = useMemo(() => amgCustomerOptions(orders), [orders]);
   const canon = list => STAGES.map(s => s.key).filter(k => list.includes(k));
   function toggle(k) {
     if (lockedStages.has(k) && routing.includes(k)) return;
@@ -100,7 +142,7 @@ function OrderEditor({ mode, order, orders, runs, machines, onSave, onClose }) {
       if (warns.length && !(await askConfirm(warns.join("\n\n") + "\n\nTiếp tục lưu thay đổi?", { title: "Cảnh báo khi sửa đơn", confirmLabel: "Vẫn lưu" }))) return;
     }
     setBusy(true);
-    try { await onSave({ f, routing, isNew, base0: isNew ? null : { f: f0, routing: initialRoute } }); onClose(); } catch (e) { setErrs({ _all: e.message || String(e) }); setBusy(false); }
+    try { await onSave({ f, routing, isNew, base0: isNew ? null : { f: f0, routing: initialRoute } }); amgCustMemory.add(f.customer); onClose(); } catch (e) { setErrs({ _all: e.message || String(e) }); setBusy(false); }
   }
   const fieldErr = k => errs[k] && rkh("div", { style: { color: COLORS.red, fontSize: FZ(12), marginTop: 3 } }, errs[k]);
   const fld = (label, k, props, hint) => rkh("div", { style: { marginBottom: 12 } },
@@ -130,7 +172,8 @@ function OrderEditor({ mode, order, orders, runs, machines, onSave, onClose }) {
     !isNew && order.status === "completed" && rkh(AmgNotice, { tone: "err" }, "Đơn đã hoàn thành. Mở lại đơn ở tab Đơn hàng hoàn thành trước khi đổi quy trình."),
     sectionTitle("1. Thông tin đơn hàng"),
     rkh("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: "0 14px" } },
-      fld("Khách hàng *", "customer", { placeholder: "ví dụ: HÒA AN" }),
+      rkh("div", { style: { marginBottom: 12 } }, rkh("div", { style: { fontSize: FZ(12), fontWeight: 700, color: COLORS.textDim, marginBottom: 5 } }, "Khách hàng *"),
+        rkh(CustomerInput, { value: f.customer, onChange: v => set("customer", v), options: custOptions, error: errs.customer, placeholder: "ví dụ: HÒA AN" }), fieldErr("customer")),
       fld("Nguyên liệu (mã liệu)", "materialCode", { placeholder: "A / B / C ..." }),
       fld("Quy cách *", "spec", { placeholder: "ví dụ: 0.254BC" }),
       fld(`Số lượng (${f.unit}) *`, "quantity", { type: "number", min: 0, step: "any" }),

@@ -39,9 +39,9 @@ function RunChips({ openRuns }) {
 /* ---------- v54: bảng Kế hoạch sản xuất — bố cục cột chuyên nghiệp ----------
    8 cột, mỗi ô tự xuống dòng (không cắt chữ, không chồng chữ). Không còn cột Mã đơn: đơn gọi bằng Khách hàng + Quy cách.
    Rộng ≥ AMG_PLAN_WIDE_MIN: bảng nhiều cột; hẹp hơn: thẻ gọn có đủ thông tin. */
-const AMG_PLAN_WIDE_MIN = 1200;
-const AMG_PLAN_COLS = "minmax(170px,2fr) minmax(100px,.7fr) minmax(150px,1.4fr) minmax(160px,1.4fr) minmax(100px,.9fr) minmax(88px,.7fr) minmax(128px,1fr) minmax(112px,.8fr)";
-const AMG_PLAN_HEAD = [["Đơn hàng", ""], ["Số lượng", ""], ["Quy trình", ""], ["Tiến độ công đoạn", ""], ["Máy phụ trách", ""], ["Ngày giao", ""], ["Trạng thái", ""], ["Thao tác", "r"]];
+const AMG_PLAN_WIDE_MIN = 1330;
+const AMG_PLAN_COLS = "40px minmax(124px,1.5fr) minmax(112px,1.3fr) minmax(78px,.8fr) minmax(92px,.75fr) minmax(80px,.7fr) minmax(112px,1.1fr) minmax(128px,1.3fr) minmax(80px,.8fr) minmax(94px,.7fr) minmax(106px,.9fr) minmax(96px,.7fr)";
+const AMG_PLAN_HEAD = [["STT", "c"], ["Khách hàng", ""], ["Quy cách", ""], ["Nguyên liệu", ""], ["Mức ưu tiên", ""], ["Số lượng", ""], ["Quy trình", ""], ["Tiến độ công đoạn", ""], ["Máy phụ trách", ""], ["Ngày giao", ""], ["Trạng thái", ""], ["Thao tác", "r"]];
 
 // Người vận hành + ca của các lệnh đang mở (đọc từ chính lệnh máy)
 function RunWho({ openRuns }) {
@@ -49,15 +49,15 @@ function RunWho({ openRuns }) {
   if (!rs.length) return null;
   return rkh("div", { "data-col": "who", className: "pl-sub", style: { marginTop: 4 } }, `${ops.join(", ") || "Chưa có người vận hành"}${sh.length ? " · " + sh.join(", ") : ""}`);
 }
-function PlanRow({ i, wide, runs, can, openModal }) {
+function PlanRow({ i, no, wide, runs, can, openModal }) {
   const o = i.order, bm = amgBucketMeta(i.bucket), info = i.info, rdy = amgOrderReadiness(o), un = amgOrderUnit(o);
   const dueColor = i.life.overdue ? COLORS.red : i.life.dueSoon ? COLORS.amber : COLORS.text;
   const pill = (c, t) => rkh("span", { className: "amg-pill", style: { background: c + "1f", color: c } }, t);
-  const hasPrio = o.priority && o.priority !== "normal";
-  const cust = rkh("div", { className: "pl-cell", "data-col": "order" },
-    rkh("div", { className: "pl-main", title: o.customer || "" }, o.customer || "—"),
-    rkh("div", { className: "pl-spec mes-mono", title: o.spec || "" }, o.spec || "—"),
-    rkh("div", { className: "pl-tags" }, o.materialCode ? rkh("span", { className: "pl-tag" }, "NL " + o.materialCode) : null, hasPrio ? rkh(PriorityBadge, { value: o.priority }) : null));
+  const stt = rkh("div", { className: "pl-cell pl-stt mes-mono", "data-col": "stt" }, no);
+  const cust = rkh("div", { className: "pl-cell", "data-col": "order" }, rkh("div", { className: "pl-main", title: o.customer || "" }, o.customer || "—"));
+  const spec = rkh("div", { className: "pl-cell", "data-col": "spec" }, rkh("div", { className: "pl-specval mes-mono", title: o.spec || "" }, o.spec || "—"));
+  const mat = rkh("div", { className: "pl-cell", "data-col": "material" }, o.materialCode ? rkh("span", { className: "pl-tag" }, o.materialCode) : rkh("span", { className: "pl-sub" }, "—"));
+  const prio = rkh("div", { className: "pl-cell", "data-col": "prio" }, rkh(PriorityBadge, { value: o.priority || "normal" }));
   const qty = rkh("div", { className: "pl-cell", "data-col": "qty" },
     rkh("div", { className: "pl-main pl-num mes-mono" }, fmtNum(o.quantity), rkh("span", { className: "amg-unit" }, un)),
     rkh("div", { "data-col": "finished", className: "pl-sub pl-num" }, `Xong ${fmtNum(rdy.finished)}`),
@@ -78,11 +78,11 @@ function PlanRow({ i, wide, runs, can, openModal }) {
     rkh(Button, { size: "sm", onClick: () => openModal({ kind: "detail", orderId: o.id }) }, "Chi tiết"));
   const click = () => openModal({ kind: "detail", orderId: o.id });
   if (wide) return rkh("div", { className: "amg-row pl-row", "data-order": o.id, style: { "--pl-cols": AMG_PLAN_COLS, borderLeftColor: bm.color }, onClick: click },
-    cust, qty, rkh("div", { className: "pl-cell" }, rkh(StageChips, { order: o, runs, compact: true })), progress, machines, due, status, act);
+    stt, cust, spec, mat, prio, qty, rkh("div", { className: "pl-cell" }, rkh(StageChips, { order: o, runs, compact: true })), progress, machines, due, status, act);
   return rkh("div", { className: "amg-row pl-row pl-row--card", "data-order": o.id, style: { borderLeftColor: bm.color }, onClick: click },
-    rkh("div", { className: "pl-card-top" }, rkh("div", { style: { flex: "1 1 200px", minWidth: 0 } }, cust), rkh("div", { className: "pl-card-st" }, status, due)),
+    rkh("div", { className: "pl-card-top" }, rkh("div", { style: { flex: "1 1 200px", minWidth: 0, display: "flex", gap: 10, alignItems: "flex-start" } }, rkh("span", { className: "pl-stt-badge mes-mono" }, no), rkh("div", { style: { minWidth: 0 } }, cust)), rkh("div", { className: "pl-card-st" }, status, due)),
     rkh(StageChips, { order: o, runs, compact: true }),
-    rkh("div", { className: "pl-card-grid" }, rkh(KV, { label: "Số lượng" }, qty), rkh(KV, { label: "Tiến độ công đoạn" }, progress), rkh(KV, { label: "Máy phụ trách" }, machines)),
+    rkh("div", { className: "pl-card-grid" }, rkh(KV, { label: "Quy cách" }, spec), rkh(KV, { label: "Nguyên liệu" }, mat), rkh(KV, { label: "Mức ưu tiên" }, prio), rkh(KV, { label: "Số lượng" }, qty), rkh(KV, { label: "Tiến độ công đoạn" }, progress), rkh(KV, { label: "Máy phụ trách" }, machines)),
     act);
 }
 
@@ -197,8 +197,8 @@ function PlanBoard({ orders, machines, runs, can, openModal, isAdmin, initialQ, 
     rkh("div", { className: "mes-card", ref: boxRef, style: { overflow: "hidden" } },
       list.length === 0 ? rkh(EmptyState, { title: items.length === 0 ? "Chưa có đơn nào trong kế hoạch" : "Không có đơn phù hợp bộ lọc", hint: items.length === 0 ? "Tạo đơn ở tab Đơn hàng và tích các công đoạn cần làm — đơn sẽ tự xuất hiện tại đây." : undefined }) :
         rkh("div", null,
-          wide && rkh("div", { className: "pl-hdr", style: { "--pl-cols": AMG_PLAN_COLS } }, AMG_PLAN_HEAD.map(([h, al], k) => rkh("div", { key: k, style: { textAlign: al === "r" ? "right" : "left" } }, h))),
-          pg.items.map(i => rkh(PlanRow, { key: i.order.id, i, wide, runs, can, openModal })),
+          wide && rkh("div", { className: "pl-hdr", style: { "--pl-cols": AMG_PLAN_COLS } }, AMG_PLAN_HEAD.map(([h, al], k) => rkh("div", { key: k, style: { textAlign: al === "r" ? "right" : al === "c" ? "center" : "left" } }, h))),
+          pg.items.map((i, k) => rkh(PlanRow, { key: i.order.id, i, no: (pg.page - 1) * pageSize + k + 1, wide, runs, can, openModal })),
           rkh(Pager, { total: list.length, page: pg.page, pageSize, onPage: setPage, onSize: setPageSize }))));
 }
 
