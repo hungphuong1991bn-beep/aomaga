@@ -98,7 +98,8 @@ async function until(fn,ms=3000,msg='timeout'){const t0=Date.now();for(;;){try{i
   });
   await T('12. Mất mạng: hoàn thành báo lỗi rõ ràng, KHÔNG đổi trạng thái đơn, KHÔNG tạo trạng thái treo; có mạng lại thì làm được',async()=>{
     await ready(a,'V52-12','KTI-07',100,100); a.w.__net.online=false;
-    const e=await rej(a.A(`await amgFlowCompleteOrder({orderId:"V52-12"})`),'mạng'); a.w.__net.online=true;
+    const e=await rej(a.A(`await amgFlowCompleteOrder({orderId:"V52-12"})`),'mạng'); a.w.__net.online=true; a.w.dispatchEvent(new a.w.Event('online')); // như trình duyệt thật: báo có mạng lại để hàng đợi gửi ngay, không chờ nhịp thử lại
+    await until(async()=>(a.R('(window.__rtdbStatus||{}).pending|0')===0),8000,'hàng đợi ghi chưa gửi xong sau khi có mạng lại'); // v69: chờ hàng đợi trống để không phụ thuộc tốc độ máy chạy test
     eq((server.getPath('/orders/V52-12')&&JSON.parse(server.getPath('/orders/V52-12').d).status)!=='completed',true);
     await a.A(`await amgFlowCompleteOrder({orderId:"V52-12"})`); eq((await a.get('orders','V52-12')).status,'completed');
   });
