@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.60-332eed6",
-  "version": "1.1.60",
-  "build": 31,
-  "commit": "332eed6",
-  "builtAt": "2026-12-01T07:36:39.764Z",
+  "id": "1.1.61-65a390a",
+  "version": "1.1.61",
+  "build": 32,
+  "commit": "65a390a",
+  "builtAt": "2026-12-01T07:48:46.130Z",
   "notes": [
     "Kế hoạch có STT/Quy cách/Nguyên liệu/Ưu tiên, ghi chú cập nhật rõ nghĩa, Tổng quan cân đối, nhớ tên khách hàng (v70)",
+    "Cập nhật tài liệu",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Trung tâm cập nhật và 5 mục khác (12 tệp)",
     "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật Tài liệu (1 tệp)",
@@ -17,8 +18,7 @@
     "Cập nhật Bộ cài & cập nhật (1 tệp)",
     "Cập nhật Quy trình phát hành (2 tệp)",
     "Cập nhật Tài liệu, Quy trình phát hành (5 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng, Kế hoạch sản xuất và 2 mục khác (7 tệp)",
-    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 3 mục khác (10 tệp)"
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Kế hoạch sản xuất và 2 mục khác (7 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -179,7 +179,7 @@
     },
     {
       "p": "index.html",
-      "h": "c39c97271a55f6848a8ed8f049b61d04718a2bdc8372839a7f28d557f12b5a4d",
+      "h": "d3d7efd07cfec8c53f29664a4d4c12dbe135f946090a1c8c7eab7af7f70c9ac9",
       "s": 34729
     },
     {
@@ -379,7 +379,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "afefeecc51e486e34b31c4024b8a697643e002474df560f030ce21532fdad67e",
+      "h": "5185443d4dca52270a602fef1b3736c19358ba156bc5e00406b6781ad35f9536",
       "s": 5584
     },
     {
@@ -389,7 +389,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "9594868c825d65463065f94fadde246d183b1a036271dfe39f5594b21c54f6e2",
+      "h": "8d9bce25f13c910edb6ef58fe964aa6acb7ec96112a57cfc345269b53f7dabed",
       "s": 507
     },
     {
@@ -399,7 +399,7 @@
     },
     {
       "p": "sw.js",
-      "h": "debfa67a072776241cec4ad9b37f6ca7b6fb7c8fb5e15f4b32b98f68451fac6d",
+      "h": "fa09d5e6a6991a082fc25dc99b09dec99756665bc570ff4ca8226057fde80efa",
       "s": 6788
     },
     {
@@ -474,7 +474,7 @@
     },
     {
       "p": "version.json",
-      "h": "11f8594de0fae01b690ff0f3af537f4d9f2c99da429e655a2cb57de75116287f",
+      "h": "73c0ace43ff08842f70279ac0cdce20a46e417f4ce4734fe43fc49a98be5b4c5",
       "s": 154
     }
   ]
