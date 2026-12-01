@@ -67,7 +67,13 @@ jobs:
           [ -n "$OTA_SIGNING_KEY" ] || { echo "::error::Thiếu GitHub Secret OTA_SIGNING_KEY (chạy npm run ota:keygen một lần, xem docs/deployment/08-cap-nhat-tu-xa-ota.md)"; exit 1; }
           [ -f ota/ota-public-key.pem ] || { echo "::error::Thiếu ota/ota-public-key.pem — chạy npm run ota:keygen và commit khoá công khai"; exit 1; }
       - name: Soạn ghi chú thay đổi (commit rõ nghĩa hoặc mô tả theo tệp đã đổi)
-        run: node scripts/ota/gen-notes.js 12 > notes.txt
+        run: |
+          if [ -f scripts/ota/gen-notes.js ]; then
+            node scripts/ota/gen-notes.js 12 > notes.txt || git log -n 12 --no-merges --pretty='%s' > notes.txt
+          else
+            echo "Không thấy scripts/ota/gen-notes.js, dùng tiêu đề commit"
+            git log -n 12 --no-merges --pretty='%s' > notes.txt
+          fi
       - name: Dựng bản phát hành
         id: build
         run: |
