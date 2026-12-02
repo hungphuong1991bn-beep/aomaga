@@ -17,7 +17,7 @@ function dtPresetRange(k) {
 function useDtNow() {
   const [n, setN] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setN(Date.now()), 30000); return () => clearInterval(t); }, []);
-  return n;
+  return [n, () => setN(Date.now())];
 }
 const dtIso = ms => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
 const dtDate = k => (k ? k.split("-").reverse().join("/") : "—");
@@ -37,14 +37,26 @@ function DtRanked({ items, color, valueOf, labelOf, emptyText }) {
       dth("span", { style: { fontWeight: 700 } }, `${i + 1}. ${it.name}`), dth("span", { className: "mes-mono", style: { color: COLORS.textDim } }, labelOf(it))),
     dth("div", { style: { height: 8, borderRadius: 4, background: COLORS.bgInset, overflow: "hidden" } }, dth("div", { style: { width: Math.max(3, valueOf(it) / max * 100) + "%", height: "100%", background: (typeof color === "function" ? color(it) : color), borderRadius: 4 } })))));
 }
-function DtChart({ title, eyebrow, accent, height, hasData, children }) {
-  const ok = typeof ResponsiveContainer !== "undefined" && ResponsiveContainer;
-  if (!ok) return dth("div", { className: "mes-card", style: { padding: 18 } }, dth("div", { className: "mes-display", style: { fontWeight: 700 } }, title), dth("div", { style: { color: COLORS.textFaint, fontSize: FZ(13), marginTop: 8 } }, "Không tải được thư viện biểu đồ (cần internet lần đầu)."));
-  if (!hasData) return dth("div", { className: "mes-card", style: { padding: 18, border: `1px solid ${accent}55`, borderTop: `4px solid ${accent}` } }, dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700 } }, title), dth("div", { style: { color: COLORS.textFaint, fontSize: FZ(13), padding: "34px 0", textAlign: "center" } }, "Chưa có dữ liệu trong bộ lọc hiện tại"));
-  return dth(ChartCard, { title, eyebrow, accent, height }, children);
+/* v71 — thẻ KPI & thẻ biểu đồ gọn: kích thước đồng đều, chiều cao biểu đồ cố định 220px (lớp CSS .dt-*; không dùng style nội tuyến để Mobile không bị ép lưới) */
+function DtKpi({ icon: Ic, label, value, sub, color, title }) {
+  return dth("div", { className: "dt-kpi", style: { "--dt-c": color, borderLeftColor: color }, title: title || undefined },
+    dth("span", { className: "dt-kpi-ic", style: { background: color + "1F", color }, "aria-hidden": "true" }, dth(Ic, { size: 18 })),
+    dth("div", { className: "dt-kpi-b" },
+      dth("div", { className: "dt-kpi-l" }, label),
+      dth("div", { className: "dt-kpi-v mes-mono", style: { color } }, value),
+      sub ? dth("div", { className: "dt-kpi-s" }, sub) : null));
 }
-const dtTip = { contentStyle: { background: COLORS.bgPanel2, border: `1px solid ${COLORS.border}`, borderRadius: 8, fontSize: FZ(12) }, formatter: v => [amgHm(v * 60000), "Thời gian dừng"] };
-const dtAxis = { tick: { fill: COLORS.textFaint, fontSize: FZ(12) }, axisLine: { stroke: COLORS.border }, tickLine: false };
+function DtChart({ title, eyebrow, accent, hasData, children }) {
+  const ok = typeof ResponsiveContainer !== "undefined" && ResponsiveContainer;
+  const head = dth("div", { className: "dt-chart-h" }, dth("div", { className: "dt-chart-t mes-display" }, title), eyebrow ? dth("span", { className: "dt-chart-e" }, eyebrow) : null);
+  const body = !ok ? dth("div", { className: "dt-chart-empty" }, "Không tải được thư viện biểu đồ (cần internet lần đầu).")
+    : !hasData ? dth("div", { className: "dt-chart-empty", role: "status" }, dth(History, { size: 22 }), dth("b", null, "Chưa có dữ liệu dừng máy"), dth("span", null, "Không có lần dừng nào khớp bộ lọc hiện tại"))
+    : dth(ResponsiveContainer, { width: "100%", height: "100%" }, children);
+  return dth("section", { className: "mes-card dt-chart", style: { borderTop: `3px solid ${accent}` }, "aria-label": title }, head, dth("div", { className: "dt-chart-b" }, body));
+}
+const dtTip = { contentStyle: { background: COLORS.bgPanel2, border: `1px solid ${COLORS.border}`, borderRadius: 8, fontSize: FZ(12) }, formatter: (v, n, p) => [amgHm(v * 60000), p && p.payload && p.payload.n != null ? `Thời gian dừng · ${p.payload.n} lần` : "Thời gian dừng"], labelFormatter: (l, pl) => (pl && pl[0] && pl[0].payload && pl[0].payload.full) || l };
+const dtAxis = { tick: { fill: COLORS.textFaint, fontSize: FZ(11) }, axisLine: { stroke: COLORS.border }, tickLine: false };
+const dtCut = (t, n) => { t = String(t == null ? "" : t); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
 
 /* ---------- Hộp chi tiết: nguồn từ Kế hoạch sản xuất + lịch sử ---------- */
 function DtDetailModal({ e, orders, onClose, onNavigateFocus, isAdmin, onEditLegacy, onDeleteLegacy, machines }) {
@@ -164,13 +176,13 @@ function dtExportPdf(kind, an, events, label, who) {
 
 /* ===================== TRANG CHÍNH ===================== */
 function DowntimeMesPage({ machines, orders, runs, ledger, settings, ledgerError, currentUser, isAdmin, onNavigateFocus, onUpdateLegacy, onDeleteLegacy, flowError, loaded }) {
-  const nowMs = useDtNow();
+  const [nowMs, bumpNow] = useDtNow();
   const [preset, setPreset] = useState("month");
   const [range, setRange] = useState(() => dtPresetRange("month"));
   const [fMachine, setFMachine] = useState("all"), [fShift, setFShift] = useState("all"), [fCat, setFCat] = useState("all"), [fCls, setFCls] = useState("all"), [fOrder, setFOrder] = useState("all"), [fSource, setFSource] = useState("all");
   const [q, setQ] = useState(""), [showInactive, setShowInactive] = useState(false);
   const [sel, setSel] = useState(null), [limit, setLimit] = useState(100), [tv, setTv] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
-  const [repKind, setRepKind] = useState("day");
+  const [repKind, setRepKind] = useState("day"), [advOpen, setAdvOpen] = useState(false);
   const canSettings = amgIsPower(currentUser);
 
   const all = useMemo(() => amgDtBuildEvents({ runs, machines, orders, ledger, nowMs }), [runs, machines, orders, ledger, nowMs]);
@@ -189,31 +201,32 @@ function DowntimeMesPage({ machines, orders, runs, ledger, settings, ledgerError
   const selEvent = sel ? all.find(e => e.id === sel) : null;
   const sync = flowError ? { c: COLORS.red, t: "Lỗi đọc Kế hoạch sản xuất" } : !loaded ? { c: COLORS.amber, t: "Đang tải dữ liệu…" } : { c: COLORS.green, t: "Đồng bộ trực tiếp từ Kế hoạch sản xuất" };
 
+  const topCauseN = an.causes.length ? an.causes.slice().sort((x, y) => y.n - x.n || y.ms - x.ms)[0] : null;
   const kpis = [
-    amgKpiTile("Tổng thời gian dừng", an.count ? amgHm(an.total) : "0 phút", an.total ? COLORS.red : COLORS.green, false, null, an.openCount ? `${an.openCount} máy đang dừng — tính đến hiện tại` : "Chỉ tính lần dừng không bị hủy"),
-    amgKpiTile("Số lần dừng máy", an.count, COLORS.amber, false, null, an.unclosed ? `${an.unclosed} lần chưa đóng (thiếu dữ liệu)` : ""),
-    amgKpiTile("Số máy phát sinh dừng", an.machinesAffected, COLORS.violet, false, null, `${machines.length} máy trong hệ thống`),
-    amgKpiTile("Dừng trung bình / lần", an.avgMs === null ? "—" : amgHm(an.avgMs), COLORS.blue, false, null, an.avgMs === null ? "Chưa có lần dừng nào" : ""),
-    amgKpiTile("Máy dừng nhiều nhất", an.topMachine ? an.topMachine.id : "—", COLORS.copper, false, null, an.topMachine ? `${amgHm(an.topMachine.ms)} · ${an.topMachine.n} lần` : "Chưa có dữ liệu"),
-    amgKpiTile("Tỷ lệ thời gian vận hành", an.runRatePct === null ? "Chưa đủ dữ liệu" : an.runRatePct + "%", an.runRatePct === null ? COLORS.textFaint : an.runRatePct >= 85 ? COLORS.green : an.runRatePct >= 70 ? COLORS.amber : COLORS.red, false, null,
-      an.runRatePct === null ? "Chưa có lệnh máy đã chạy trong kỳ" : `Vận hành ${amgHm(an.rel.availPct == null ? 0 : an.schedMs * an.runRatePct / 100)} / kế hoạch ${amgHm(an.schedMs)}`)
+    dth(DtKpi, { key: "k1", icon: ClockIcon, label: "Tổng thời gian dừng", value: an.count ? amgHm(an.total) : "0 phút", color: an.total ? COLORS.red : COLORS.green, sub: an.openCount ? `${an.openCount} máy đang dừng — tính đến hiện tại` : "Chỉ tính lần dừng không bị hủy" }),
+    dth(DtKpi, { key: "k2", icon: AlertTriangle, label: "Tổng số lần dừng máy", value: an.count, color: COLORS.amber, sub: an.unclosed ? `${an.unclosed} lần chưa đóng (thiếu dữ liệu)` : `${an.machinesAffected} / ${machines.length} máy phát sinh dừng` }),
+    dth(DtKpi, { key: "k3", icon: Cog, label: "Máy dừng cao nhất", value: an.topMachine ? an.topMachine.id : "—", color: COLORS.copper, sub: an.topMachine ? `${amgHm(an.topMachine.ms)} · ${an.topMachine.n} lần` : "Chưa có dữ liệu" }),
+    dth(DtKpi, { key: "k4", icon: Wrench, label: "Nguyên nhân phổ biến nhất", value: topCauseN ? dtCut(topCauseN.name, 22) : "—", title: topCauseN ? topCauseN.name : undefined, color: topCauseN ? cat[topCauseN.key] || COLORS.violet : COLORS.textFaint, sub: topCauseN ? `${topCauseN.n} lần · ${amgHm(topCauseN.ms)}` : "Chưa có dữ liệu" }),
+    dth(DtKpi, { key: "k5", icon: Gauge, label: "Thời gian dừng trung bình", value: an.avgMs === null ? "—" : amgHm(an.avgMs), color: COLORS.blue, sub: an.avgMs === null ? "Chưa có lần dừng nào" : "Mỗi lần dừng đã đóng" })
   ];
 
-  /* ----- phần biểu đồ ----- */
-  const machineData = an.machines.map(m => ({ name: m.id, v: amgDtMin(m.ms) }));
-  const causeData = an.causes.map(c => ({ name: c.name, v: amgDtMin(c.ms), key: c.key }));
-  const shiftData = an.shifts.map(s => ({ name: s.name, v: amgDtMin(s.ms), n: s.n }));
+  /* ----- phần biểu đồ: lưới 2 × 2, mỗi biểu đồ cao 220px (Top 8 ở hai biểu đồ xếp hạng để không kéo dài; đầy đủ ở bảng OEE & bảng sự kiện) ----- */
+  const TOPN = 8, shiftColor = { "Ca Ngày": COLORS.amber, "Ca Đêm": COLORS.blue, "Chưa rõ ca": COLORS.textFaint };
+  const machineData = an.machines.slice(0, TOPN).map(m => ({ name: m.id, v: amgDtMin(m.ms), n: m.n }));
+  const causeData = an.causes.slice(0, TOPN).map(c => ({ name: dtCut(c.name, 17), full: c.name, v: amgDtMin(c.ms), key: c.key, n: c.n }));
+  const shiftData = an.shifts.map(sh => ({ name: sh.name, v: amgDtMin(sh.ms), n: sh.n }));
   const trendData = an.trend.map(t => ({ name: an.trendBy === "month" ? t.key.split("-").reverse().join("/") : t.key.slice(8) + "/" + t.key.slice(5, 7), v: amgDtMin(t.ms), n: t.n }));
-  const charts = dth("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: 16, marginBottom: 16 } },
-    dth(DtChart, { title: "Thời gian dừng theo từng máy (phút)", eyebrow: "Tổng hợp theo bộ lọc", accent: COLORS.red, height: Math.max(240, machineData.length * 28 + 40), hasData: machineData.length > 0 },
-      dth(BarChart, { data: machineData, layout: "vertical", margin: { left: 8, right: 16 } }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, horizontal: false }), dth(XAxis, Object.assign({ type: "number" }, dtAxis)), dth(YAxis, Object.assign({ type: "category", dataKey: "name", width: 64 }, dtAxis)), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", fill: COLORS.red, radius: [0, 4, 4, 0] }))),
-    dth(DtChart, { title: "Thời gian dừng theo nguyên nhân (phút)", eyebrow: "Nhóm tự động phân loại", accent: COLORS.amber, height: Math.max(240, causeData.length * 32 + 40), hasData: causeData.length > 0 },
-      dth(BarChart, { data: causeData, layout: "vertical", margin: { left: 8, right: 16 } }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, horizontal: false }), dth(XAxis, Object.assign({ type: "number" }, dtAxis)), dth(YAxis, Object.assign({ type: "category", dataKey: "name", width: 120 }, dtAxis)), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [0, 4, 4, 0] }, causeData.map(d => dth(Cell, { key: d.key, fill: cat[d.key] || COLORS.textFaint }))))),
-    dth(DtChart, { title: "So sánh thời gian dừng giữa các ca (phút)", eyebrow: "Ca Ngày / Ca Đêm", accent: COLORS.blue, height: 240, hasData: shiftData.some(s => s.v > 0) },
-      dth(BarChart, { data: shiftData }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, vertical: false }), dth(XAxis, Object.assign({ dataKey: "name" }, dtAxis)), dth(YAxis, Object.assign({}, dtAxis, { axisLine: false })), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", fill: COLORS.blue, radius: [4, 4, 0, 0] }))),
-    dth(DtChart, { title: `Xu hướng dừng máy theo ${an.trendBy === "month" ? "tháng" : "ngày"} (phút)`, eyebrow: "Theo kỳ lọc", accent: COLORS.violet, height: 240, hasData: trendData.length > 0 },
-      dth(LineChart, { data: trendData }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, vertical: false }), dth(XAxis, Object.assign({ dataKey: "name" }, dtAxis)), dth(YAxis, Object.assign({}, dtAxis, { axisLine: false })), dth(Tooltip, dtTip), dth(Line, { type: "monotone", dataKey: "v", stroke: COLORS.violet, strokeWidth: 2, dot: { r: 3 } }))));
-  const tops = dth("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: 16, marginBottom: 16 } },
+  const hbar = { layout: "vertical", margin: { top: 2, right: 22, left: 0, bottom: 0 } };
+  const charts = dth("div", { className: "dt-charts" },
+    dth(DtChart, { title: "Thời gian dừng theo từng máy (phút)", eyebrow: an.machines.length > TOPN ? `Top ${TOPN} / ${an.machines.length} máy` : "Tổng hợp theo bộ lọc", accent: COLORS.red, hasData: machineData.length > 0 },
+      dth(BarChart, Object.assign({ data: machineData }, hbar), dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, horizontal: false }), dth(XAxis, Object.assign({ type: "number", allowDecimals: false }, dtAxis)), dth(YAxis, Object.assign({ type: "category", dataKey: "name", width: 58, interval: 0 }, dtAxis)), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [0, 4, 4, 0], maxBarSize: 18 }, machineData.map((d, i) => dth(Cell, { key: d.name, fill: i === 0 ? COLORS.red : COLORS.red + "B3" }))))),
+    dth(DtChart, { title: "Thời gian dừng theo nguyên nhân (phút)", eyebrow: an.causes.length > TOPN ? `Top ${TOPN} / ${an.causes.length} nhóm` : "Nhóm tự động phân loại", accent: COLORS.amber, hasData: causeData.length > 0 },
+      dth(BarChart, Object.assign({ data: causeData }, hbar), dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, horizontal: false }), dth(XAxis, Object.assign({ type: "number", allowDecimals: false }, dtAxis)), dth(YAxis, Object.assign({ type: "category", dataKey: "name", width: 112, interval: 0 }, dtAxis)), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [0, 4, 4, 0], maxBarSize: 18 }, causeData.map(d => dth(Cell, { key: d.key, fill: cat[d.key] || COLORS.textFaint }))))),
+    dth(DtChart, { title: "So sánh thời gian dừng giữa các ca (phút)", eyebrow: "Ca Ngày / Ca Đêm", accent: COLORS.blue, hasData: shiftData.some(sh => sh.v > 0) },
+      dth(BarChart, { data: shiftData, margin: { top: 6, right: 12, left: 0, bottom: 0 } }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, vertical: false }), dth(XAxis, Object.assign({ dataKey: "name" }, dtAxis)), dth(YAxis, Object.assign({ width: 40, allowDecimals: false }, dtAxis, { axisLine: false })), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [4, 4, 0, 0], maxBarSize: 64 }, shiftData.map(d => dth(Cell, { key: d.name, fill: shiftColor[d.name] || COLORS.blue }))))),
+    dth(DtChart, { title: `Xu hướng dừng máy theo ${an.trendBy === "month" ? "tháng" : "ngày"} (phút)`, eyebrow: "Theo kỳ lọc", accent: COLORS.violet, hasData: trendData.length > 0 },
+      dth(LineChart, { data: trendData, margin: { top: 8, right: 14, left: 0, bottom: 0 } }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, vertical: false }), dth(XAxis, Object.assign({ dataKey: "name", interval: "preserveStartEnd", minTickGap: 22 }, dtAxis)), dth(YAxis, Object.assign({ width: 40, allowDecimals: false }, dtAxis, { axisLine: false })), dth(Tooltip, dtTip), dth(Line, { type: "monotone", dataKey: "v", stroke: COLORS.violet, strokeWidth: 2, dot: { r: 3 }, activeDot: { r: 5 } }))));
+  const tops = dth("div", { className: "dt-charts" },
     dth("div", { className: "mes-card", style: { padding: 18, borderTop: `4px solid ${COLORS.copper}` } }, dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700, marginBottom: 12 } }, "Top 5 máy có thời gian dừng cao nhất"),
       dth(DtRanked, { items: an.top5, color: COLORS.copper, valueOf: x => x.ms, labelOf: x => `${amgHm(x.ms)} · ${x.n} lần` })),
     dth("div", { className: "mes-card", style: { padding: 18, borderTop: `4px solid ${COLORS.amber}` } }, dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700, marginBottom: 12 } }, "Nguyên nhân gây dừng máy nhiều nhất"),
@@ -282,22 +295,31 @@ function DowntimeMesPage({ machines, orders, runs, ledger, settings, ledgerError
     dth(Button, { onClick: () => dtExportXlsx(AMG_DT_REPORTS.map(r => r.key), an, rows, label) }, dth(Download, { size: 14 }), " Excel — tất cả báo cáo"),
     dth("span", { style: { fontSize: FZ(12), color: COLORS.textFaint } }, "Báo cáo theo bộ lọc đang chọn. PDF: chọn \"Lưu thành PDF\" trong hộp thoại in."));
 
-  /* ----- bộ lọc ----- */
-  const sel0 = { className: "mes-input", style: { minWidth: 140 } };
-  const filters = dth("div", { className: "mes-card mes-no-print", style: { padding: 14, marginBottom: 16, borderTop: `4px solid ${COLORS.blue}` } },
-    dth("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12, alignItems: "center" } },
-      DT_PRESETS.map(p => dth(Button, { key: p.k, size: "sm", variant: preset === p.k ? "primary" : undefined, onClick: () => applyPreset(p.k) }, p.l)),
-      dth("input", { type: "date", className: "mes-input", value: range.from, onChange: e => { setPreset("custom"); setRange(Object.assign({}, range, { from: e.target.value })); }, style: { width: 150 }, "aria-label": "Từ ngày" }), dth("span", null, "→"),
-      dth("input", { type: "date", className: "mes-input", value: range.to, onChange: e => { setPreset("custom"); setRange(Object.assign({}, range, { to: e.target.value })); }, style: { width: 150 }, "aria-label": "Đến ngày" })),
-    dth("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, alignItems: "end" } },
-      dth(Field, { label: "Tìm kiếm" }, dth("input", { className: "mes-input", value: q, placeholder: "Máy, nguyên nhân, đơn, mã sự kiện…", onChange: e => setQ(e.target.value) })),
+  /* ----- Khu vực A: bộ lọc gọn (thời gian · máy · nguyên nhân · ca · làm mới); bộ lọc bổ sung (tìm kiếm, loại, đơn, nguồn, bản ghi đã hủy) thu trong "Bộ lọc khác" ----- */
+  const refresh = () => { try { if (window.__rtdbResync) window.__rtdbResync(); } catch (e) { /* bỏ qua */ } bumpNow(); };
+  const advCount = (q.trim() ? 1 : 0) + (fCls !== "all" ? 1 : 0) + (fOrder !== "all" ? 1 : 0) + (fSource !== "all" ? 1 : 0) + (showInactive ? 1 : 0);
+  const advShown = advOpen;
+  const sel0 = { className: "mes-input" };
+  const filters = dth("div", { className: "mes-card mes-no-print dt-filters" },
+    dth("div", { className: "dt-frow" },
+      dth("div", { className: "dt-presets", role: "group", "aria-label": "Khoảng thời gian" }, DT_PRESETS.map(p => dth(Button, { key: p.k, size: "sm", variant: preset === p.k ? "primary" : undefined, onClick: () => applyPreset(p.k) }, p.l))),
+      dth("div", { className: "dt-dates" },
+        dth("input", { type: "date", className: "mes-input", value: range.from, onChange: e => { setPreset("custom"); setRange(Object.assign({}, range, { from: e.target.value })); }, "aria-label": "Từ ngày" }), dth("span", null, "→"),
+        dth("input", { type: "date", className: "mes-input", value: range.to, onChange: e => { setPreset("custom"); setRange(Object.assign({}, range, { to: e.target.value })); }, "aria-label": "Đến ngày" }))),
+    dth("div", { className: "dt-frow dt-frow--sel" },
       dth(Field, { label: "Máy" }, dth("select", Object.assign({ value: fMachine, onChange: e => setFMachine(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả máy"), machines.map(m => dth("option", { key: m.id, value: m.id }, m.id + " · " + (m.typeLabel || ""))))),
-      dth(Field, { label: "Ca" }, dth("select", Object.assign({ value: fShift, onChange: e => setFShift(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả ca"), dth("option", { value: "ngay" }, "Ca Ngày"), dth("option", { value: "dem" }, "Ca Đêm"))),
-      dth(Field, { label: "Nhóm nguyên nhân" }, dth("select", Object.assign({ value: fCat, onChange: e => setFCat(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả"), AMG_DT_CATS.map(c => dth("option", { key: c.key, value: c.key }, c.label)))),
+      dth(Field, { label: "Nguyên nhân" }, dth("select", Object.assign({ value: fCat, onChange: e => setFCat(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả nguyên nhân"), AMG_DT_CATS.map(c => dth("option", { key: c.key, value: c.key }, c.label)))),
+      dth(Field, { label: "Ca sản xuất" }, dth("select", Object.assign({ value: fShift, onChange: e => setFShift(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả ca"), dth("option", { value: "ngay" }, "Ca Ngày"), dth("option", { value: "dem" }, "Ca Đêm"))),
+      dth("div", { className: "dt-fact" },
+        dth(Button, { size: "sm", onClick: () => setAdvOpen(!advShown), "aria-expanded": advShown }, advShown ? "Ẩn bộ lọc khác" : "Bộ lọc khác" + (advCount ? ` (${advCount})` : "")),
+        dth(Button, { size: "sm", onClick: clear }, "Xóa lọc"),
+        dth(Button, { size: "sm", variant: "primary", onClick: refresh, title: "Nối lại luồng dữ liệu và tính lại số liệu" }, dth(RefreshCw, { size: 13 }), " Làm mới"))),
+    advShown ? dth("div", { className: "dt-frow dt-frow--adv" },
+      dth(Field, { label: "Tìm kiếm" }, dth("input", { className: "mes-input", value: q, placeholder: "Máy, nguyên nhân, đơn, mã sự kiện…", onChange: e => setQ(e.target.value) })),
       dth(Field, { label: "Loại dừng" }, dth("select", Object.assign({ value: fCls, onChange: e => setFCls(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả"), Object.keys(AMG_DT_CLASSES).map(k => dth("option", { key: k, value: k }, AMG_DT_CLASSES[k].label)))),
       dth(Field, { label: "Đơn hàng" }, dth("select", Object.assign({ value: fOrder, onChange: e => setFOrder(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả đơn"), orderOpts.map(o => dth("option", { key: o.id, value: o.id }, o.label)))),
       dth(Field, { label: "Nguồn" }, dth("select", Object.assign({ value: fSource, onChange: e => setFSource(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả"), dth("option", { value: "plan" }, "Kế hoạch sản xuất"), dth("option", { value: "machine" }, "Thẻ máy (cũ)"))),
-      dth("div", { style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, dth("label", { style: { fontSize: FZ(13), display: "flex", gap: 6, alignItems: "center" } }, dth("input", { type: "checkbox", checked: showInactive, onChange: e => setShowInactive(e.target.checked) }), "Hiện cả bản ghi đã hủy / xóa"), dth(Button, { size: "sm", onClick: clear }, "Xóa lọc"))));
+      dth("label", { className: "dt-chk" }, dth("input", { type: "checkbox", checked: showInactive, onChange: e => setShowInactive(e.target.checked) }), "Hiện cả bản ghi đã hủy / xóa")) : null);
 
   const banner = (ledgerError || flowError) && dth("div", { style: { padding: "8px 12px", borderRadius: 8, background: COLORS.amber + "1a", border: `1px solid ${COLORS.amber}66`, fontSize: FZ(13), marginBottom: 12 } }, flowError || ledgerError);
 
@@ -307,8 +329,8 @@ function DowntimeMesPage({ machines, orders, runs, ledger, settings, ledgerError
     banner,
     tv ? null : filters,
     tv ? dth("div", { style: { fontSize: FZ(13), color: COLORS.textDim, marginBottom: 10 } }, label) : null,
-    dth("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,190px),1fr))", gap: 12, marginBottom: 16 } }, kpis),
-    openStrip, alertBox, charts, tops,
+    dth("div", { className: "dt-kpis" }, kpis),
+    openStrip, charts, tops, alertBox,
     tv ? null : oeePanel, tv ? null : exportBar, tv ? null : table,
     selEvent && dth(DtDetailModal, { e: selEvent, orders, machines, isAdmin, onClose: () => setSel(null), onNavigateFocus, onEditLegacy: onUpdateLegacy, onDeleteLegacy }),
     settingsOpen && canSettings && dth(DtSettingsModal, { machines, settings, onClose: () => setSettingsOpen(false) }));

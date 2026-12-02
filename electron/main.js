@@ -267,7 +267,7 @@ app.whenReady().then(async () => {
   createMainWindow();
   if (SMOKE) runSmoke();
   if (E2E) runE2E();
-  ota.onEvent((ev, st) => { if (win && !win.isDestroyed()) win.webContents.send('amg:ota-event', st); if (E2E) console.log('E2E_EVENT ' + ev.type); });
+  ota.onEvent((ev, st) => { if (win && !win.isDestroyed()) win.webContents.send('amg:ota-event', Object.assign({}, st, { event: { type: ev.type, version: ev.version, done: ev.done, total: ev.total, message: ev.message } })); if (E2E) console.log('E2E_EVENT ' + ev.type); });
   if (!SMOKE) ota.start();
   setupUpdater();
 });

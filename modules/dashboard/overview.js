@@ -56,6 +56,31 @@ function OvBar({ pct, tone, thin }) {
     React.createElement("i", { style: { width: v + "%", background: OV_TONE(tone) } }));
 }
 
+/* ---------- 1a. Thông tin tác giả & phiên bản (v71) ----------
+   Phiên bản KHÔNG ghi cứng: lấy từ lớp cập nhật (window.AMG_OTA.info() ← AMG_BUILD do CI sinh khi phát hành: phiên bản tự tăng mỗi lần đẩy code).
+   Ngày phát hành / mã Build chỉ hiện khi bản phát hành có ghi thật. Có bản mới đang chờ (AMG_OTA.getState().staged) thì hiện thêm nhãn trạng thái. */
+function amgOvVersionInfo() {
+  let info = null, staged = null;
+  try { info = window.AMG_OTA ? window.AMG_OTA.info() : null; staged = window.AMG_OTA && window.AMG_OTA.getState ? (window.AMG_OTA.getState() || {}).staged : null; } catch (e) { /* bỏ qua */ }
+  const version = (info && info.version) || (typeof AMG_CONFIG !== "undefined" ? AMG_CONFIG.version : "") || "";
+  let date = "";
+  try { const d = info && info.builtAt ? new Date(info.builtAt) : null; if (d && !isNaN(d)) date = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; } catch (e) { /* bỏ qua */ }
+  return { version, date, build: info && info.build > 0 ? info.build : 0, staged: staged && staged.version && staged.version !== "mới" ? staged.version : staged ? "mới" : "" };
+}
+function OvCredit() {
+  const h = React.createElement;
+  const [, bump] = useState(0);
+  useEffect(() => { if (!window.AMG_OTA) return; return window.AMG_OTA.subscribe(() => bump(n => n + 1)); }, []);
+  const v = amgOvVersionInfo();
+  const extra = [v.date ? "Phát hành " + v.date : "", v.build ? "Build " + v.build : ""].filter(Boolean).join(" · ");
+  return h("div", { className: "ov-credit", "data-testid": "ov-credit" },
+    h("img", { className: "ov-credit-logo", src: LOGO_DATA_URI, alt: "AOMAGA", width: 22, height: 22 }),
+    h("div", { className: "ov-credit-t" },
+      h("div", { className: "ov-credit-a" }, "Phát triển phần mềm: ", h("b", null, "Vũ Thái Hùng")),
+      h("div", { className: "ov-credit-v" }, h("span", { "data-testid": "ov-version" }, "AOMAGA MES | Phiên bản: ", h("b", null, v.version ? "v" + v.version : "—")), extra ? h("span", { className: "ov-credit-x" }, extra) : null,
+        v.staged ? h("span", { className: "ov-credit-new", title: "Có phiên bản mới — xem thanh thông báo phía trên nội dung" }, "Có bản mới " + (v.staged === "mới" ? "" : "v" + v.staged)) : null)));
+}
+
 /* ---------- 1. Lời chào ---------- */
 function OvBanner({ user, ov, onRefresh, refreshing }) {
   const h = React.createElement;
@@ -64,7 +89,8 @@ function OvBanner({ user, ov, onRefresh, refreshing }) {
     h("div", { className: "ov-banner-l" },
       h("div", { className: "ov-greet" }, `${amgOvGreeting(ov.now)}!`),
       h("h1", { className: "ov-hello mes-display", "data-testid": "ov-hello" }, `Xin chào, ${name}!`),
-      h("div", { className: "ov-desc" }, "Chào mừng bạn đến với Trung tâm điều hành sản xuất AOMAGA MES.")),
+      h("div", { className: "ov-desc" }, "Chào mừng bạn đến với Trung tâm điều hành sản xuất AOMAGA MES."),
+      h(OvCredit, null)),
     h("div", { className: "ov-banner-r" },
       h(OvClock, null),
       h("div", { className: "ov-banner-act" },
