@@ -15,7 +15,24 @@
   var POLL_MS = 5 * 60 * 1000;        // trình duyệt: kiểm tra định kỳ (native tự kiểm tra trong lớp native)
   var HEARTBEAT_MS = 30 * 60 * 1000;
   var HANDOFF_KEY = 'amg_ota_handoff', HANDOFF_TTL = 5 * 60 * 1000;
-  var lastActivity = Date.now(), lastTyping = 0, subs = [], state = { enabled: false, kind: platform }, bar = null, dismissedFor = '';
+  var lastActivity = Date.now(), lastTyping = 0, subs = [], state = { enabled: false, kind: platform }, bar = null;
+  /* v71 — thanh thông báo toàn app: "Để sau" được NHỚ (localStorage amg_ota_snooze) theo đúng bản phát hành → không hiện lại sau khi tải lại trang;
+     hết hạn sau SNOOZE_MS hoặc khi có bản MỚI HƠN thì báo lại. Tiến trình tải là số liệu thật (sự kiện của lớp native / Service Worker), không giả lập. */
+  var SNOOZE_KEY = 'amg_ota_snooze', SNOOZE_MS = 4 * 60 * 60 * 1000;
+  var prog = { phase: 'idle', done: 0, total: 0, version: '', message: '', at: 0 }, webRemote = null, swInstalling = false;
+  function relKey(st) { return st ? String(st.id || '') + '|' + String(st.version || '') : ''; }
+  function isSnoozed(st) { try { var o = JSON.parse(localStorage.getItem(SNOOZE_KEY) || 'null'); return !!(o && st && o.k === relKey(st) && Date.now() - o.t < SNOOZE_MS); } catch (e) { return false; } }
+  function snooze(st) { try { localStorage.setItem(SNOOZE_KEY, JSON.stringify({ k: relKey(st), t: Date.now() })); } catch (e) { /* bỏ qua */ } notify(); }
+  function setProg(p) { prog = Object.assign({}, prog, p || {}, { at: Date.now() }); notify(); }
+  // Sự kiện của lớp native (Electron/Android) → tiến trình thật: downloading → progress (done/total tệp) → staged | error
+  function captureEvent(ev) {
+    if (!ev || !ev.type) return;
+    if (ev.type === 'downloading') setProg({ phase: 'downloading', version: ev.version || '', done: 0, total: 0, message: '' });
+    else if (ev.type === 'progress') setProg({ phase: 'downloading', done: ev.done || 0, total: ev.total || 0 });
+    else if (ev.type === 'staged') setProg({ phase: 'staged', version: ev.version || prog.version });
+    else if (ev.type === 'error') setProg({ phase: 'error', message: ev.message || '' });
+    else if (ev.type === 'checked' && prog.phase === 'error') setProg({ phase: 'idle', message: '' });
+  }
 
   function nat() {
     if (platform === 'electron' && window.amgElectron && window.amgElectron.ota) return window.amgElectron.ota;
@@ -56,8 +73,9 @@
   /* ---------- Thanh thông báo (không chặn thao tác) ---------- */
   function renderBar() {
     try {
-      var s = state, want = s.staged && s.staged.id !== dismissedFor ? s.staged : null;
-      if (!want || !document.body) { if (bar) { bar.remove(); bar = null; } return; }
+      var s = state, want = s.staged && !isSnoozed(s.staged) ? s.staged : null;
+      // v71: khi giao diện chính đã gắn thanh thông báo trong ứng dụng (UpdateBanner) thì không vẽ thanh nổi cũ nữa (chỉ còn dùng ở màn hình đăng nhập)
+      if (!want || !document.body || window.__AMG_BANNER_UI) { if (bar) { bar.remove(); bar = null; } return; }
       if (!bar) {
         bar = document.createElement('div'); bar.id = 'amg-ota-bar';
         bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99998;max-width:94vw;background:#0B2A4A;color:#fff;padding:10px 14px;border-radius:8px;font:600 13px/1.4 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 6px 24px rgba(0,0,0,.3)';
@@ -73,7 +91,7 @@
       b1.onclick = function () { api.applyNow().then(function (r) { if (r && r.status === 'unsafe') sp.textContent = 'Chưa thể cập nhật: ' + r.reasons.join('; ') + '.'; }); };
       var b2 = document.createElement('button'); b2.textContent = 'Để sau';
       b2.style.cssText = 'background:transparent;color:#fff;border:1px solid #ffffff66;border-radius:6px;padding:6px 10px;font:600 13px system-ui,sans-serif;cursor:pointer';
-      b2.onclick = function () { dismissedFor = want.id; renderBar(); };
+      b2.onclick = function () { snooze(want); };
       bar.appendChild(b1); bar.appendChild(b2);
     } catch (e) { /* bỏ qua */ }
   }
@@ -82,10 +100,38 @@
   var swReg = null;
   function webState() {
     var waiting = swReg && swReg.waiting && navigator.serviceWorker.controller;
+    var r = webRemote || {};
     return { enabled: true, kind: 'web', channel: 'stable', current: { id: BUILD.id, version: BUILD.version, source: 'web' }, active: null, bundled: null,
-      staged: waiting ? { id: 'sw-waiting', version: 'mới', build: 0, notes: [], reason: 'deploy' } : null, prev: [], quarantined: [], history: [], lastCheck: Date.now(), lastError: '', notice: '' };
+      staged: waiting ? { id: r.id || 'sw-waiting', version: r.version || 'mới', build: r.build || 0, notes: r.notes || [], releasedAt: r.releasedAt || '', reason: 'deploy' } : null, prev: [], quarantined: [], history: [], lastCheck: Date.now(), lastError: '', notice: '' };
   }
-  function onSwWaiting(reg) { swReg = reg; window.__AMG_SW_REG = reg; setState(webState()); }
+  // Thông tin bản mới từ MÁY CHỦ PHÁT HÀNH (con trỏ kênh ota/channels/*.json; dự phòng version.json). Chỉ để hiển thị; việc áp dụng vẫn do Service Worker.
+  function loadWebRemote() {
+    return api.fetchRemote().then(function (a) {
+      var p = a.pointer || {};
+      webRemote = { id: p.id || '', version: p.version || '', build: p.build || 0, notes: Array.isArray(p.notes) ? p.notes : [], releasedAt: p.issuedAt || '' };
+    }).catch(function () {
+      return fetch(new URL('version.json', document.baseURI).href + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (v) { webRemote = { id: v.id || '', version: v.version || '', build: v.build || 0, notes: [], releasedAt: v.builtAt || '' }; });
+    }).catch(function () { /* không đọc được: vẫn báo có bản mới, ghi "mới" */ }).then(function () { setState(webState()); });
+  }
+  function watchInstalling(reg) {
+    // Service Worker mới đang tải mã vào bộ nhớ đệm → "Đang tải"; xong (installed) → "Đã tải, chờ cập nhật"
+    function track(w) {
+      if (!w) return;
+      swInstalling = w.state === 'installing'; if (swInstalling) setProg({ phase: 'downloading', done: 0, total: 0, message: '' });
+      w.addEventListener('statechange', function () {
+        if (w.state === 'installed') { swInstalling = false; setProg({ phase: 'staged' }); loadWebRemote(); }
+        else if (w.state === 'redundant') { swInstalling = false; setProg({ phase: 'idle' }); }
+      });
+    }
+    reg.addEventListener('updatefound', function () { track(reg.installing); });
+    if (reg.installing) track(reg.installing);
+    if (navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e && e.data; if (d && d.type === 'SW_PROGRESS' && swInstalling) setProg({ phase: 'downloading', done: d.done || 0, total: d.total || 0 });
+    });
+  }
+  var swWatched = false;
+  function onSwWaiting(reg) { swReg = reg; window.__AMG_SW_REG = reg; if (!swWatched) { swWatched = true; try { watchInstalling(reg); } catch (e) { /* bỏ qua */ } } setState(webState()); if (reg && reg.waiting && navigator.serviceWorker.controller && !webRemote) loadWebRemote(); }
   function webCheck() {
     if (!swReg) return Promise.resolve({ status: 'unsupported', state: state });
     return swReg.update().then(function () { setState(webState()); return { status: swReg.waiting ? 'staged' : 'up-to-date', state: state }; }).catch(function () { return { status: 'error', state: state }; });
@@ -101,6 +147,7 @@
     info: function () { return { platform: platform, version: BUILD.version, id: BUILD.id, build: BUILD.build, commit: BUILD.commit, builtAt: BUILD.builtAt, shell: (window.AMG_NATIVE && window.AMG_NATIVE.shellVersion) || '', baseUrl: baseUrl() }; },
     getState: function () { return state; },
     subscribe: function (f) { subs.push(f); try { f(state); } catch (e) { /* bỏ qua */ } return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
+    getProgress: function () { return prog; }, isSnoozed: isSnoozed, snooze: snooze, relKey: relKey, snoozeMs: SNOOZE_MS,
     isSafe: isSafe, takeHandoff: takeHandoff, prepareHandoff: prepareHandoff, onSwWaiting: onSwWaiting,
     refresh: function () { var n = nat(); return n ? n.getState().then(setState) : Promise.resolve(setState(webState())); },
     check: function () { var n = nat(); return (n ? n.check().then(function (r) { if (r && r.state) setState(r.state); return r; }) : webCheck()); },
@@ -172,7 +219,7 @@
   function loop() {
     renderBar();
     var s = state;
-    if (s && s.staged && s.staged.id !== dismissedFor) {
+    if (s && s.staged && !isSnoozed(s.staged)) {
       var idle = Date.now() - lastActivity;
       if (isSafe().safe && (idle >= IDLE_APPLY_MS || !window.__AMG_USER)) api.applyNow();
     }
@@ -185,13 +232,14 @@
     var n = nat();
     if (n) {
       n.getState().then(setState).catch(function () { });
-      if (n.onEvent) n.onEvent(function (s) { if (s) setState(s); });
+      if (n.onEvent) n.onEvent(function (s) { if (!s) return; if (s.event) captureEvent(s.event); setState(s); });
       watchHealth();
     } else if ('serviceWorker' in navigator) {
       setState(webState());
       window.addEventListener('online', function () { api.check(); });
       document.addEventListener('visibilitychange', function () { if (!document.hidden) api.check(); });
       setInterval(function () { api.check(); }, POLL_MS);
+      setTimeout(function () { api.check(); }, 4000); // v71: kiểm tra nhanh ngay sau khi khởi động (không cần mở tab Quản trị)
     }
     window.addEventListener('online', function () { if (n) api.check(); heartbeat(); });
     setInterval(loop, 5000);

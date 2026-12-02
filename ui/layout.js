@@ -277,3 +277,105 @@ function TopBar({
       h("div", { style: { width: 34, height: 34, borderRadius: 999, background: amgIsPower(currentUser) ? COLORS.copper : COLORS.blue, display: "flex", alignItems: "center", justifyContent: "center", fontSize: FZ(AMG_TYPE.md), fontWeight: 700, color: "#FFFFFF", flexShrink: 0 } }, (currentUser.fullName || "?").trim().charAt(0).toUpperCase()),
       h(IconButton, { icon: LogOut, onClick: onLogout, title: "Đăng xuất" })));
 }
+
+/* ===================== THANH THÔNG BÁO CẬP NHẬT PHIÊN BẢN TOÀN APP (v71) =====================
+   Nằm giữa Global Header và vùng nội dung, hiện ở MỌI tab; không che Header/Sidebar/nút chức năng.
+   KHÔNG có hệ thống cập nhật riêng: chỉ đọc/điều khiển lớp cập nhật sẵn có core/ota.js (window.AMG_OTA) — cùng bộ kiểm tra an toàn,
+   cùng chữ ký/khôi phục ở lớp native, cùng Service Worker ở bản Web. Mọi số liệu là thật:
+   - Phiên bản hiện tại: AMG_OTA.info().version · Phiên bản mới / Release Notes: con trỏ kênh đã ký (native) hoặc ota/channels/*.json (Web).
+   - Trạng thái: Đang tải (kèm % thật khi lớp dưới báo được số tệp) → Đã tải, chờ cập nhật → (bấm) Cập nhật ngay.
+   - "Để sau": nhớ theo đúng bản phát hành (không hiện lại sau khi tải lại trang); báo lại khi có bản MỚI HƠN hoặc sau 4 giờ.
+   - An toàn: "Cập nhật ngay" bị từ chối khi còn thay đổi chưa gửi / đang mở hộp thoại / đang gõ dở (AMG_OTA.isSafe). Phiên đăng nhập được trao tay qua lần tải lại. */
+function amgUpdNotes(notes) {
+  const seen = {}, out = [];
+  (notes || []).forEach(n => {
+    const t = typeof ucNoteText === "function" ? ucNoteText(n) : { text: String(n || "").trim(), generic: false };
+    if (!t.text || t.generic || seen[t.text]) return;
+    seen[t.text] = 1; out.push(t.text);
+  });
+  return out;
+}
+function UpdateDetailModal({ onClose, cur, next, status, notes }) {
+  const h = React.createElement;
+  const [hist, setHist] = useState(null);
+  useEffect(() => {
+    let live = true;
+    const OTA = window.AMG_OTA;
+    if (!OTA || !OTA.fetchRemote) { setHist({ err: "Không đọc được máy chủ phát hành.", items: [] }); return; }
+    OTA.fetchRemote().then(a => { if (live) setHist({ items: (a.history || []).slice(0, 8) }); }).catch(e => { if (live) setHist({ err: "Không đọc được lịch sử phát hành (" + (e && e.message ? e.message : "lỗi mạng") + ").", items: [] }); });
+    return () => { live = false; };
+  }, []);
+  const when = v => { try { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleString("vi-VN") : "—"; } catch (e) { return "—"; } };
+  const kv = (k, v) => h("div", { key: k, className: "amg-upd-kv" }, h("span", null, k), h("b", null, v));
+  return h(Modal, { title: "Chi tiết phiên bản mới", onClose, width: 640 },
+    h("div", { className: "mes-card", style: { padding: "6px 14px", marginBottom: 12 } }, kv("Phiên bản hiện tại", cur || "—"), kv("Phiên bản mới", next || "—"), kv("Trạng thái", status)),
+    h("div", { className: "amg-upd-h" }, "NỘI DUNG CẬP NHẬT"),
+    notes.length ? h("ul", { className: "amg-upd-notes" }, notes.map((t, i) => h("li", { key: i }, t))) : h("div", { className: "amg-upd-muted" }, "Bản phát hành này chưa có mô tả chi tiết."),
+    h("div", { className: "amg-upd-h", style: { marginTop: 14 } }, "LỊCH SỬ THAY ĐỔI PHIÊN BẢN"),
+    hist === null ? h("div", { className: "amg-upd-muted" }, "Đang đọc từ máy chủ phát hành…") :
+      hist.items.length === 0 ? h("div", { className: "amg-upd-muted" }, hist.err || "Máy chủ phát hành chưa có lịch sử.") :
+        h("div", { style: { display: "grid", gap: 8, maxHeight: 280, overflowY: "auto" } }, hist.items.map((it, i) => {
+          const ns = amgUpdNotes(it.notes).slice(0, 4);
+          return h("div", { key: (it.id || "") + i, className: "amg-upd-hist" },
+            h("div", null, h("b", null, "v" + (it.version || "?")), h("span", { className: "amg-upd-muted" }, " · " + when(it.ts || it.builtAt))),
+            ns.length ? h("ul", { className: "amg-upd-notes" }, ns.map((t, j) => h("li", { key: j }, t))) : null);
+        })),
+    h("div", { style: { marginTop: 14, display: "flex", justifyContent: "flex-end" } }, h(Button, { onClick: onClose }, "Đóng")));
+}
+function UpdateBanner() {
+  const h = React.createElement;
+  const OTA = window.AMG_OTA;
+  const [, bump] = useState(0);
+  const [detail, setDetail] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!OTA) return;
+    window.__AMG_BANNER_UI = true;
+    try { const old = document.getElementById("amg-ota-bar"); if (old) old.remove(); } catch (e) { /* bỏ qua */ }
+    const un = OTA.subscribe(() => bump(n => n + 1));
+    const t = setInterval(() => bump(n => n + 1), 5000); // đánh giá lại: hết hạn "Để sau", điều kiện an toàn
+    return () => { un(); clearInterval(t); window.__AMG_BANNER_UI = false; };
+  }, []);
+  if (!OTA) return null;
+  const st = OTA.getState() || {}, prog = OTA.getProgress ? OTA.getProgress() : { phase: "idle" };
+  const staged = st.staged || null;
+  const downloading = !staged && prog.phase === "downloading";
+  const waiting = !!staged && !OTA.isSnoozed(staged);
+  if (!downloading && !waiting) return null;
+  const info = OTA.info(), safe = OTA.isSafe();
+  const cur = info.version ? "v" + info.version : "—";
+  const nv = staged ? staged.version : prog.version;
+  const next = nv && nv !== "mới" ? "v" + nv : "đang xác định…";
+  const notes = amgUpdNotes(staged ? staged.notes : []);
+  const pct = downloading && prog.total > 0 ? Math.min(100, Math.round(prog.done / prog.total * 100)) : null;
+  const status = downloading ? (pct === null ? "Đang tải" : `Đang tải ${pct}%`) : safe.safe ? "Đã tải — chờ cập nhật" : "Chờ cập nhật";
+  const tone = downloading ? "var(--amg-upd-blue, #78AEF2)" : "#7BE3A4";
+  const apply = () => {
+    if (busy) return;
+    setBusy(true); setMsg("");
+    OTA.applyNow().then(r => {
+      if (r && r.status === "unsafe") setMsg("Chưa thể cập nhật: " + (r.reasons && r.reasons.length ? r.reasons.join("; ") : "còn thay đổi chưa gửi hoặc đang nhập liệu") + ". Hoàn tất việc đang làm rồi thử lại.");
+      else if (r && r.status === "applied") setMsg("Đang chuyển sang phiên bản mới — ứng dụng sẽ tải lại trong giây lát.");
+      else if (r && r.status === "none") setMsg("Chưa có bản nào được tải xong để cập nhật.");
+      else if (r && r.status === "error") setMsg("Không cập nhật được: " + (r.error || "kiểm tra kết nối mạng") + ".");
+      setBusy(false);
+    }).catch(() => { setMsg("Không cập nhật được. Vui lòng thử lại."); setBusy(false); });
+  };
+  const later = () => { OTA.snooze(staged); setMsg(""); };
+  return h(React.Fragment, null,
+    h("section", { className: "amg-upd", role: "status", "aria-live": "polite", "data-testid": "update-banner", "data-phase": downloading ? "downloading" : "staged" },
+      h("div", { className: "amg-upd-ic", "aria-hidden": "true" }, h(RefreshCw, { size: 18, className: downloading ? "ov-spin" : "" })),
+      h("div", { className: "amg-upd-body" },
+        h("div", { className: "amg-upd-title" }, "AOMAGA MES – ĐÃ CÓ PHIÊN BẢN MỚI!", h("span", { className: "amg-upd-chip", style: { color: tone, borderColor: tone } }, status)),
+        h("div", { className: "amg-upd-meta" },
+          h("span", null, "Hiện tại: ", h("b", null, cur)), h("span", null, "Mới: ", h("b", null, next)),
+          notes.length ? h("span", { className: "amg-upd-note", title: notes.join("\n") }, notes[0] + (notes.length > 1 ? ` (+${notes.length - 1} thay đổi khác)` : "")) : null),
+        downloading ? h("div", { className: "amg-upd-bar" + (pct === null ? " is-indet" : ""), role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": pct === null ? undefined : pct }, h("i", { style: pct === null ? undefined : { width: pct + "%" } })) : null,
+        msg ? h("div", { className: "amg-upd-msg" }, msg) : (!safe.safe && staged ? h("div", { className: "amg-upd-msg" }, "Sẽ cập nhật khi xong việc đang làm (" + safe.reasons[0].toLowerCase() + ").") : null)),
+      h("div", { className: "amg-upd-act" },
+        staged ? h("button", { type: "button", className: "amg-upd-btn amg-upd-btn--go", onClick: apply, disabled: busy }, busy ? "Đang cập nhật…" : "Cập nhật ngay") : null,
+        staged ? h("button", { type: "button", className: "amg-upd-btn", onClick: later }, "Để sau") : null,
+        h("button", { type: "button", className: "amg-upd-btn", onClick: () => setDetail(true) }, "Xem chi tiết"))),
+    detail ? h(UpdateDetailModal, { onClose: () => setDetail(false), cur, next, status, notes }) : null);
+}

@@ -3,7 +3,7 @@
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
    LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
-const V = 'mes-1.1.62-1abbbbc';
+const V = 'mes-1.1.63-ef74df4';
 const NAV_TIMEOUT_MS = 3500;
 const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/ // v64: thư viện đã host cùng site trong vendor/ (xem APP)
 const APP = [
@@ -100,11 +100,14 @@ const APP = [
 
 // Xóa cache MÃ của SW: mặc định chỉ cache của phiên bản cũ; purgeAll=true (lệnh PURGE_CODE_CACHE khi khởi động bị kẹt) xóa cả cache hiện tại. Đây là chỗ DUY NHẤT xóa cache; dữ liệu nghiệp vụ không nằm ở đây.
 const dropCaches = purgeAll => caches.keys().then(ks => Promise.all((purgeAll ? ks : ks.filter(k => k !== V)).map(k => caches.delete(k))));
+// v71: báo tiến trình tải THẬT (số tệp đã tải / tổng) cho các cửa sổ đang mở → thanh thông báo cập nhật hiển thị đúng % (không giả lập)
+const progressTo = (done, total) => self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then(cs => cs.forEach(c => c.postMessage({ type: 'SW_PROGRESS', done, total }))).catch(() => {});
 self.addEventListener('install', e => e.waitUntil(
-  caches.open(V).then(c => Promise.allSettled([
-    ...CDN.map(u => c.add(u).catch(() => {})),
-    ...APP.map(u => c.add(new Request(u, { cache: 'no-cache' })).catch(() => {})),
-  ]))
+  caches.open(V).then(c => {
+    const jobs = [...CDN.map(u => () => c.add(u)), ...APP.map(u => () => c.add(new Request(u, { cache: 'no-cache' })))];
+    let done = 0, last = 0;
+    return Promise.allSettled(jobs.map(j => j().catch(() => {}).then(() => { done++; const now = Date.now(); if (done === jobs.length || now - last > 250) { last = now; progressTo(done, jobs.length); } })));
+  })
 ));
 self.addEventListener('message', e => {
   if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); // chỉ do core/ota.js gửi khi đã an toàn dữ liệu

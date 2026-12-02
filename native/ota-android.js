@@ -91,8 +91,8 @@
   var booting = false, healthTimer = null, switching = false;
 
   function publicState() { return Object.assign({ enabled: true, baseUrl: pin.baseUrl, booting: booting }, engine.publicState()); }
-  function emit() { var s = publicState(); listeners.forEach(function (f) { try { f(s); } catch (e) { /* bỏ qua */ } }); }
-  engine.on(function () { emit(); });
+  function emit(ev) { var s = publicState(); if (ev && ev.type) s.event = { type: ev.type, version: ev.version, done: ev.done, total: ev.total, message: ev.message }; listeners.forEach(function (f) { try { f(s); } catch (e) { /* bỏ qua */ } }); }
+  engine.on(function (ev) { emit(ev); });
 
   function releasePath(id) { return FS.getUri({ path: BASE + 'releases/' + id, directory: 'DATA' }).then(function (r) { return String(r.uri).replace(/^file:\/\//, ''); }); }
   function switchTo(active) { // active = null → bản trong APK

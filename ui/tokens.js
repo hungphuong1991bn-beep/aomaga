@@ -15,7 +15,7 @@ const AMG_PALETTES = {
     amber: "#B45309", orange: "#C2410C", green: "#15803D", greenDim: "#DCFCE7",
     red: "#B91C1C", redDim: "#FDECEC", blue: "#2563EB", violet: "#7C3AED",
     navy: "#0B2A4A",
-    sidebarBg: "#073A87", sidebarBg2: "#052B66", sidebarActiveText: "#073A87"
+    sidebarBg: "#092D63", sidebarBg2: "#082858", sidebarActiveText: "#092D63"
   },
   dark: {
     bg: "#0A1424", bgPanel: "#111F36", bgPanel2: "#17294A", bgInset: "#0E1A2E",

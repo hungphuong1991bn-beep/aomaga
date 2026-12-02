@@ -689,7 +689,7 @@ function AppInner() {
     attendance: data.attendance,
     extra: extra,
     onNavigate: setActiveTab
-  }), /*#__PURE__*/React.createElement("main", {
+  }), !kioskMode && /*#__PURE__*/React.createElement(UpdateBanner, null), /*#__PURE__*/React.createElement("main", {
     className: "mes-content-scroll",
     ref: scrollRef,
     id: "mes-main"
