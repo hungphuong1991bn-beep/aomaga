@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.63-ef74df4",
-  "version": "1.1.63",
-  "build": 34,
-  "commit": "ef74df4",
-  "builtAt": "2026-12-02T00:22:59.180Z",
+  "id": "1.1.64-571cefd",
+  "version": "1.1.64",
+  "build": 35,
+  "commit": "571cefd",
+  "builtAt": "2026-12-03T00:34:41.436Z",
   "notes": [
-    "Sửa chồng chữ trên điện thoại ở Tổng quan (v72)",
+    "Theo dõi thời gian dừng máy: bảng sự kiện là trung tâm (v73)",
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Thời gian dừng máy và 1 mục khác (8 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (15 tệp)",
     "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật tài liệu",
@@ -16,8 +17,7 @@
     "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 7 mục khác (17 tệp)",
     "Cập nhật Giao diện chung (2 tệp)",
     "Cập nhật Bộ cài & cập nhật, Quy trình phát hành, Giao diện chung (24 tệp)",
-    "Cập nhật Bộ cài & cập nhật (1 tệp)",
-    "Cập nhật Quy trình phát hành (2 tệp)"
+    "Cập nhật Bộ cài & cập nhật (1 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -178,7 +178,7 @@
     },
     {
       "p": "index.html",
-      "h": "37a1310d9449eb8328e9757d5f394f8a71b7828b03789c04a5a7dd749f9317a8",
+      "h": "c6e0af6c71bb4da96e97b9ce75c0cee31e0275bc88c31df468cd343e5dd345c4",
       "s": 34729
     },
     {
@@ -253,8 +253,8 @@
     },
     {
       "p": "modules/downtime/downtime_mes.js",
-      "h": "4ed780d6150aa188020baed6d45722c5e7d30799ff49646117b8553cc0b18219",
-      "s": 47395
+      "h": "635c9f91472de2b407fe5b891c423afd8acd7d13692b9551bea25a57063fdb5a",
+      "s": 56127
     },
     {
       "p": "modules/hr/hr.js",
@@ -378,7 +378,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "4cd9023adc55b82fb164e59e36472ce215b04b20a823b1c7c3fb8cd45f9a0223",
+      "h": "969c9b74c494d06c38039d38314f467e08375cd2b4d78aeaae808bec793d0792",
       "s": 5584
     },
     {
@@ -388,7 +388,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "ce9f1eaf05de06cdb5de776fbabceed70840049f2ab8c3a74ae09dc20b5994c1",
+      "h": "2028df284b2067f5518b81666f139c1c61bd3a15da1f450178ec6cd51228ceca",
       "s": 507
     },
     {
@@ -398,7 +398,7 @@
     },
     {
       "p": "sw.js",
-      "h": "4f5f9078241a1c5e9c76d0b04509fbd15ce58a9ba940c3c7c213e4f414a89082",
+      "h": "cbc1606c070758c0ea5a4882c8759bbd9bc7ba59002e2b7d7a501ede4f1e664b",
       "s": 7380
     },
     {
@@ -413,8 +413,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "d59657b33968632556b65d6026214c072f772a53146096d0303e1fef4a5142b9",
-      "s": 124919
+      "h": "45080bd2a260ff13ea640a818c1569dea11fde1d42edd406a166e60e462a93dc",
+      "s": 133782
     },
     {
       "p": "ui/grid.js",
@@ -473,7 +473,7 @@
     },
     {
       "p": "version.json",
-      "h": "0adf810da8844c819eda28dda495f0f4ec8da307a3dcb06dd9d3efbccbaea3f1",
+      "h": "8d9c0a235e890e71c52c266793cc4ad9ebca3cb9900b1bccf242ca4589205325",
       "s": 154
     }
   ]

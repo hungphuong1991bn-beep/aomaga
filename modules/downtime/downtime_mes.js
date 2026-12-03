@@ -24,10 +24,18 @@ const dtDate = k => (k ? k.split("-").reverse().join("/") : "—");
 const dtMinLabel = v => `${Math.round(v * 10) / 10} phút`;
 
 /* ---------- Thành phần nhỏ ---------- */
+/* v73 — trạng thái sự kiện: đỏ = đang dừng · xanh = đã kết thúc · vàng = chưa đóng/thiếu dữ liệu · xám = đã hủy/đã xóa */
+function dtStateInfo(e) {
+  const map = { open: [COLORS.red, "ĐANG DỪNG"], closed: [COLORS.green, e.closedByFinish ? "Đóng khi kết thúc lệnh" : "Đã kết thúc"], unclosed: [COLORS.amber, "Chưa đóng"], cancelled: [COLORS.textFaint, "Đã hủy"], removed: [COLORS.textFaint, "Nguồn đã xóa"] };
+  return map[e.state] || map.closed;
+}
 function DtStateBadge({ e }) {
-  const map = { open: [COLORS.red, "ĐANG DỪNG"], closed: [COLORS.green, e.closedByFinish ? "Đóng khi kết thúc lệnh" : "Đã xử lý"], unclosed: [COLORS.amber, "Chưa đóng"], cancelled: [COLORS.textFaint, "Đã hủy"], removed: [COLORS.textFaint, "Nguồn đã xóa"] };
-  const m = map[e.state] || map.closed;
+  const m = dtStateInfo(e);
   return dth(Badge, { color: m[0] }, m[1]);
+}
+function DtStatePill({ e }) {
+  const m = dtStateInfo(e);
+  return dth("span", { className: "dt-st" + (e.state === "open" ? " is-open" : ""), "data-state": e.state, style: { color: m[0], background: m[0] + "1F", borderColor: m[0] + "55" } }, dth("i", { "aria-hidden": "true" }), m[1]);
 }
 function DtRanked({ items, color, valueOf, labelOf, emptyText }) {
   if (!items.length) return dth("div", { style: { color: COLORS.textFaint, fontSize: FZ(13), padding: "8px 0" } }, emptyText || "Chưa có dữ liệu");
@@ -37,14 +45,13 @@ function DtRanked({ items, color, valueOf, labelOf, emptyText }) {
       dth("span", { style: { fontWeight: 700 } }, `${i + 1}. ${it.name}`), dth("span", { className: "mes-mono", style: { color: COLORS.textDim } }, labelOf(it))),
     dth("div", { style: { height: 8, borderRadius: 4, background: COLORS.bgInset, overflow: "hidden" } }, dth("div", { style: { width: Math.max(3, valueOf(it) / max * 100) + "%", height: "100%", background: (typeof color === "function" ? color(it) : color), borderRadius: 4 } })))));
 }
-/* v71 — thẻ KPI & thẻ biểu đồ gọn: kích thước đồng đều, chiều cao biểu đồ cố định 220px (lớp CSS .dt-*; không dùng style nội tuyến để Mobile không bị ép lưới) */
-function DtKpi({ icon: Ic, label, value, sub, color, title }) {
-  return dth("div", { className: "dt-kpi", style: { "--dt-c": color, borderLeftColor: color }, title: title || undefined },
-    dth("span", { className: "dt-kpi-ic", style: { background: color + "1F", color }, "aria-hidden": "true" }, dth(Ic, { size: 18 })),
+/* v73 — thẻ KPI nhỏ gọn (cao ~50px): nhãn + số liệu; chú thích phụ nằm trong tooltip để không làm tăng chiều cao (lớp CSS .dt-*) */
+function DtKpi({ icon: Ic, label, value, extra, color, title }) {
+  return dth("div", { className: "dt-kpi", style: { "--dt-c": color }, title: title || undefined },
+    dth("span", { className: "dt-kpi-ic", style: { background: color + "1F", color }, "aria-hidden": "true" }, dth(Ic, { size: 16 })),
     dth("div", { className: "dt-kpi-b" },
       dth("div", { className: "dt-kpi-l" }, label),
-      dth("div", { className: "dt-kpi-v mes-mono", style: { color } }, value),
-      sub ? dth("div", { className: "dt-kpi-s" }, sub) : null));
+      dth("div", { className: "dt-kpi-v" }, dth("span", { className: "mes-mono", style: { color } }, value), extra ? dth("span", { className: "dt-kpi-u" }, extra) : null)));
 }
 function DtChart({ title, eyebrow, accent, hasData, children }) {
   const ok = typeof ResponsiveContainer !== "undefined" && ResponsiveContainer;
@@ -174,15 +181,64 @@ function dtExportPdf(kind, an, events, label, who) {
   w.document.close();
 }
 
-/* ===================== TRANG CHÍNH ===================== */
+/* ===================== TRANG CHÍNH (v73 — Bảng sự kiện là trung tâm) =====================
+   Thứ tự từ trên xuống: tiêu đề gọn → thanh lọc 1 hàng → 4 KPI nhỏ → BẢNG SỰ KIỆN (cuộn riêng, tiêu đề cố định, phân trang)
+   → các khối đóng/mở: "Phân tích & thống kê", "Báo cáo & xuất dữ liệu". Cảnh báo thông minh nằm trong thẻ bảng (nút "Cảnh báo (n)").
+   Không đổi nguồn dữ liệu / cách tính: vẫn amgDtBuildEvents → amgDtFilter → amgDtAnalyze / amgDtAlerts / amgDtMachineTable. */
+const DT_PAGE_SIZES = [25, 50, 100, 200];
+/* Đo bề rộng THỰC của vùng nội dung (không phải màn hình): 'n' <600 → thẻ 1 cột · 'm' 600–859 → thẻ 2 cột · 'w' ≥860 → bảng đầy đủ.
+   Không có ResizeObserver (môi trường cũ/test) → dùng matchMedia(max-width:720px). */
+function useDtBucket() {
+  const ref = useRef(null);
+  const mm = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(max-width:720px)") : null);
+  const [b, setB] = useState(() => { const m = mm(); return m && m.matches ? "n" : "w"; });
+  useEffect(() => {
+    const el = ref.current;
+    if (el && typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(es => { const w = es[0].contentRect.width; if (w > 0) setB(w < 600 ? "n" : w < 860 ? "m" : "w"); });
+      ro.observe(el); return () => ro.disconnect();
+    }
+    const m = mm(); if (!m) return undefined;
+    const h = () => setB(m.matches ? "n" : "w"); h();
+    if (m.addEventListener) m.addEventListener("change", h); else if (m.addListener) m.addListener(h);
+    return () => { if (m.removeEventListener) m.removeEventListener("change", h); else if (m.removeListener) m.removeListener(h); };
+  }, []);
+  return [b, ref];
+}
+const dtHm = ms => { const d = new Date(ms); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+/* Giờ:phút; chỉ thêm ngày/tháng khi khác ngày sản xuất của sự kiện (cột Ngày đã có). Tooltip luôn đủ ngày giờ. */
+function dtTimeCell(ms, dateKey) {
+  if (!Number.isFinite(ms)) return null;
+  const k = amgTodayKey(new Date(ms));
+  return dth("span", { className: "dt-tm", title: amgFmtDateTime(dtIso(ms)) }, dth("b", null, dtHm(ms)), dateKey && k !== dateKey ? dth("small", null, k.slice(8) + "/" + k.slice(5, 7)) : null);
+}
+const dtEndCell = e => (e.endMs ? dtTimeCell(e.endMs, e.date) : e.state === "open" ? dth("span", { className: "dt-live" }, "Đang dừng") : "—");
+const dtRowCls = e => (e.state === "open" ? "is-open" : e.state === "unclosed" ? "is-unclosed" : e.state === "cancelled" || e.state === "removed" ? "is-off" : "");
+const DT_COLW = [92, 80, 54, 62, 106, 98, 68, 76, 100, 136, 68, 120];
+const DT_COLS = ["Mã sự kiện", "Ngày", "Ca", "Máy", "Đơn hàng", "Sản phẩm / quy cách", "Bắt đầu", "Kết thúc", "Tổng dừng", "Nguyên nhân", "Loại", "Trạng thái"];
+
+/* Khối đóng/mở (mặc định ĐÓNG để bảng sự kiện luôn là trọng tâm) */
+function DtFold({ id, icon: Ic, color, title, meta, open, onToggle, children }) {
+  return dth("section", { className: "mes-card dt-fold" + (open ? " is-open" : ""), "data-fold": id },
+    dth("button", { type: "button", className: "dt-fold-h", "aria-expanded": open ? "true" : "false", onClick: onToggle },
+      dth("span", { className: "dt-fold-ic", style: { color }, "aria-hidden": "true" }, dth(Ic, { size: 16 })),
+      dth("span", { className: "dt-fold-t mes-display" }, title),
+      meta ? dth("span", { className: "dt-fold-m" }, meta) : null,
+      dth("span", { className: "dt-fold-chev", "aria-hidden": "true" }, dth(open ? ChevronDown : ChevronRight, { size: 16 }))),
+    open ? dth("div", { className: "dt-fold-b" }, children) : null);
+}
+
 function DowntimeMesPage({ machines, orders, runs, ledger, settings, ledgerError, currentUser, isAdmin, onNavigateFocus, onUpdateLegacy, onDeleteLegacy, flowError, loaded }) {
   const [nowMs, bumpNow] = useDtNow();
+  const [bucket, pageRef] = useDtBucket(), narrow = bucket !== "w";
   const [preset, setPreset] = useState("month");
   const [range, setRange] = useState(() => dtPresetRange("month"));
   const [fMachine, setFMachine] = useState("all"), [fShift, setFShift] = useState("all"), [fCat, setFCat] = useState("all"), [fCls, setFCls] = useState("all"), [fOrder, setFOrder] = useState("all"), [fSource, setFSource] = useState("all");
   const [q, setQ] = useState(""), [showInactive, setShowInactive] = useState(false);
-  const [sel, setSel] = useState(null), [limit, setLimit] = useState(100), [tv, setTv] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
+  const [sel, setSel] = useState(null), [tv, setTv] = useState(false), [settingsOpen, setSettingsOpen] = useState(false);
+  const [page, setPage] = useState(0), [pageSize, setPageSize] = useState(() => (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width:720px)").matches ? 25 : 50));
   const [repKind, setRepKind] = useState("day"), [advOpen, setAdvOpen] = useState(false);
+  const [foldAn, setFoldAn] = useState(false), [foldRep, setFoldRep] = useState(false), [alertsOpen, setAlertsOpen] = useState(false);
   const canSettings = amgIsPower(currentUser);
 
   const all = useMemo(() => amgDtBuildEvents({ runs, machines, orders, ledger, nowMs }), [runs, machines, orders, ledger, nowMs]);
@@ -190,8 +246,9 @@ function DowntimeMesPage({ machines, orders, runs, ledger, settings, ledgerError
   const rows = useMemo(() => amgDtFilter(all, f), [all, range.from, range.to, fMachine, fShift, fCat, fCls, fOrder, fSource, q, showInactive]);
   const an = useMemo(() => amgDtAnalyze(rows, runs, { from: range.from, to: range.to }, nowMs), [rows, runs, range.from, range.to, nowMs]);
   const alerts = useMemo(() => amgDtAlerts(all, runs, { from: range.from, to: range.to, machineId: fMachine }, settings, nowMs), [all, runs, range.from, range.to, fMachine, settings, nowMs]);
-  const mtable = useMemo(() => amgDtMachineTable(an, rows, alerts.lowPerf), [an, rows, alerts]);
+  const mtable = useMemo(() => (foldAn ? amgDtMachineTable(an, rows, alerts.lowPerf) : []), [foldAn, an, rows, alerts]);
   const openNow = useMemo(() => all.filter(e => e.state === "open"), [all]);
+  const openMachines = useMemo(() => new Set(openNow.map(e => e.machineId)).size, [openNow]);
   const orderOpts = useMemo(() => { const m = {}; all.forEach(e => { if (e.orderId) m[e.orderId] = e.orderLabel; }); return Object.keys(m).map(id => ({ id, label: m[id] })).sort((a, b) => a.label.localeCompare(b.label)); }, [all]);
   const planCount = all.filter(e => e.source === "plan").length, machCount = all.filter(e => e.source === "machine" && e.countable).length;
   const label = `Kỳ: ${range.from ? dtDate(range.from) : "đầu dữ liệu"} → ${range.to ? dtDate(range.to) : "hiện tại"} · Máy: ${fMachine === "all" ? "tất cả" : fMachine} · Ca: ${fShift === "all" ? "tất cả" : fShift === "ngay" ? "Ngày" : "Đêm"}`;
@@ -200,138 +257,181 @@ function DowntimeMesPage({ machines, orders, runs, ledger, settings, ledgerError
   const clear = () => { setFMachine("all"); setFShift("all"); setFCat("all"); setFCls("all"); setFOrder("all"); setFSource("all"); setQ(""); setShowInactive(false); applyPreset("month"); };
   const selEvent = sel ? all.find(e => e.id === sel) : null;
   const sync = flowError ? { c: COLORS.red, t: "Lỗi đọc Kế hoạch sản xuất" } : !loaded ? { c: COLORS.amber, t: "Đang tải dữ liệu…" } : { c: COLORS.green, t: "Đồng bộ trực tiếp từ Kế hoạch sản xuất" };
+  const refresh = () => { try { if (window.__rtdbResync) window.__rtdbResync(); } catch (e) { /* bỏ qua */ } bumpNow(); };
 
+  /* đổi bộ lọc / cỡ trang → về trang đầu */
+  useEffect(() => { setPage(0); }, [range.from, range.to, fMachine, fShift, fCat, fCls, fOrder, fSource, q, showInactive, pageSize]);
+
+  /* ---------- 4 KPI nhỏ gọn ---------- */
   const topCauseN = an.causes.length ? an.causes.slice().sort((x, y) => y.n - x.n || y.ms - x.ms)[0] : null;
   const kpis = [
-    dth(DtKpi, { key: "k1", icon: ClockIcon, label: "Tổng thời gian dừng", value: an.count ? amgHm(an.total) : "0 phút", color: an.total ? COLORS.red : COLORS.green, sub: an.openCount ? `${an.openCount} máy đang dừng — tính đến hiện tại` : "Chỉ tính lần dừng không bị hủy" }),
-    dth(DtKpi, { key: "k2", icon: AlertTriangle, label: "Tổng số lần dừng máy", value: an.count, color: COLORS.amber, sub: an.unclosed ? `${an.unclosed} lần chưa đóng (thiếu dữ liệu)` : `${an.machinesAffected} / ${machines.length} máy phát sinh dừng` }),
-    dth(DtKpi, { key: "k3", icon: Cog, label: "Máy dừng cao nhất", value: an.topMachine ? an.topMachine.id : "—", color: COLORS.copper, sub: an.topMachine ? `${amgHm(an.topMachine.ms)} · ${an.topMachine.n} lần` : "Chưa có dữ liệu" }),
-    dth(DtKpi, { key: "k4", icon: Wrench, label: "Nguyên nhân phổ biến nhất", value: topCauseN ? dtCut(topCauseN.name, 22) : "—", title: topCauseN ? topCauseN.name : undefined, color: topCauseN ? cat[topCauseN.key] || COLORS.violet : COLORS.textFaint, sub: topCauseN ? `${topCauseN.n} lần · ${amgHm(topCauseN.ms)}` : "Chưa có dữ liệu" }),
-    dth(DtKpi, { key: "k5", icon: Gauge, label: "Thời gian dừng trung bình", value: an.avgMs === null ? "—" : amgHm(an.avgMs), color: COLORS.blue, sub: an.avgMs === null ? "Chưa có lần dừng nào" : "Mỗi lần dừng đã đóng" })
+    dth(DtKpi, { key: "k1", icon: History, label: "Tổng số lần dừng máy", value: an.count, color: COLORS.amber, title: an.unclosed ? `${an.unclosed} lần chưa đóng (thiếu dữ liệu)` : `${an.machinesAffected} / ${machines.length} máy phát sinh dừng` }),
+    dth(DtKpi, { key: "k2", icon: ClockIcon, label: "Tổng thời gian dừng", value: an.count ? amgHm(an.total) : "0 phút", color: an.total ? COLORS.red : COLORS.green, title: an.openCount ? `${an.openCount} lần đang dừng — tính đến hiện tại` : "Chỉ tính lần dừng không bị hủy" }),
+    dth(DtKpi, { key: "k3", icon: AlertTriangle, label: "Số máy đang dừng", value: openMachines, extra: openMachines ? "ngay bây giờ" : "", color: openMachines ? COLORS.red : COLORS.green, title: `Tại thời điểm hiện tại, trên ${machines.length} máy` }),
+    dth(DtKpi, { key: "k4", icon: Cog, label: "Máy dừng cao nhất", value: an.topMachine ? an.topMachine.id : "—", extra: an.topMachine ? `${amgHm(an.topMachine.ms)} · ${an.topMachine.n} lần` : "", color: COLORS.copper, title: an.topMachine ? `${an.topMachine.id}: ${amgHm(an.topMachine.ms)} · ${an.topMachine.n} lần dừng` : "Chưa có dữ liệu" })
   ];
 
-  /* ----- phần biểu đồ: lưới 2 × 2, mỗi biểu đồ cao 220px (Top 8 ở hai biểu đồ xếp hạng để không kéo dài; đầy đủ ở bảng OEE & bảng sự kiện) ----- */
-  const TOPN = 8, shiftColor = { "Ca Ngày": COLORS.amber, "Ca Đêm": COLORS.blue, "Chưa rõ ca": COLORS.textFaint };
-  const machineData = an.machines.slice(0, TOPN).map(m => ({ name: m.id, v: amgDtMin(m.ms), n: m.n }));
-  const causeData = an.causes.slice(0, TOPN).map(c => ({ name: dtCut(c.name, 17), full: c.name, v: amgDtMin(c.ms), key: c.key, n: c.n }));
-  const shiftData = an.shifts.map(sh => ({ name: sh.name, v: amgDtMin(sh.ms), n: sh.n }));
-  const trendData = an.trend.map(t => ({ name: an.trendBy === "month" ? t.key.split("-").reverse().join("/") : t.key.slice(8) + "/" + t.key.slice(5, 7), v: amgDtMin(t.ms), n: t.n }));
-  const hbar = { layout: "vertical", margin: { top: 2, right: 22, left: 0, bottom: 0 } };
-  const charts = dth("div", { className: "dt-charts" },
-    dth(DtChart, { title: "Thời gian dừng theo từng máy (phút)", eyebrow: an.machines.length > TOPN ? `Top ${TOPN} / ${an.machines.length} máy` : "Tổng hợp theo bộ lọc", accent: COLORS.red, hasData: machineData.length > 0 },
-      dth(BarChart, Object.assign({ data: machineData }, hbar), dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, horizontal: false }), dth(XAxis, Object.assign({ type: "number", allowDecimals: false }, dtAxis)), dth(YAxis, Object.assign({ type: "category", dataKey: "name", width: 58, interval: 0 }, dtAxis)), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [0, 4, 4, 0], maxBarSize: 18 }, machineData.map((d, i) => dth(Cell, { key: d.name, fill: i === 0 ? COLORS.red : COLORS.red + "B3" }))))),
-    dth(DtChart, { title: "Thời gian dừng theo nguyên nhân (phút)", eyebrow: an.causes.length > TOPN ? `Top ${TOPN} / ${an.causes.length} nhóm` : "Nhóm tự động phân loại", accent: COLORS.amber, hasData: causeData.length > 0 },
-      dth(BarChart, Object.assign({ data: causeData }, hbar), dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, horizontal: false }), dth(XAxis, Object.assign({ type: "number", allowDecimals: false }, dtAxis)), dth(YAxis, Object.assign({ type: "category", dataKey: "name", width: 112, interval: 0 }, dtAxis)), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [0, 4, 4, 0], maxBarSize: 18 }, causeData.map(d => dth(Cell, { key: d.key, fill: cat[d.key] || COLORS.textFaint }))))),
-    dth(DtChart, { title: "So sánh thời gian dừng giữa các ca (phút)", eyebrow: "Ca Ngày / Ca Đêm", accent: COLORS.blue, hasData: shiftData.some(sh => sh.v > 0) },
-      dth(BarChart, { data: shiftData, margin: { top: 6, right: 12, left: 0, bottom: 0 } }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, vertical: false }), dth(XAxis, Object.assign({ dataKey: "name" }, dtAxis)), dth(YAxis, Object.assign({ width: 40, allowDecimals: false }, dtAxis, { axisLine: false })), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [4, 4, 0, 0], maxBarSize: 64 }, shiftData.map(d => dth(Cell, { key: d.name, fill: shiftColor[d.name] || COLORS.blue }))))),
-    dth(DtChart, { title: `Xu hướng dừng máy theo ${an.trendBy === "month" ? "tháng" : "ngày"} (phút)`, eyebrow: "Theo kỳ lọc", accent: COLORS.violet, hasData: trendData.length > 0 },
-      dth(LineChart, { data: trendData, margin: { top: 8, right: 14, left: 0, bottom: 0 } }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, vertical: false }), dth(XAxis, Object.assign({ dataKey: "name", interval: "preserveStartEnd", minTickGap: 22 }, dtAxis)), dth(YAxis, Object.assign({ width: 40, allowDecimals: false }, dtAxis, { axisLine: false })), dth(Tooltip, dtTip), dth(Line, { type: "monotone", dataKey: "v", stroke: COLORS.violet, strokeWidth: 2, dot: { r: 3 }, activeDot: { r: 5 } }))));
-  const tops = dth("div", { className: "dt-charts" },
-    dth("div", { className: "mes-card", style: { padding: 18, borderTop: `4px solid ${COLORS.copper}` } }, dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700, marginBottom: 12 } }, "Top 5 máy có thời gian dừng cao nhất"),
-      dth(DtRanked, { items: an.top5, color: COLORS.copper, valueOf: x => x.ms, labelOf: x => `${amgHm(x.ms)} · ${x.n} lần` })),
-    dth("div", { className: "mes-card", style: { padding: 18, borderTop: `4px solid ${COLORS.amber}` } }, dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700, marginBottom: 12 } }, "Nguyên nhân gây dừng máy nhiều nhất"),
-      dth(DtRanked, { items: an.causes.slice(0, 5), color: x => cat[x.key], valueOf: x => x.ms, labelOf: x => `${amgHm(x.ms)} · ${x.n} lần` })));
-
-  /* ----- cảnh báo ----- */
-  const alertBox = dth("div", { className: "mes-card", style: { padding: 14, marginBottom: 16, borderTop: `4px solid ${alerts.list.length ? COLORS.red : COLORS.green}` } },
-    dth("div", { style: { display: "flex", alignItems: "center", gap: 10, marginBottom: alerts.list.length ? 10 : 0, flexWrap: "wrap" } },
-      dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700 } }, `Cảnh báo thông minh (${alerts.list.length})`),
-      !alerts.list.length && dth("span", { style: { color: COLORS.green, fontSize: FZ(13) } }, "Không có cảnh báo theo ngưỡng hiện tại"),
-      canSettings && dth(Button, { size: "sm", style: { marginLeft: "auto" }, onClick: () => setSettingsOpen(true) }, "Cài ngưỡng theo máy")),
-    alerts.list.length > 0 && dth("div", { style: { display: "grid", gap: 6, maxHeight: tv ? "none" : 220, overflow: "auto" } }, alerts.list.map(a => dth("div", { key: a.id, onClick: a.eventIds.length ? () => setSel(a.eventIds[0]) : undefined, style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", padding: "7px 10px", borderRadius: 8, background: (a.level === "err" ? COLORS.red : COLORS.amber) + "14", borderLeft: `4px solid ${a.level === "err" ? COLORS.red : COLORS.amber}`, cursor: a.eventIds.length ? "pointer" : "default", fontSize: FZ(13) } },
-      dth("b", null, a.title), dth("span", { style: { color: COLORS.textDim } }, a.detail)))));
-
-  const openStrip = openNow.length > 0 && dth("div", { className: "mes-card", style: { padding: 12, marginBottom: 16, border: `1px solid ${COLORS.red}55`, background: COLORS.red + "0d" } },
-    dth("div", { style: { fontSize: FZ(12), fontWeight: 800, color: COLORS.red, letterSpacing: ".05em", marginBottom: 8 } }, `ĐANG DỪNG NGAY BÂY GIỜ · ${openNow.length} MÁY`),
-    dth("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,260px),1fr))", gap: 8 } }, openNow.map(e => dth("button", { key: e.id, type: "button", onClick: () => setSel(e.id), style: { textAlign: "left", padding: "8px 12px", borderRadius: 8, border: `1px solid ${COLORS.red}55`, background: COLORS.bgPanel, cursor: "pointer", color: COLORS.text } },
-      dth("div", { style: { display: "flex", justifyContent: "space-between", gap: 8 } }, dth("b", { className: "mes-mono" }, e.machineId), dth("span", { className: "mes-mono", style: { color: COLORS.red, fontWeight: 800 } }, amgHm(e.durMs))),
-      dth("div", { style: { fontSize: FZ(12), color: COLORS.textDim } }, `${e.reason || "Chưa ghi nguyên nhân"} · từ ${amgFmtDateTime(dtIso(e.startMs))}`)))));
-
-  /* ----- OEE & độ tin cậy ----- */
-  const rel = an.rel;
-  const relTile = (label, val, why, color) => dth("div", { key: label, className: "mes-card", style: { padding: "10px 14px", minWidth: 0, borderLeft: `4px solid ${color}` } },
-    dth("div", { style: { fontSize: FZ(12), fontWeight: 800, color: COLORS.textDim, textTransform: "uppercase", letterSpacing: ".04em" } }, label),
-    dth("div", { className: "mes-mono mes-display", style: { fontSize: val === null ? FZ(16) : FZ(22), fontWeight: 800, color: val === null ? COLORS.textFaint : color, marginTop: 3 } }, val === null ? "Chưa đủ dữ liệu" : val),
-    why && dth("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginTop: 3 } }, why));
-  const oeePanel = dth("div", { className: "mes-card", style: { padding: 16, marginBottom: 16, borderTop: `4px solid ${COLORS.green}` } },
-    dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700, marginBottom: 4 } }, "OEE & hiệu suất thiết bị"),
-    dth("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginBottom: 12 } }, "Thời gian sản xuất kế hoạch = thời gian các lệnh máy đã chạy trong kỳ; thời gian vận hành = kế hoạch − tạm dừng. MTTR/MTBF chỉ tính trên dừng do sự cố thiết bị / mất điện; dừng có kế hoạch (chuyển đổi, bảo trì) và dừng chờ không bị coi là hỏng."),
-    dth("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,200px),1fr))", gap: 10, marginBottom: 14 } },
-      relTile("Availability", rel.availPct === null ? null : rel.availPct + "%", rel.availWhy, COLORS.green),
-      relTile("Downtime", amgHm(an.total), `Sự cố ${amgHm((an.classes.find(c => c.key === "breakdown") || { ms: 0 }).ms)} · Kế hoạch ${amgHm((an.classes.find(c => c.key === "planned") || { ms: 0 }).ms)} · Chờ/khác ${amgHm((an.classes.find(c => c.key === "other") || { ms: 0 }).ms)}`, COLORS.red),
-      relTile("MTTR", rel.mttrMs === null ? null : amgHm(rel.mttrMs), rel.mttrMs === null ? rel.mttrWhy : `${rel.closedBreakdowns} sự cố đã sửa xong`, COLORS.blue),
-      relTile("MTBF", rel.mtbfMs === null ? null : amgHm(rel.mtbfMs), rel.mtbfMs === null ? rel.mtbfWhy : `${rel.breakdowns} sự cố trong kỳ`, COLORS.violet),
-      relTile("OEE", null, rel.oeeWhy, COLORS.textFaint)),
-    dth("div", { className: "mes-scroll-x" }, dth("table", { className: "mes-table", style: { minWidth: 860, fontSize: FZ(13) } },
-      dth("thead", null, dth("tr", null, ["Máy", "Số lần dừng", "Sự cố", "Có kế hoạch", "Chờ / khác", "TG kế hoạch", "Availability", "MTTR", "MTBF", "Đánh giá"].map(h => dth("th", { key: h }, h)))),
-      dth("tbody", null, mtable.length === 0 ? dth("tr", null, dth("td", { colSpan: 10, style: { color: COLORS.textFaint, textAlign: "center", padding: 16 } }, "Chưa có dữ liệu")) : mtable.map(r => dth("tr", { key: r.id, style: r.low ? { background: COLORS.red + "10" } : undefined },
-        dth("td", { className: "mes-mono", style: { fontWeight: 700 } }, r.id), dth("td", null, r.n), dth("td", null, r.breakdownMs ? amgHm(r.breakdownMs) : "—"), dth("td", null, r.plannedMs ? amgHm(r.plannedMs) : "—"), dth("td", null, r.otherMs ? amgHm(r.otherMs) : "—"),
-        dth("td", null, r.schedMs ? amgHm(r.schedMs) : "—"), dth("td", { className: "mes-mono", style: { fontWeight: 700 } }, r.availPct === null ? "Chưa đủ dữ liệu" : r.availPct + "%"),
-        dth("td", null, r.mttrMs === null ? "—" : amgHm(r.mttrMs)), dth("td", null, r.mtbfMs === null ? "—" : amgHm(r.mtbfMs)),
-        dth("td", null, r.low ? dth(Badge, { color: COLORS.red }, "Hiệu suất thấp") : r.availPct === null ? dth("span", { style: { color: COLORS.textFaint } }, "—") : dth(Badge, { color: COLORS.green }, "Đạt ngưỡng"))))))));
-
-  /* ----- bảng dữ liệu ----- */
-  const th = { whiteSpace: "nowrap" };
-  const table = dth("div", { className: "mes-card", style: { marginBottom: 16, borderTop: `4px solid ${COLORS.violet}` } },
-    dth("div", { style: { padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } }, dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700 } }, `Bảng sự kiện dừng máy (${rows.length})`),
-      dth("span", { style: { fontSize: FZ(12), color: COLORS.textFaint } }, "Bấm vào dòng để xem chi tiết nguồn từ Kế hoạch sản xuất")),
-    rows.length === 0 ? dth(EmptyState, { icon: History, title: all.length === 0 ? "Chưa có sự kiện dừng máy nào" : "Không có sự kiện phù hợp bộ lọc", hint: all.length === 0 ? "Khi một lệnh máy bấm \"Tạm dừng\" ở Kế hoạch sản xuất, sự kiện sẽ tự xuất hiện ở đây." : "Thử mở rộng khoảng thời gian hoặc bấm \"Xóa lọc\"." }) :
-      dth("div", { className: "mes-scroll-x" }, dth("table", { className: "mes-table", style: { minWidth: 1100, fontSize: FZ(13) } },
-        dth("thead", { style: { position: "sticky", top: 0 } }, dth("tr", null, ["Mã sự kiện", "Ngày", "Ca", "Máy", "Đơn hàng", "Sản phẩm / quy cách", "Bắt đầu", "Kết thúc", "Tổng dừng", "Nguyên nhân", "Loại", "Trạng thái"].map(h => dth("th", { key: h, style: th }, h)))),
-        dth("tbody", null, rows.slice(0, limit).map(e => dth("tr", { key: e.id, onClick: () => setSel(e.id), style: { cursor: "pointer", background: e.state === "open" ? COLORS.red + "10" : undefined, opacity: e.state === "cancelled" || e.state === "removed" ? 0.55 : 1 } },
-          dth("td", { className: "mes-mono", style: { fontSize: FZ(11) } }, e.id), dth("td", { style: th }, dtDate(e.date)), dth("td", { style: th }, e.shiftLabel + (e.shiftDerived ? "*" : "")),
-          dth("td", { className: "mes-mono", style: { fontWeight: 700 } }, e.machineId), dth("td", null, e.customer || (e.source === "machine" ? "—" : e.orderLabel)), dth("td", null, e.spec || "—"),
-          dth("td", { style: th }, amgFmtDateTime(dtIso(e.startMs))), dth("td", { style: th }, e.endMs ? amgFmtDateTime(dtIso(e.endMs)) : e.state === "open" ? "Đang dừng" : "—"),
-          dth("td", { className: "mes-mono", style: { fontWeight: 800, color: e.state === "open" ? COLORS.red : undefined, whiteSpace: "nowrap" } }, e.durMs == null ? "—" : amgHm(e.durMs)),
-          dth("td", { style: { minWidth: 180 } }, dth("div", null, e.reason || dth("i", { style: { color: COLORS.textFaint } }, "Chưa ghi nguyên nhân")), dth("div", { style: { marginTop: 2 } }, dth(Badge, { color: cat[e.cat.key] }, e.cat.label))),
-          dth("td", null, dth(Badge, { color: cc[e.cat.cls] }, AMG_DT_CLASSES[e.cat.cls].short)), dth("td", null, dth(DtStateBadge, { e }))))))),
-    rows.length > limit && dth("div", { style: { padding: 12, textAlign: "center" } }, dth(Button, { onClick: () => setLimit(limit + 200) }, `Xem thêm (${rows.length - limit} dòng còn lại)`)),
-    rows.some(e => e.shiftDerived) && dth("div", { style: { padding: "0 14px 12px", fontSize: FZ(12), color: COLORS.textFaint } }, "* Ca suy ra theo giờ bắt đầu và cấu hình ca (dữ liệu Thẻ máy không lưu ca)."));
-
-  const exportBar = dth("div", { className: "mes-card mes-no-print", style: { padding: 14, marginBottom: 16, display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap", borderTop: `4px solid ${COLORS.green}` } },
-    dth(Field, { label: "Báo cáo" }, dth("select", { className: "mes-input", value: repKind, onChange: e => setRepKind(e.target.value), style: { minWidth: 240 } }, AMG_DT_REPORTS.map(r => dth("option", { key: r.key, value: r.key }, r.label)))),
-    dth(Button, { variant: "primary", onClick: () => dtExportXlsx([repKind], an, rows, label), style: { background: `linear-gradient(135deg, ${COLORS.green}, #0F7A38)` } }, dth(Download, { size: 14 }), " Excel"),
-    dth(Button, { onClick: () => dtExportPdf(repKind, an, rows, label, currentUser && (currentUser.fullName || currentUser.username)) }, dth(Download, { size: 14 }), " PDF (in)"),
-    dth(Button, { onClick: () => dtExportXlsx(AMG_DT_REPORTS.map(r => r.key), an, rows, label) }, dth(Download, { size: 14 }), " Excel — tất cả báo cáo"),
-    dth("span", { style: { fontSize: FZ(12), color: COLORS.textFaint } }, "Báo cáo theo bộ lọc đang chọn. PDF: chọn \"Lưu thành PDF\" trong hộp thoại in."));
-
-  /* ----- Khu vực A: bộ lọc gọn (thời gian · máy · nguyên nhân · ca · làm mới); bộ lọc bổ sung (tìm kiếm, loại, đơn, nguồn, bản ghi đã hủy) thu trong "Bộ lọc khác" ----- */
-  const refresh = () => { try { if (window.__rtdbResync) window.__rtdbResync(); } catch (e) { /* bỏ qua */ } bumpNow(); };
-  const advCount = (q.trim() ? 1 : 0) + (fCls !== "all" ? 1 : 0) + (fOrder !== "all" ? 1 : 0) + (fSource !== "all" ? 1 : 0) + (showInactive ? 1 : 0);
-  const advShown = advOpen;
+  /* ---------- Thanh lọc 1 hàng ---------- */
+  const advCount = (fCls !== "all" ? 1 : 0) + (fOrder !== "all" ? 1 : 0) + (fSource !== "all" ? 1 : 0) + (showInactive ? 1 : 0);
   const sel0 = { className: "mes-input" };
-  const filters = dth("div", { className: "mes-card mes-no-print dt-filters" },
-    dth("div", { className: "dt-frow" },
-      dth("div", { className: "dt-presets", role: "group", "aria-label": "Khoảng thời gian" }, DT_PRESETS.map(p => dth(Button, { key: p.k, size: "sm", variant: preset === p.k ? "primary" : undefined, onClick: () => applyPreset(p.k) }, p.l))),
-      dth("div", { className: "dt-dates" },
-        dth("input", { type: "date", className: "mes-input", value: range.from, onChange: e => { setPreset("custom"); setRange(Object.assign({}, range, { from: e.target.value })); }, "aria-label": "Từ ngày" }), dth("span", null, "→"),
-        dth("input", { type: "date", className: "mes-input", value: range.to, onChange: e => { setPreset("custom"); setRange(Object.assign({}, range, { to: e.target.value })); }, "aria-label": "Đến ngày" }))),
-    dth("div", { className: "dt-frow dt-frow--sel" },
-      dth(Field, { label: "Máy" }, dth("select", Object.assign({ value: fMachine, onChange: e => setFMachine(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả máy"), machines.map(m => dth("option", { key: m.id, value: m.id }, m.id + " · " + (m.typeLabel || ""))))),
-      dth(Field, { label: "Nguyên nhân" }, dth("select", Object.assign({ value: fCat, onChange: e => setFCat(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả nguyên nhân"), AMG_DT_CATS.map(c => dth("option", { key: c.key, value: c.key }, c.label)))),
-      dth(Field, { label: "Ca sản xuất" }, dth("select", Object.assign({ value: fShift, onChange: e => setFShift(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả ca"), dth("option", { value: "ngay" }, "Ca Ngày"), dth("option", { value: "dem" }, "Ca Đêm"))),
-      dth("div", { className: "dt-fact" },
-        dth(Button, { size: "sm", onClick: () => setAdvOpen(!advShown), "aria-expanded": advShown }, advShown ? "Ẩn bộ lọc khác" : "Bộ lọc khác" + (advCount ? ` (${advCount})` : "")),
-        dth(Button, { size: "sm", onClick: clear }, "Xóa lọc"),
-        dth(Button, { size: "sm", variant: "primary", onClick: refresh, title: "Nối lại luồng dữ liệu và tính lại số liệu" }, dth(RefreshCw, { size: 13 }), " Làm mới"))),
-    advShown ? dth("div", { className: "dt-frow dt-frow--adv" },
-      dth(Field, { label: "Tìm kiếm" }, dth("input", { className: "mes-input", value: q, placeholder: "Máy, nguyên nhân, đơn, mã sự kiện…", onChange: e => setQ(e.target.value) })),
-      dth(Field, { label: "Loại dừng" }, dth("select", Object.assign({ value: fCls, onChange: e => setFCls(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả"), Object.keys(AMG_DT_CLASSES).map(k => dth("option", { key: k, value: k }, AMG_DT_CLASSES[k].label)))),
-      dth(Field, { label: "Đơn hàng" }, dth("select", Object.assign({ value: fOrder, onChange: e => setFOrder(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả đơn"), orderOpts.map(o => dth("option", { key: o.id, value: o.id }, o.label)))),
-      dth(Field, { label: "Nguồn" }, dth("select", Object.assign({ value: fSource, onChange: e => setFSource(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả"), dth("option", { value: "plan" }, "Kế hoạch sản xuất"), dth("option", { value: "machine" }, "Thẻ máy (cũ)"))),
+  const filters = dth("div", { className: "mes-card mes-no-print dt-filters", role: "search" },
+    dth("select", Object.assign({ value: preset, onChange: e => applyPreset(e.target.value), "aria-label": "Khoảng thời gian", title: "Khoảng thời gian" }, sel0, { className: "mes-input dt-fsel dt-fsel--p" }), DT_PRESETS.map(p => dth("option", { key: p.k, value: p.k }, p.l))),
+    preset === "custom" ? dth("div", { className: "dt-fdates" },
+      dth("input", { type: "date", className: "mes-input", value: range.from, onChange: e => { setPreset("custom"); setRange(Object.assign({}, range, { from: e.target.value })); }, "aria-label": "Từ ngày" }), dth("span", null, "→"),
+      dth("input", { type: "date", className: "mes-input", value: range.to, onChange: e => { setPreset("custom"); setRange(Object.assign({}, range, { to: e.target.value })); }, "aria-label": "Đến ngày" })) : null,
+    dth("select", Object.assign({ value: fMachine, onChange: e => setFMachine(e.target.value), "aria-label": "Máy" }, sel0, { className: "mes-input dt-fsel" }), dth("option", { value: "all" }, "Tất cả máy"), machines.map(m => dth("option", { key: m.id, value: m.id }, m.id + " · " + (m.typeLabel || "")))),
+    dth("select", Object.assign({ value: fCat, onChange: e => setFCat(e.target.value), "aria-label": "Nguyên nhân" }, sel0, { className: "mes-input dt-fsel" }), dth("option", { value: "all" }, "Tất cả nguyên nhân"), AMG_DT_CATS.map(c => dth("option", { key: c.key, value: c.key }, c.label))),
+    dth("select", Object.assign({ value: fShift, onChange: e => setFShift(e.target.value), "aria-label": "Ca sản xuất" }, sel0, { className: "mes-input dt-fsel dt-fsel--s" }), dth("option", { value: "all" }, "Tất cả ca"), dth("option", { value: "ngay" }, "Ca Ngày"), dth("option", { value: "dem" }, "Ca Đêm")),
+    dth("input", { className: "mes-input dt-fsearch", type: "search", value: q, placeholder: "Tìm máy, nguyên nhân, đơn, mã sự kiện…", "aria-label": "Tìm kiếm", onChange: e => setQ(e.target.value) }),
+    dth("div", { className: "dt-fact" },
+      dth(Button, { size: "sm", onClick: clear }, "Xóa lọc"),
+      dth(Button, { size: "sm", onClick: () => setAdvOpen(!advOpen), "aria-expanded": advOpen ? "true" : "false" }, (advOpen ? "Ẩn bộ lọc nâng cao" : "Bộ lọc nâng cao") + (!advOpen && advCount ? ` (${advCount})` : "")),
+      dth(Button, { size: "sm", variant: "primary", onClick: refresh, title: "Nối lại luồng dữ liệu và tính lại số liệu" }, dth(RefreshCw, { size: 13 }), " Làm mới")),
+    advOpen ? dth("div", { className: "dt-fadv" },
+      dth("label", null, "Loại dừng", dth("select", Object.assign({ value: fCls, onChange: e => setFCls(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả"), Object.keys(AMG_DT_CLASSES).map(k => dth("option", { key: k, value: k }, AMG_DT_CLASSES[k].label)))),
+      dth("label", null, "Đơn hàng", dth("select", Object.assign({ value: fOrder, onChange: e => setFOrder(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả đơn"), orderOpts.map(o => dth("option", { key: o.id, value: o.id }, o.label)))),
+      dth("label", null, "Nguồn dữ liệu", dth("select", Object.assign({ value: fSource, onChange: e => setFSource(e.target.value) }, sel0), dth("option", { value: "all" }, "Tất cả"), dth("option", { value: "plan" }, "Kế hoạch sản xuất"), dth("option", { value: "machine" }, "Thẻ máy (cũ)"))),
       dth("label", { className: "dt-chk" }, dth("input", { type: "checkbox", checked: showInactive, onChange: e => setShowInactive(e.target.checked) }), "Hiện cả bản ghi đã hủy / xóa")) : null);
 
-  const banner = (ledgerError || flowError) && dth("div", { style: { padding: "8px 12px", borderRadius: 8, background: COLORS.amber + "1a", border: `1px solid ${COLORS.amber}66`, fontSize: FZ(13), marginBottom: 12 } }, flowError || ledgerError);
+  /* ---------- Thanh "đang dừng" nhỏ gọn ở đầu bảng + Cảnh báo thông minh (thu gọn) ---------- */
+  const openStrip = openNow.length > 0 ? dth("div", { className: "dt-open", role: "status", "aria-live": "polite" },
+    dth("div", { className: "dt-open-l" }, dth("i", { "aria-hidden": "true" }), `ĐANG DỪNG · ${openNow.length} SỰ KIỆN`),
+    dth("div", { className: "dt-open-c" }, openNow.map(e => dth("button", { key: e.id, type: "button", className: "dt-chip", onClick: () => setSel(e.id), title: `${e.reason || "Chưa ghi nguyên nhân"} · từ ${amgFmtDateTime(dtIso(e.startMs))}` },
+      dth("b", { className: "mes-mono" }, e.machineId), dth("span", { className: "dt-chip-r" }, dtCut(e.reason || "Chưa ghi nguyên nhân", 26)), dth("em", { className: "mes-mono" }, amgHm(e.durMs)))))) : null;
 
-  return dth("div", { className: tv ? "dt-tv" : "", style: tv ? { "--amg-fs": 1.3 } : undefined },
-    dth(SectionHeading, { eyebrow: `${planCount} lần tạm dừng từ Kế hoạch${machCount ? ` · ${machCount} bản ghi Thẻ máy cũ` : ""}`, title: "Theo dõi thời gian dừng máy", subtitle: "Dữ liệu đồng bộ tự động từ Kế hoạch sản xuất — không nhập lại tại đây", icon: History, iconColor: COLORS.red,
-      action: dth("div", { className: "mes-no-print", style: { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" } }, dth(Badge, { color: sync.c }, sync.t), dth(Button, { size: "sm", onClick: () => setTv(!tv) }, tv ? "Thoát chế độ TV" : "Chế độ TV")) }),
+  const alertList = alerts.list.slice().sort((a, b) => (a.level === "err" ? 0 : 1) - (b.level === "err" ? 0 : 1));
+  const errN = alertList.filter(a => a.level === "err").length;
+  const alertColor = errN ? COLORS.red : alertList.length ? COLORS.amber : COLORS.green;
+  const alertPanel = alertsOpen ? dth("div", { className: "dt-alerts", "data-testid": "dt-alerts" },
+    dth("div", { className: "dt-al-h" }, dth("b", null, `Cảnh báo thông minh (${alertList.length})`), !alertList.length && dth("span", { style: { color: COLORS.green } }, "Không có cảnh báo theo ngưỡng hiện tại"),
+      canSettings && dth(Button, { size: "sm", style: { marginLeft: "auto" }, onClick: () => setSettingsOpen(true) }, "Cài ngưỡng theo máy")),
+    alertList.map(a => dth("div", { key: a.id, className: "dt-al", role: a.eventIds.length ? "button" : undefined, tabIndex: a.eventIds.length ? 0 : undefined, onClick: a.eventIds.length ? () => setSel(a.eventIds[0]) : undefined, onKeyDown: a.eventIds.length ? ev => { if (ev.key === "Enter") setSel(a.eventIds[0]); } : undefined, style: { background: (a.level === "err" ? COLORS.red : COLORS.amber) + "14", borderLeftColor: a.level === "err" ? COLORS.red : COLORS.amber, cursor: a.eventIds.length ? "pointer" : "default" } },
+      dth("b", null, a.title), dth("span", { style: { color: COLORS.textDim } }, a.detail)))) : null;
+
+  /* ---------- BẢNG SỰ KIỆN ---------- */
+  const ps = tv ? 200 : pageSize, pages = Math.max(1, Math.ceil(rows.length / ps)), cur = Math.min(page, pages - 1);
+  const view = rows.slice(cur * ps, cur * ps + ps);
+  const from1 = rows.length ? cur * ps + 1 : 0, to1 = Math.min(rows.length, cur * ps + ps);
+  const open = e => setSel(e.id);
+  const onKey = e => ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(e); } };
+  const reasonCell = e => dth("div", null, dth("div", { className: "dt-cl", title: e.reason || "" }, e.reason || dth("i", { style: { color: COLORS.textFaint } }, "Chưa ghi nguyên nhân")), dth("div", { style: { marginTop: 2 } }, dth(Badge, { color: cat[e.cat.key] }, e.cat.label)));
+  const orderCell = e => e.customer || (e.source === "machine" ? "—" : e.orderLabel);
+  const tableEl = dth("table", { className: "mes-table dt-table" },
+    dth("colgroup", null, DT_COLW.map((w, i) => dth("col", { key: i, style: { width: w } }))),
+    dth("thead", null, dth("tr", null, DT_COLS.map(h => dth("th", { key: h }, h)))),
+    dth("tbody", null, view.map(e => dth("tr", { key: e.id, className: dtRowCls(e), tabIndex: 0, "data-state": e.state, onClick: () => open(e), onKeyDown: onKey(e), title: "Bấm để xem chi tiết sự kiện" },
+      dth("td", { className: "mes-mono dt-id" }, e.id), dth("td", { className: "dt-nw" }, dtDate(e.date)), dth("td", { className: "dt-nw" }, e.shiftLabel + (e.shiftDerived ? "*" : "")),
+      dth("td", { className: "mes-mono dt-mc-m" }, e.machineId), dth("td", null, dth("div", { className: "dt-cl", title: orderCell(e) }, orderCell(e))), dth("td", null, dth("div", { className: "dt-cl", title: e.spec || "" }, e.spec || "—")),
+      dth("td", { className: "dt-nw" }, dtTimeCell(e.startMs, e.date)), dth("td", { className: "dt-nw" }, dtEndCell(e)),
+      dth("td", { className: "mes-mono dt-dur", style: e.state === "open" ? { color: COLORS.red } : undefined }, e.durMs == null ? "—" : amgHm(e.durMs)),
+      dth("td", { className: "dt-reason" }, reasonCell(e)),
+      dth("td", null, dth(Badge, { color: cc[e.cat.cls] }, AMG_DT_CLASSES[e.cat.cls].short)), dth("td", null, dth(DtStatePill, { e }))))));
+  /* Mobile: danh sách thẻ sự kiện (đủ 12 trường, không phải cuộn ngang) */
+  const cardsEl = dth("div", { className: "dt-cards" + (bucket === "m" ? " dt-cards--2" : "") }, view.map(e => dth("div", { key: e.id, className: "dt-mc " + dtRowCls(e), role: "button", tabIndex: 0, "data-state": e.state, onClick: () => open(e), onKeyDown: onKey(e) },
+    dth("div", { className: "dt-mc-1" }, dth("b", { className: "mes-mono dt-mc-m" }, e.machineId), dth(DtStatePill, { e }), dth("b", { className: "mes-mono dt-dur", style: { marginLeft: "auto", color: e.state === "open" ? COLORS.red : undefined } }, e.durMs == null ? "—" : amgHm(e.durMs))),
+    dth("div", { className: "dt-mc-2" }, reasonCell(e)),
+    dth("div", { className: "dt-mc-kv" },
+      dth("span", null, "Đơn hàng"), dth("b", null, orderCell(e)), dth("span", null, "Sản phẩm / QC"), dth("b", null, e.spec || "—"),
+      dth("span", null, "Ngày · Ca"), dth("b", null, `${dtDate(e.date)} · ${e.shiftLabel}${e.shiftDerived ? "*" : ""}`),
+      dth("span", null, "Bắt đầu → Kết thúc"), dth("b", { className: "dt-mc-t" }, dtTimeCell(e.startMs, e.date), " → ", dtEndCell(e)),
+      dth("span", null, "Loại"), dth("b", null, dth(Badge, { color: cc[e.cat.cls] }, AMG_DT_CLASSES[e.cat.cls].short)),
+      dth("span", null, "Mã sự kiện"), dth("span", { className: "mes-mono dt-id" }, e.id)))));
+  const pager = dth("div", { className: "dt-pager mes-no-print" },
+    dth("span", { className: "dt-pg-info" }, rows.length ? `Hiển thị ${from1}–${to1} / ${rows.length} sự kiện` : "0 sự kiện", rows.some(e => e.shiftDerived) ? "  ·  * Ca suy ra theo giờ bắt đầu và cấu hình ca (Thẻ máy không lưu ca)" : ""),
+    tv ? null : dth("div", { className: "dt-pg-ctl" },
+      dth("label", null, "Số dòng ", dth("select", { className: "mes-input", value: pageSize, onChange: e => setPageSize(Number(e.target.value)), "aria-label": "Số dòng mỗi trang" }, DT_PAGE_SIZES.map(n => dth("option", { key: n, value: n }, n)))),
+      dth(Button, { size: "sm", disabled: cur <= 0, onClick: () => setPage(cur - 1), "aria-label": "Trang trước" }, "‹"),
+      dth("span", { className: "mes-mono dt-pg-n" }, `${cur + 1} / ${pages}`),
+      dth(Button, { size: "sm", disabled: cur >= pages - 1, onClick: () => setPage(cur + 1), "aria-label": "Trang sau" }, "›")));
+  const alertChip = dth("button", { type: "button", className: "dt-alchip mes-no-print", "aria-expanded": alertsOpen ? "true" : "false", onClick: () => setAlertsOpen(!alertsOpen), style: { color: alertColor, background: alertColor + "14", borderColor: alertColor + "55" }, title: "Cảnh báo thông minh theo ngưỡng" },
+    dth(AlertTriangle, { size: 13 }), `Cảnh báo (${alertList.length})`);
+  const table = dth("section", { className: "mes-card dt-tcard", "data-testid": "dt-events", "aria-label": "Bảng sự kiện dừng máy" },
+    dth("div", { className: "dt-th" },
+      dth("div", { className: "dt-th-t" }, dth("span", { className: "mes-display" }, `Bảng sự kiện dừng máy (${rows.length})`), dth("span", { className: "dt-th-per" }, label)),
+      dth("div", { className: "dt-legend", "aria-hidden": "true" }, [[COLORS.red, "Đang dừng"], [COLORS.green, "Đã kết thúc"], [COLORS.amber, "Chưa đóng"], [COLORS.textFaint, "Đã hủy / xóa"]].map(l => dth("span", { key: l[1] }, dth("i", { style: { background: l[0] } }), l[1]))),
+      alertChip),
+    openStrip, alertPanel,
+    rows.length === 0 ? dth(EmptyState, { icon: History, title: all.length === 0 ? "Chưa có sự kiện dừng máy nào" : "Không có sự kiện phù hợp bộ lọc", hint: all.length === 0 ? "Khi một lệnh máy bấm \"Tạm dừng\" ở Kế hoạch sản xuất, sự kiện sẽ tự xuất hiện ở đây." : "Thử mở rộng khoảng thời gian hoặc bấm \"Xóa lọc\"." }) :
+      dth("div", { className: "dt-tscroll" }, narrow ? cardsEl : tableEl),
+    pager);
+
+  /* ---------- Phân tích & thống kê (đóng/mở) ---------- */
+  const rel = an.rel;
+  const relTile = (lb, val, why, color) => dth("div", { key: lb, className: "mes-card", style: { padding: "10px 14px", minWidth: 0, borderLeft: `4px solid ${color}` } },
+    dth("div", { style: { fontSize: FZ(12), fontWeight: 800, color: COLORS.textDim, textTransform: "uppercase", letterSpacing: ".04em" } }, lb),
+    dth("div", { className: "mes-mono mes-display", style: { fontSize: val === null ? FZ(16) : FZ(22), fontWeight: 800, color: val === null ? COLORS.textFaint : color, marginTop: 3 } }, val === null ? "Chưa đủ dữ liệu" : val),
+    why && dth("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginTop: 3 } }, why));
+  function renderAnalysis() {
+    const TOPN = 8, shiftColor = { "Ca Ngày": COLORS.amber, "Ca Đêm": COLORS.blue, "Chưa rõ ca": COLORS.textFaint };
+    const machineData = an.machines.slice(0, TOPN).map(m => ({ name: m.id, v: amgDtMin(m.ms), n: m.n }));
+    const causeData = an.causes.slice(0, TOPN).map(c => ({ name: dtCut(c.name, 17), full: c.name, v: amgDtMin(c.ms), key: c.key, n: c.n }));
+    const shiftData = an.shifts.map(sh => ({ name: sh.name, v: amgDtMin(sh.ms), n: sh.n }));
+    const trendData = an.trend.map(t => ({ name: an.trendBy === "month" ? t.key.split("-").reverse().join("/") : t.key.slice(8) + "/" + t.key.slice(5, 7), v: amgDtMin(t.ms), n: t.n }));
+    const hbar = { layout: "vertical", margin: { top: 2, right: 22, left: 0, bottom: 0 } };
+    const mini = (lb, v, c, t) => dth("div", { key: lb, className: "dt-mini-i", style: { borderLeftColor: c }, title: t || undefined }, dth("span", null, lb), dth("b", { className: "mes-mono" }, v));
+    const stats = dth("div", { className: "dt-mini" },
+      mini("Nguyên nhân phổ biến nhất", topCauseN ? dtCut(topCauseN.name, 28) : "—", topCauseN ? cat[topCauseN.key] || COLORS.violet : COLORS.textFaint, topCauseN ? `${topCauseN.name} · ${topCauseN.n} lần · ${amgHm(topCauseN.ms)}` : undefined),
+      mini("Thời gian dừng trung bình", an.avgMs === null ? "—" : amgHm(an.avgMs), COLORS.blue, "Mỗi lần dừng đã đóng"),
+      mini("Máy phát sinh dừng", `${an.machinesAffected} / ${machines.length}`, COLORS.copper),
+      mini("Lần dừng chưa đóng", String(an.unclosed || 0), COLORS.amber, "Thiếu dữ liệu kết thúc"));
+    const charts = dth("div", { className: "dt-charts" },
+      dth(DtChart, { title: "Thời gian dừng theo từng máy (phút)", eyebrow: an.machines.length > TOPN ? `Top ${TOPN} / ${an.machines.length} máy` : "Tổng hợp theo bộ lọc", accent: COLORS.red, hasData: machineData.length > 0 },
+        dth(BarChart, Object.assign({ data: machineData }, hbar), dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, horizontal: false }), dth(XAxis, Object.assign({ type: "number", allowDecimals: false }, dtAxis)), dth(YAxis, Object.assign({ type: "category", dataKey: "name", width: 58, interval: 0 }, dtAxis)), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [0, 4, 4, 0], maxBarSize: 18 }, machineData.map((d, i) => dth(Cell, { key: d.name, fill: i === 0 ? COLORS.red : COLORS.red + "B3" }))))),
+      dth(DtChart, { title: "Thời gian dừng theo nguyên nhân (phút)", eyebrow: an.causes.length > TOPN ? `Top ${TOPN} / ${an.causes.length} nhóm` : "Nhóm tự động phân loại", accent: COLORS.amber, hasData: causeData.length > 0 },
+        dth(BarChart, Object.assign({ data: causeData }, hbar), dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, horizontal: false }), dth(XAxis, Object.assign({ type: "number", allowDecimals: false }, dtAxis)), dth(YAxis, Object.assign({ type: "category", dataKey: "name", width: 112, interval: 0 }, dtAxis)), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [0, 4, 4, 0], maxBarSize: 18 }, causeData.map(d => dth(Cell, { key: d.key, fill: cat[d.key] || COLORS.textFaint }))))),
+      dth(DtChart, { title: "So sánh thời gian dừng giữa các ca (phút)", eyebrow: "Ca Ngày / Ca Đêm", accent: COLORS.blue, hasData: shiftData.some(sh => sh.v > 0) },
+        dth(BarChart, { data: shiftData, margin: { top: 6, right: 12, left: 0, bottom: 0 } }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, vertical: false }), dth(XAxis, Object.assign({ dataKey: "name" }, dtAxis)), dth(YAxis, Object.assign({ width: 40, allowDecimals: false }, dtAxis, { axisLine: false })), dth(Tooltip, dtTip), dth(Bar, { dataKey: "v", radius: [4, 4, 0, 0], maxBarSize: 64 }, shiftData.map(d => dth(Cell, { key: d.name, fill: shiftColor[d.name] || COLORS.blue }))))),
+      dth(DtChart, { title: `Xu hướng dừng máy theo ${an.trendBy === "month" ? "tháng" : "ngày"} (phút)`, eyebrow: "Theo kỳ lọc", accent: COLORS.violet, hasData: trendData.length > 0 },
+        dth(LineChart, { data: trendData, margin: { top: 8, right: 14, left: 0, bottom: 0 } }, dth(CartesianGrid, { strokeDasharray: "3 3", stroke: COLORS.border, vertical: false }), dth(XAxis, Object.assign({ dataKey: "name", interval: "preserveStartEnd", minTickGap: 22 }, dtAxis)), dth(YAxis, Object.assign({ width: 40, allowDecimals: false }, dtAxis, { axisLine: false })), dth(Tooltip, dtTip), dth(Line, { type: "monotone", dataKey: "v", stroke: COLORS.violet, strokeWidth: 2, dot: { r: 3 }, activeDot: { r: 5 } }))));
+    const tops = dth("div", { className: "dt-charts" },
+      dth("div", { className: "mes-card", style: { padding: 18, borderTop: `4px solid ${COLORS.copper}` } }, dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700, marginBottom: 12 } }, "Top 5 máy có thời gian dừng cao nhất"),
+        dth(DtRanked, { items: an.top5, color: COLORS.copper, valueOf: x => x.ms, labelOf: x => `${amgHm(x.ms)} · ${x.n} lần` })),
+      dth("div", { className: "mes-card", style: { padding: 18, borderTop: `4px solid ${COLORS.amber}` } }, dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700, marginBottom: 12 } }, "Nguyên nhân gây dừng máy nhiều nhất"),
+        dth(DtRanked, { items: an.causes.slice(0, 5), color: x => cat[x.key], valueOf: x => x.ms, labelOf: x => `${amgHm(x.ms)} · ${x.n} lần` })));
+    const oeePanel = dth("div", { className: "mes-card", style: { padding: 16, borderTop: `4px solid ${COLORS.green}` } },
+      dth("div", { className: "mes-display", style: { fontSize: FZ(14), fontWeight: 700, marginBottom: 4 } }, "OEE & hiệu suất thiết bị"),
+      dth("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginBottom: 12 } }, "Thời gian sản xuất kế hoạch = thời gian các lệnh máy đã chạy trong kỳ; thời gian vận hành = kế hoạch − tạm dừng. MTTR/MTBF chỉ tính trên dừng do sự cố thiết bị / mất điện; dừng có kế hoạch (chuyển đổi, bảo trì) và dừng chờ không bị coi là hỏng."),
+      dth("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,200px),1fr))", gap: 10, marginBottom: 14 } },
+        relTile("Availability", rel.availPct === null ? null : rel.availPct + "%", rel.availWhy, COLORS.green),
+        relTile("Downtime", amgHm(an.total), `Sự cố ${amgHm((an.classes.find(c => c.key === "breakdown") || { ms: 0 }).ms)} · Kế hoạch ${amgHm((an.classes.find(c => c.key === "planned") || { ms: 0 }).ms)} · Chờ/khác ${amgHm((an.classes.find(c => c.key === "other") || { ms: 0 }).ms)}`, COLORS.red),
+        relTile("MTTR", rel.mttrMs === null ? null : amgHm(rel.mttrMs), rel.mttrMs === null ? rel.mttrWhy : `${rel.closedBreakdowns} sự cố đã sửa xong`, COLORS.blue),
+        relTile("MTBF", rel.mtbfMs === null ? null : amgHm(rel.mtbfMs), rel.mtbfMs === null ? rel.mtbfWhy : `${rel.breakdowns} sự cố trong kỳ`, COLORS.violet),
+        relTile("OEE", null, rel.oeeWhy, COLORS.textFaint)),
+      dth("div", { className: "mes-scroll-x" }, dth("table", { className: "mes-table", style: { minWidth: 860, fontSize: FZ(13) } },
+        dth("thead", null, dth("tr", null, ["Máy", "Số lần dừng", "Sự cố", "Có kế hoạch", "Chờ / khác", "TG kế hoạch", "Availability", "MTTR", "MTBF", "Đánh giá"].map(h => dth("th", { key: h }, h)))),
+        dth("tbody", null, mtable.length === 0 ? dth("tr", null, dth("td", { colSpan: 10, style: { color: COLORS.textFaint, textAlign: "center", padding: 16 } }, "Chưa có dữ liệu")) : mtable.map(r => dth("tr", { key: r.id, style: r.low ? { background: COLORS.red + "10" } : undefined },
+          dth("td", { className: "mes-mono", style: { fontWeight: 700, whiteSpace: "nowrap" } }, r.id), dth("td", null, r.n), dth("td", null, r.breakdownMs ? amgHm(r.breakdownMs) : "—"), dth("td", null, r.plannedMs ? amgHm(r.plannedMs) : "—"), dth("td", null, r.otherMs ? amgHm(r.otherMs) : "—"),
+          dth("td", null, r.schedMs ? amgHm(r.schedMs) : "—"), dth("td", { className: "mes-mono", style: { fontWeight: 700 } }, r.availPct === null ? "Chưa đủ dữ liệu" : r.availPct + "%"),
+          dth("td", null, r.mttrMs === null ? "—" : amgHm(r.mttrMs)), dth("td", null, r.mtbfMs === null ? "—" : amgHm(r.mtbfMs)),
+          dth("td", null, r.low ? dth(Badge, { color: COLORS.red }, "Hiệu suất thấp") : r.availPct === null ? dth("span", { style: { color: COLORS.textFaint } }, "—") : dth(Badge, { color: COLORS.green }, "Đạt ngưỡng"))))))));
+    return dth("div", { className: "dt-an" }, stats, charts, tops, oeePanel);
+  }
+
+  /* ---------- Báo cáo & xuất dữ liệu (đóng/mở) ---------- */
+  const exportBar = dth("div", { className: "dt-rep mes-no-print" },
+    dth(Field, { label: "Báo cáo" }, dth("select", { className: "mes-input", value: repKind, onChange: e => setRepKind(e.target.value), style: { minWidth: 240 } }, AMG_DT_REPORTS.map(r => dth("option", { key: r.key, value: r.key }, r.label)))),
+    dth(Button, { variant: "primary", onClick: () => dtExportXlsx([repKind], an, rows, label), style: { background: `linear-gradient(135deg, ${COLORS.green}, #0F7A38)`, marginBottom: 14 } }, dth(Download, { size: 14 }), " Excel"),
+    dth(Button, { onClick: () => dtExportPdf(repKind, an, rows, label, currentUser && (currentUser.fullName || currentUser.username)), style: { marginBottom: 14 } }, dth(Download, { size: 14 }), " PDF (in)"),
+    dth(Button, { onClick: () => dtExportXlsx(AMG_DT_REPORTS.map(r => r.key), an, rows, label), style: { marginBottom: 14 } }, dth(Download, { size: 14 }), " Excel — tất cả báo cáo"),
+    dth("span", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginBottom: 14 } }, "Báo cáo theo bộ lọc đang chọn. PDF: chọn \"Lưu thành PDF\" trong hộp thoại in."));
+
+  const banner = (ledgerError || flowError) && dth("div", { className: "dt-banner" }, flowError || ledgerError);
+
+  return dth("div", { ref: pageRef, className: "dt-page" + (tv ? " dt-tv" : ""), style: tv ? { "--amg-fs": 1.3 } : undefined },
+    dth("div", { className: "dt-head" },
+      dth("div", { className: "dt-head-l" },
+        dth("span", { className: "dt-head-ic", style: { background: COLORS.red + "14", color: COLORS.red, borderColor: COLORS.red + "33" }, "aria-hidden": "true" }, dth(History, { size: 18 })),
+        dth("div", { style: { minWidth: 0 } }, dth("h2", { className: "dt-head-t mes-display" }, "Theo dõi thời gian dừng máy"),
+          dth("div", { className: "dt-head-s" }, `${planCount} lần tạm dừng từ Kế hoạch${machCount ? ` · ${machCount} bản ghi Thẻ máy cũ` : ""}`))),
+      dth("div", { className: "dt-head-r mes-no-print" }, dth(Badge, { color: sync.c }, sync.t),
+        tv ? dth(Button, { size: "sm", variant: "primary", onClick: refresh, title: "Nối lại luồng dữ liệu và tính lại số liệu" }, dth(RefreshCw, { size: 13 }), " Làm mới") : dth(Button, { size: "sm", onClick: refresh, "aria-label": "Làm mới dữ liệu", title: "Nối lại luồng dữ liệu và tính lại số liệu" }, dth(RefreshCw, { size: 13 })),
+        dth(Button, { size: "sm", onClick: () => setTv(!tv) }, tv ? "Thoát chế độ TV" : "Chế độ TV"))),
     banner,
     tv ? null : filters,
-    tv ? dth("div", { style: { fontSize: FZ(13), color: COLORS.textDim, marginBottom: 10 } }, label) : null,
     dth("div", { className: "dt-kpis" }, kpis),
-    openStrip, charts, tops, alertBox,
-    tv ? null : oeePanel, tv ? null : exportBar, tv ? null : table,
+    table,
+    dth(DtFold, { id: "analysis", icon: Gauge, color: COLORS.violet, title: "Phân tích & thống kê", meta: "Biểu đồ · Top máy / nguyên nhân · OEE · Availability · MTTR / MTBF", open: foldAn, onToggle: () => setFoldAn(!foldAn) }, foldAn ? renderAnalysis() : null),
+    tv ? null : dth(DtFold, { id: "reports", icon: Download, color: COLORS.green, title: "Báo cáo & xuất dữ liệu", meta: "Excel · PDF theo bộ lọc đang chọn", open: foldRep, onToggle: () => setFoldRep(!foldRep) }, exportBar),
     selEvent && dth(DtDetailModal, { e: selEvent, orders, machines, isAdmin, onClose: () => setSel(null), onNavigateFocus, onEditLegacy: onUpdateLegacy, onDeleteLegacy }),
     settingsOpen && canSettings && dth(DtSettingsModal, { machines, settings, onClose: () => setSettingsOpen(false) }));
 }
