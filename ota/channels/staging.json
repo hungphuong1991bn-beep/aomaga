@@ -2,13 +2,13 @@
   "schema": 1,
   "app": "aomaga-mes",
   "channel": "staging",
-  "seq": 1796170980,
-  "version": "1.1.63",
-  "id": "1.1.63-ef74df4",
-  "build": 34,
-  "release": "releases/1.1.63-ef74df4",
-  "manifestSha256": "c60e1db0102c17e643cb915388e94d08786f2d85dbab0bca5a274de6c2d13cf2",
-  "issuedAt": "2026-12-02T00:23:00.327Z",
+  "seq": 1796258082,
+  "version": "1.1.64",
+  "id": "1.1.64-571cefd",
+  "build": 35,
+  "release": "releases/1.1.64-571cefd",
+  "manifestSha256": "906a5f07cb63dd83d5ff188b7965413dd595d3623847afeef76978b718c8e9c1",
+  "issuedAt": "2026-12-03T00:34:42.335Z",
   "reason": "deploy",
   "minShell": {
     "electron": "1.1.0",
@@ -16,7 +16,8 @@
   },
   "dataSchema": 1,
   "notes": [
-    "Sửa chồng chữ trên điện thoại ở Tổng quan (v72)",
+    "Theo dõi thời gian dừng máy: bảng sự kiện là trung tâm (v73)",
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Thời gian dừng máy và 1 mục khác (8 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (15 tệp)",
     "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật tài liệu",
@@ -25,7 +26,6 @@
     "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 7 mục khác (17 tệp)",
     "Cập nhật Giao diện chung (2 tệp)",
     "Cập nhật Bộ cài & cập nhật, Quy trình phát hành, Giao diện chung (24 tệp)",
-    "Cập nhật Bộ cài & cập nhật (1 tệp)",
-    "Cập nhật Quy trình phát hành (2 tệp)"
+    "Cập nhật Bộ cài & cập nhật (1 tệp)"
   ]
 }
