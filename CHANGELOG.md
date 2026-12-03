@@ -1,3 +1,12 @@
+## Chưa phát hành — Theo dõi thời gian dừng máy: bảng sự kiện là trung tâm (v73)
+- Chỉ đổi giao diện/bố cục tab Theo dõi thời gian dừng máy; giữ nguyên nguồn dữ liệu (Kế hoạch + Thẻ máy cũ), cách dựng sự kiện realtime, tính tổng/trừ trùng, ngưỡng cảnh báo, OEE/Availability/MTTR/MTBF, xuất Excel/PDF, phân quyền và chi tiết/lịch sử/sửa/hủy/xóa. Không đổi cấu trúc Firebase.
+- Đầu trang gọn: tiêu đề + trạng thái đồng bộ + Làm mới + Chế độ TV; thanh lọc 1 hàng (Khoảng thời gian · Máy · Nguyên nhân · Ca · Tìm kiếm · Xóa lọc · Bộ lọc nâng cao · Làm mới); loại dừng/đơn hàng/nguồn/bản ghi đã hủy-xóa nằm trong "Bộ lọc nâng cao" (đóng/mở).
+- 4 KPI nhỏ (~50px): Tổng số lần dừng · Tổng thời gian dừng · Số máy đang dừng · Máy dừng cao nhất. Nguyên nhân phổ biến và thời gian TB chuyển vào "Phân tích & thống kê".
+- Bảng sự kiện ngay sau KPI: đủ 12 cột, tiêu đề cố định, vùng cuộn riêng, dòng xen kẽ + hover, phân trang (25/50/100/200), trạng thái có màu (đỏ đang dừng · xanh đã kết thúc · vàng chưa đóng · xám đã hủy/xóa), thanh "ĐANG DỪNG" nhỏ ở đầu bảng, nút "Cảnh báo (n)" mở/thu gọn danh sách cảnh báo; bấm dòng (hoặc Enter) mở chi tiết.
+- Khi vùng nội dung hẹp (<860px) bảng chuyển thành danh sách thẻ sự kiện (1–2 cột), không cuộn ngang. Chế độ TV nay hiện cả bảng sự kiện (tối đa 200 dòng).
+- Biểu đồ, Top 5, OEE/MTTR/MTBF vào khối "Phân tích & thống kê"; xuất Excel/PDF vào khối "Báo cáo & xuất dữ liệu" — cả hai đóng mặc định.
+- Test: cập nhật accept55, accept71 (D1–D12 theo bố cục mới). Nâng ?v=73.0 và cache Service Worker mes-v73-dung-may-bang-su-kien.
+
 ## Chưa phát hành — Sửa chồng chữ trên điện thoại ở Tổng quan (v72)
 - Tổng quan → "Tiến độ sản xuất theo công đoạn": trên màn hình hẹp, mỗi hàng bị ép còn 48px (do `flex:1 1 0` dùng để cân chiều cao hai thẻ trên desktop) trong khi nội dung dạng thẻ cao hơn nên chữ đè lên nhau. Nay hàng cao theo nội dung; trên điện thoại hiển thị 3 cột số liệu (Đơn hàng · Máy chạy · Máy chờ / Kế hoạch · Thực tế · Còn lại).
 - Tổng quan → "Đơn hàng cần chú ý": quy tắc dạng thẻ bị quy tắc nền ghi đè (đặt sai thứ tự) nên điện thoại vẫn dùng lưới 9 cột và hiện cả hàng tiêu đề; nay đặt sau quy tắc nền, hàng chuyển sang dạng thẻ 2 cột.

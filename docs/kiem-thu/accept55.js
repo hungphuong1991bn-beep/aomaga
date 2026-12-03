@@ -162,7 +162,9 @@ async function until(fn,ms=3000,msg='timeout'){const t0=Date.now();for(;;){try{i
       window.__root.render(React.createElement(DialogProvider,null,React.createElement(DowntimeMesPage,{machines:P.machines,orders:P.orders,runs:P.runs,ledger:[],settings:null,ledgerError:"",currentUser:{username:"admin",role:"admin",fullName:"Q"},isAdmin:true,loaded:true,flowError:"",onNavigateFocus(){},onUpdateLegacy(){},onDeleteLegacy(){}})));})()`);
     await sleep(200); const root=a.w.__rootEl;
     // kỳ mặc định = tháng hiện tại → chọn "Tất cả" để thấy dữ liệu mẫu tháng 11/2026
-    const btn=[...root.querySelectorAll('button')].find(x=>x.textContent==='Tất cả'); btn.click(); await sleep(150);
+    const ps=root.querySelector('select[aria-label="Khoảng thời gian"]'); ps.value='all'; ps.dispatchEvent(new a.w.Event('change',{bubbles:true})); await sleep(150);
+    // v73: "Top 5 máy…" nằm trong khối "Phân tích & thống kê" (đóng mặc định) → mở ra để kiểm tra
+    ok(!root.textContent.includes('Top 5 máy'),'khối phân tích phải đóng mặc định'); root.querySelector('[data-fold="analysis"] .dt-fold-h').click(); await sleep(120);
     let h=root.textContent; ok(h.includes('Theo dõi thời gian dừng máy')&&h.includes('DM-A-1')&&h.includes('Tổng thời gian dừng')&&h.includes('Top 5 máy'),'thiếu nội dung');
     ok(!root.querySelector('textarea')&&!h.includes('Ghi nhận thời gian dừng máy'),'không được có form nhập tay');
     [...root.querySelectorAll('tbody tr')].find(r=>r.textContent.includes('DM-A-1')).click(); await sleep(100);
