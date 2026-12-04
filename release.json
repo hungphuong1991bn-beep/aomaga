@@ -1,24 +1,23 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.65-d1567be",
-  "version": "1.1.65",
-  "build": 36,
-  "commit": "d1567be",
-  "builtAt": "2026-12-04T00:47:17.310Z",
+  "id": "1.1.66-622b2a7",
+  "version": "1.1.66",
+  "build": 37,
+  "commit": "622b2a7",
+  "builtAt": "2026-12-04T00:58:11.915Z",
   "notes": [
     "Nhập liệu & Xuất TP thay \"Kho & nguyên liệu\" (v74)",
+    "Cập nhật tài liệu",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 7 mục khác (17 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Thời gian dừng máy và 1 mục khác (8 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (15 tệp)",
     "Cập nhật Quy trình phát hành (1 tệp)",
-    "Cập nhật tài liệu",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Trung tâm cập nhật và 5 mục khác (12 tệp)",
     "Cập nhật Tài liệu (1 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 7 mục khác (17 tệp)",
     "Cập nhật Giao diện chung (2 tệp)",
-    "Cập nhật Bộ cài & cập nhật, Quy trình phát hành, Giao diện chung (24 tệp)",
-    "Cập nhật Bộ cài & cập nhật (1 tệp)"
+    "Cập nhật Bộ cài & cập nhật, Quy trình phát hành, Giao diện chung (24 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -189,7 +188,7 @@
     },
     {
       "p": "index.html",
-      "h": "e7fc296cafa24e5de0aaea76a2df4bef0d4bf2909714e790d07fa0dfb6daaa2c",
+      "h": "c9544ae23988e0980e31cecb6cdfe8c4014bc3f72698a261208a8079069587b4",
       "s": 35287
     },
     {
@@ -394,7 +393,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "12a770d695d28b409edf75ece4f85252d698144bfd94f3916357d52359aa9e77",
+      "h": "12efc3fb2b35816eeab3148f4def7795720d9a963d84cef608b09229040af91c",
       "s": 5584
     },
     {
@@ -404,7 +403,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "0484bdd5d010647e043213afd7e8660fa5785206b18cdc5a52ac0f1e44c4b221",
+      "h": "78791265c11ac0decffda9016ab9e66cb07e92174fecf5ba2b145882a6efdf15",
       "s": 507
     },
     {
@@ -414,7 +413,7 @@
     },
     {
       "p": "sw.js",
-      "h": "b6ce50f1ca0f031efb68a529e1173559d608afe7ffd7304f2cc0608d7a94777f",
+      "h": "bcb0b93f2bd416d65e14d48274082d8f8d99fab617b04fe74e5cc8d9a44b8d45",
       "s": 7476
     },
     {
@@ -489,7 +488,7 @@
     },
     {
       "p": "version.json",
-      "h": "f83b98e66ab1a8a5f90c1bc3082f5bd684f7a608e95017da802a1949cfd3d905",
+      "h": "025555044e3ea3cd5f6badbbffd2693534fab3c6eef7c941e3df85acc1a50e42",
       "s": 154
     }
   ]
