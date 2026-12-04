@@ -3,7 +3,7 @@
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
    LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
-const V = 'mes-1.1.64-571cefd';
+const V = 'mes-1.1.65-d1567be';
 const NAV_TIMEOUT_MS = 3500;
 const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/ // v64: thư viện đã host cùng site trong vendor/ (xem APP)
 const APP = [
@@ -26,6 +26,7 @@ const APP = [
   './data/downtimedata.js',
   './data/flowdata.js',
   './data/seed.js',
+  './data/transferdata.js',
   './data/useAppData.js',
   './data/useExtraData.js',
   './domain/alerts.js',
@@ -38,6 +39,7 @@ const APP = [
   './domain/overview.js',
   './domain/search.js',
   './domain/stages.js',
+  './domain/transfers.js',
   './index.html',
   './manifest.json',
   './modules/admin/accounts.js',
@@ -74,6 +76,7 @@ const APP = [
   './modules/records/pages_hr_training.js',
   './modules/records/pages_kho_qc.js',
   './modules/records/pages_ops_maint.js',
+  './modules/records/pages_transfer.js',
   './modules/records/section.js',
   './modules/records/trace.js',
   './modules/reports/reports.js',
