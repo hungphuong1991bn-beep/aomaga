@@ -11,5 +11,8 @@ const AMG_COLLECTIONS = {
   plans:       { mod: "dieuhanh", prefix: "KH",  label: "Kế hoạch sản xuất" },
   handovers:   { mod: "dieuhanh", prefix: "BG",  label: "Biên bản bàn giao ca" },
   training:    { mod: "nhansu",   prefix: "DT",  label: "Đào tạo / đánh giá kỹ năng" },
-  overtime:    { mod: "nhansu",   prefix: "TC",  label: "Tăng ca" }
+  overtime:    { mod: "nhansu",   prefix: "TC",  label: "Tăng ca" },
+  // v74 — Nhập liệu & Xuất TP: hai luồng luân chuyển MỚI, tách hẳn khỏi lots/stockMoves (giữ nguyên dữ liệu kho cũ)
+  productionMaterialReceipts:  { mod: "kho", prefix: "NL", label: "Phiếu nhập liệu nguyên liệu" },
+  productionFinishedTransfers: { mod: "kho", prefix: "TP", label: "Phiếu xuất thành phẩm" }
 };

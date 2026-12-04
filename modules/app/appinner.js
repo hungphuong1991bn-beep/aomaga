@@ -617,7 +617,7 @@ function AppInner() {
     staff: "Nhân sự",
     reports: "Báo cáo & biểu đồ",
     ops: "Điều hành sản xuất",
-    warehouse: "Kho & nguyên liệu",
+    warehouse: "Nhập liệu & Xuất TP",
     inspect: "Kiểm tra QA/QC & NG",
     maintenance: "Bảo trì & sửa chữa",
     training: "Đào tạo & tăng ca",
@@ -813,8 +813,8 @@ function AppInner() {
   }), activeTab === "ops" && amgAllow(currentUser, "v", "dieuhanh") && /*#__PURE__*/React.createElement(OpsPage, {
     extra, orders: data.orders, machines: data.machines, staff: data.staff, auditLog: data.auditLog, currentUser,
     runs: flow.runs, entries: flow.entries, onNavigateFocus: navigateFocus
-  }), activeTab === "warehouse" && amgAllow(currentUser, "v", "kho") && /*#__PURE__*/React.createElement(WarehousePage, {
-    extra, orders: data.orders, auditLog: data.auditLog, currentUser
+  }), activeTab === "warehouse" && amgAllow(currentUser, "v", "kho") && /*#__PURE__*/React.createElement(TransferPage, {
+    extra, orders: data.orders, machines: data.machines, staff: data.staff, runs: flow.runs, entries: flow.entries, auditLog: data.auditLog, currentUser
   }), activeTab === "inspect" && amgAllow(currentUser, "v", "qc") && /*#__PURE__*/React.createElement(InspectPage, {
     extra, orders: data.orders, machines: data.machines, auditLog: data.auditLog, currentUser
   }), activeTab === "maintenance" && amgAllow(currentUser, "v", "dung") && /*#__PURE__*/React.createElement(MaintenancePage, {

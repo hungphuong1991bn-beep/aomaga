@@ -325,7 +325,7 @@ const NAV_ITEMS = [{
 }, {
   key: "warehouse",
   group: "kho",
-  label: "Kho & nguyên liệu",
+  label: "Nhập liệu & Xuất TP",
   icon: Package,
   roles: ["admin", "manager", "employee"],
   mod: "kho"

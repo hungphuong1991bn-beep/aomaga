@@ -1,3 +1,11 @@
+## Chưa phát hành — Nhập liệu & Xuất TP thay "Kho & nguyên liệu" (v74)
+- Tab "Kho & nguyên liệu" đổi thành "Nhập liệu & Xuất TP" gồm 5 mục: Nhập liệu · Xuất thành phẩm · Lịch sử luân chuyển · Tổng hợp & đối chiếu · Kho cũ (lô). Dữ liệu kho cũ (lots, stockMoves) giữ nguyên, không bị sửa/xóa/di chuyển.
+- Thêm 2 collection (phân hệ "kho", đồng bộ realtime, có trong luật Firestore): productionMaterialReceipts (NL-YYYYMMDD-001) và productionFinishedTransfers (TP-YYYYMMDD-001). Mã = id tài liệu, sinh trong giao dịch, không trùng kể cả lập đồng thời.
+- Ghi dữ liệu qua amgFlowTx: khóa phiên bản, xác nhận/hủy là chuyển trạng thái có điều kiện (bấm 2 lần chỉ tính 1 lần), nhật ký thao tác (record_create/update/confirm/issue/cancel/delete), phiếu đã xác nhận chỉ Admin/Quản đốc sửa/hủy, phiếu đã xác nhận không xóa được.
+- Sản lượng bàn giao là SỐ TỔNG HỢP SUY RA từ phiếu đã xác nhận; không ghi vào order.stages / finishedDone (đã do lượt ghi sản lượng cập nhật) nên không thể cộng trùng. Cảnh báo (phải đồng ý) khi bàn giao vượt sản lượng đã ghi tại công đoạn.
+- Tích hợp: chi tiết đơn + đơn hoàn thành có tab "Bàn giao TP & nguyên liệu" (kèm Excel/in báo cáo); Báo cáo nâng cao có mục "Nhập liệu & Xuất TP"; Điều hành có thẻ "Bàn giao thành phẩm hôm nay".
+- File mới: domain/transfers.js, data/transferdata.js, modules/records/pages_transfer.js, docs/kiem-thu/accept74_transfers.js (27 test). Sửa: core/collections.js, domain/constants.js, modules/app/appinner.js, modules/admin/permissions.js, modules/orders/{completed,orderdetail}.js, modules/reports/reports_plus.js, modules/records/pages_ops_maint.js, index.html, sw.js (mes-v74-nhap-lieu-xuat-tp), docs/firestore.rules, check_assets.js (A4 cho phép v74).
+
 ## Chưa phát hành — Theo dõi thời gian dừng máy: bảng sự kiện là trung tâm (v73)
 - Chỉ đổi giao diện/bố cục tab Theo dõi thời gian dừng máy; giữ nguyên nguồn dữ liệu (Kế hoạch + Thẻ máy cũ), cách dựng sự kiện realtime, tính tổng/trừ trùng, ngưỡng cảnh báo, OEE/Availability/MTTR/MTBF, xuất Excel/PDF, phân quyền và chi tiết/lịch sử/sửa/hủy/xóa. Không đổi cấu trúc Firebase.
 - Đầu trang gọn: tiêu đề + trạng thái đồng bộ + Làm mới + Chế độ TV; thanh lọc 1 hàng (Khoảng thời gian · Máy · Nguyên nhân · Ca · Tìm kiếm · Xóa lọc · Bộ lọc nâng cao · Làm mới); loại dừng/đơn hàng/nguồn/bản ghi đã hủy-xóa nằm trong "Bộ lọc nâng cao" (đóng/mở).

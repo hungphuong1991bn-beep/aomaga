@@ -60,7 +60,7 @@ function OrderDetailModal({ order, auditLog, extra, runs, entries, currentUser, 
     canPlan && onNavigateFocus && rkh(Button, { variant: "primary", onClick: () => goPlan({ orderId: order.id }) }, "LẬP KẾ HOẠCH SẢN XUẤT"),
     canPlan && onNavigateFocus && rkh(Button, { variant: "primary", disabled: !amgIsFlowOrder(order), title: amgIsFlowOrder(order) ? "" : "Đơn chưa xác nhận quy trình — sửa đơn để xác nhận trước khi phân máy", onClick: () => goPlan({ assign: { orderId: order.id, stageKey: curPlan && curPlan.stageKey } }) }, "PHÂN MÁY"),
     rkh(Button, { variant: "ghost", onClick: () => setTab("edits") }, "XEM LỊCH SỬ"));
-  const tabs = [["info", "Thông tin chung"], ["machines", "Máy & lệnh sản xuất"], ["bom", "BOM và định mức"], ["stages", "Tiến độ công đoạn"], ["prod", "Lịch sử sản xuất"], ["quality", "Lịch sử chất lượng"], ["edits", "Lịch sử chỉnh sửa"], ["ship", "Lịch sử giao hàng"]];
+  const tabs = [["info", "Thông tin chung"], ["machines", "Máy & lệnh sản xuất"], ["bom", "BOM và định mức"], ["stages", "Tiến độ công đoạn"], ["prod", "Lịch sử sản xuất"], ["handover", "Bàn giao TP & nguyên liệu"], ["quality", "Lịch sử chất lượng"], ["edits", "Lịch sử chỉnh sửa"], ["ship", "Lịch sử giao hàng"]];
 
   return rkh(Modal, { title: `${order.customer || ""} · ${order.spec || ""}`, onClose, width: 760 },
     actionBar,
@@ -120,6 +120,7 @@ function OrderDetailModal({ order, auditLog, extra, runs, entries, currentUser, 
       return rkh("div", null, mi.map(i => row(`${i.id} · ${i.type} · ${amgFmtDate(i.date)}`, i.result === "dat" ? "Đạt" : "NG")), mn.map(n => row(`${n.id} · ${n.defect || ""}`, (NCR_STATUS[n.status] || {}).label || n.status)));
     })(),
 
+    tab === "handover" && rkh(TxOrderTrace, { order, transfers: (extra && extra.productionFinishedTransfers) || [], receipts: (extra && extra.productionMaterialReceipts) || [], entries }),
     tab === "edits" && rkh(OrderHistoryList, { auditLog: auditLog || [], orderId: order.id }),
 
     tab === "ship" && rkh("div", null,

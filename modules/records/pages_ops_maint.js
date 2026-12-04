@@ -130,6 +130,11 @@ function OpsPage({ extra, orders, machines, staff, auditLog, currentUser, runs, 
             : rkh("div", { style: { color: COLORS.textDim } }, "Chưa có kế hoạch cho hôm nay.")),
         rkh("div", { style: card }, h("Tiến độ theo công đoạn (nhập liệu hôm nay)"),
           stageToday.length ? stageToday.map(x => rkh("div", { key: x.s.key, style: { display: "flex", justifyContent: "space-between", padding: "4px 0" } }, rkh("span", null, x.s.label), rkh("b", null, x.qty.toLocaleString("vi-VN")))) : rkh("div", { style: { color: COLORS.textDim } }, "Chưa có sản lượng nhập hôm nay.")),
+        rkh("div", { style: card }, h("Bàn giao thành phẩm hôm nay (thực tế ↔ đã bàn giao ↔ chờ)"), (() => {
+          const tx = ((extra && extra.productionFinishedTransfers) || []).filter(t => t.date === today && t.status !== "huy");
+          const rows = STAGES.map(st => { const prod = amgActualOutput(auditLog, today, null, st.key); const mine = tx.filter(t => t.stageKey === st.key); const done = mine.filter(t => t.status === "da_xn").reduce((a, t) => a + (Number(t.kgOk) || 0) + (Number(t.kgNg) || 0), 0); const wait = mine.filter(t => t.status === "cho_xn").reduce((a, t) => a + (Number(t.kgOk) || 0) + (Number(t.kgNg) || 0), 0); return { st, prod, done, wait, pend: Math.max(0, prod - done - wait) }; }).filter(r => r.prod > 0 || r.done > 0 || r.wait > 0);
+          return rows.length ? rows.map(r => rkh("div", { key: r.st.key, style: { padding: "4px 0", borderBottom: `1px solid ${COLORS.border}` } }, rkh("div", { style: { fontWeight: 600 } }, r.st.label), rkh("div", { style: { color: COLORS.textDim, fontSize: 12 * big } }, `Thực tế ${fmtNum(r.prod)} · đã bàn giao ${fmtNum(r.done)} · chờ xác nhận ${fmtNum(r.wait)} · chưa lập phiếu ${fmtNum(r.pend)}`))) : rkh("div", { style: { color: COLORS.textDim } }, "Hôm nay chưa có sản lượng hoặc phiếu bàn giao.");
+        })()),
         rkh("div", { style: card }, h("Máy theo dõi"),
           rkh("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 } }, machines.map(m => { const st = MACHINE_STATUS[m.status] || MACHINE_STATUS.unknown; return rkh("span", { key: m.id, title: st.label, style: { fontSize: 11.5 * big, padding: "3px 8px", borderRadius: 6, background: st.color + "22", color: st.color, border: `1px solid ${st.color}55` } }, m.id); }))),
         rkh("div", { style: card }, h("Việc tiếp theo"),
