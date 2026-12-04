@@ -2,6 +2,30 @@
   "schema": 1,
   "items": [
     {
+      "ts": "2026-12-04T00:58:13.641Z",
+      "channel": "staging",
+      "reason": "deploy",
+      "version": "1.1.66",
+      "id": "1.1.66-622b2a7",
+      "build": 37,
+      "commit": "622b2a7",
+      "builtAt": "2026-12-04T00:58:11.915Z",
+      "notes": [
+        "Nhập liệu & Xuất TP thay \"Kho & nguyên liệu\" (v74)",
+        "Cập nhật tài liệu",
+        "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 7 mục khác (17 tệp)",
+        "Cập nhật Tài liệu, Cấu hình ứng dụng, Thời gian dừng máy và 1 mục khác (8 tệp)",
+        "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (15 tệp)",
+        "Cập nhật Quy trình phát hành (1 tệp)",
+        "Cập nhật Tài liệu, Cấu hình ứng dụng, Trung tâm cập nhật và 5 mục khác (12 tệp)",
+        "Cập nhật Tài liệu (1 tệp)",
+        "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 7 mục khác (17 tệp)",
+        "Cập nhật Giao diện chung (2 tệp)",
+        "Cập nhật Bộ cài & cập nhật, Quy trình phát hành, Giao diện chung (24 tệp)"
+      ],
+      "seq": 1796345893
+    },
+    {
       "ts": "2026-12-04T00:50:22.028Z",
       "channel": "stable",
       "reason": "deploy",
@@ -1021,5 +1045,5 @@
       "seq": 1795918673
     }
   ],
-  "updatedAt": "2026-12-04T00:50:22.028Z"
+  "updatedAt": "2026-12-04T00:58:13.641Z"
 }
