@@ -17,3 +17,6 @@ const EraserIcon = _svg(() => [React.createElement("path", { key: 1, d: "m7 21-4
 /* v66: icon ⋮ (menu thao tác gọn) và dấu tích tròn (chọn nhiều) */
 const MoreVerticalIcon = _svg(() => [React.createElement("circle", { key: 1, cx: 12, cy: 5, r: 1.3, fill: "currentColor" }), React.createElement("circle", { key: 2, cx: 12, cy: 12, r: 1.3, fill: "currentColor" }), React.createElement("circle", { key: 3, cx: 12, cy: 19, r: 1.3, fill: "currentColor" })]);
 const CheckCircleIcon = _svg(() => [React.createElement("circle", { key: 1, cx: 12, cy: 12, r: 9 }), React.createElement("path", { key: 2, d: "m8 12.5 3 3 5-6" })]);
+
+/* v76: tia chớp (tiêu đề "Hoạt động gần đây" ở Tổng quan) */
+const Zap = _svg(() => [React.createElement("path", { key: 1, d: "M13 2 4 14h7l-1 8 9-12h-7Z" })]);
