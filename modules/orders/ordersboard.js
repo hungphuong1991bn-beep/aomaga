@@ -2,7 +2,7 @@
    Giao diện mới của tab Đơn hàng. Dữ liệu vẫn là collection orders; công đoạn lưu bằng stage key chuẩn (STAGES)
    trong order.routing và được getApplicableStages/normalizeOrderStages/orderProgress đọc như bình thường. */
 
-const AMG_ORDER_PROTECTED = ["id", "stages", "finishedDone", "finishedShort", "status", "completedAt", "completedBy", "completionMode", "completionNote", "completedShort", "stageComplete", "statusHistory", "productionStartedAt", "lastCompletedAt", "lastCompletedBy", "lastCompletionSummary", "completionSummary", "openRunIds", "version", "createdAt", "createdBy", "updatedAt", "updatedBy"];
+const AMG_ORDER_PROTECTED = ["id", "stages", "finishedDone", "finishedShort", "status", "completedAt", "completedBy", "completionMode", "completionNote", "completedShort", "stageComplete", "statusHistory", "productionStartedAt", "lastCompletedAt", "lastCompletedBy", "lastCompletionSummary", "completionSummary", "openRunIds", "handoverMode", "version", "createdAt", "createdBy", "updatedAt", "updatedBy"];
 // v59: các trường người dùng sửa trong biểu mẫu đơn (nhãn dùng khi báo xung đột). Chỉ những trường THỰC SỰ bị sửa so với lúc mở biểu mẫu mới được ghi lên đơn.
 const AMG_ORDER_EDIT_LABELS = { customer: "Khách hàng", materialCode: "Vật liệu", spec: "Quy cách", quantity: "Số lượng", unit: "Đơn vị", note: "Ghi chú", orderDate: "Ngày nhận", deliveryDate: "Ngày giao", priority: "Ưu tiên", inventory: "Tồn kho", routing: "Quy trình" };
 
@@ -379,7 +379,7 @@ function OrdersPage({ orders, runs, entries, machines, auditLog, isAdmin, curren
       const stages = {}; STAGES.forEach(s => { stages[s.key] = { done: 0, remain: 0 }; });
       const id = uid("ORD"); // v54: không còn mã đơn nhập tay — id nội bộ tự sinh
       const now = new Date().toISOString();
-      await onAdd(normalizeOrderStages(Object.assign({ id, stages, finishedDone: 0, finishedShort: 0, createdAt: now, createdBy: currentUser.fullName || "" }, base)));
+      await onAdd(normalizeOrderStages(Object.assign({ id, stages, finishedDone: 0, finishedShort: 0, handoverMode: true, createdAt: now, createdBy: currentUser.fullName || "" }, base)));
       setQ(""); setFStatus("all");
     } else {
       await onUpdate(Object.assign({ id: modal.order.id }, base), base0 ? { baseEditor: amgOrderBaseFromEditor(base0.f, base0.routing, currentUser) } : undefined);

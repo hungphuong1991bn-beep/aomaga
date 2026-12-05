@@ -31,10 +31,14 @@ function AppInner() {
     showAlert
   } = useDialog();
   const [currentUser, setCurrentUser] = useState(null);
-  const extra = useExtraData(!!currentUser);
+  const extra = useExtraData(!!currentUser); // v75: Tổ trưởng không nạp dữ liệu kho/QA-QC/nhân sự quản trị (ngoài phạm vi 3 tab)
   const flow = useFlowData(!!currentUser); // v46: lệnh sản xuất (productionRuns) + lượt sản lượng (productionEntries)
   const dtData = useDowntimeData(!!currentUser); // v55: sổ lịch sử dừng máy + ngưỡng cảnh báo (số liệu dừng máy lấy trực tiếp từ flow.runs)
   window.__AMG_USER = currentUser; // phiên hiện tại cho cổng ghi dữ liệu (core/guard.js)
+  // v75: dữ liệu "sống" để cổng ghi tra lại vai trò thật (chống sửa role trong trình duyệt) và kiểm tra phạm vi tổ/công đoạn của Tổ trưởng
+  window.__AMG_USERS_LIVE = (data.users || []).map(u => ({ username: u.username, role: u.role, team: u.team, scopeStages: u.scopeStages, fullName: u.fullName, disabled: !!u.disabled }));
+  window.__AMG_ORDERS_LIVE = data.orders; window.__AMG_RUNS_LIVE = flow.runs; window.__AMG_ENTRIES_LIVE = flow.entries;
+  window.__AMG_SCRAP_LIVE = data.scrap; window.__AMG_STAFF_LIVE = data.staff; window.__AMG_ATT_LIVE = data.attendance;
   // Giao diện sáng/tối: màn hình đăng nhập luôn sáng; sau đăng nhập dùng lựa chọn đã lưu của người dùng.
   const [theme, setTheme] = useState(amgSavedTheme);
   amgApplyTheme(currentUser ? theme : "light");
@@ -54,6 +58,7 @@ function AppInner() {
   const KIOSK_IDLE_MS = 5 * 60 * 1000; // 5 phút không thao tác -> vào chế độ trình chiếu
   const KIOSK_STEP_MS = 60 * 1000; // mỗi mục hiển thị 60 giây
   const KIOSK_TABS = ["dashboard", "orders", "machines", "qc", "reports", "staff"];
+  const kioskTabs = () => { const l = KIOSK_TABS.filter(t => amgTabAllowed(window.__AMG_USER, t)); return l.length ? l : [amgDefaultTab(window.__AMG_USER)]; }; // v75: Tổ trưởng chỉ luân phiên 3 tab của mình
   const kioskPrevTab = React.useRef("dashboard");
   const kioskStepIndex = React.useRef(0);
   const activeTabRef = React.useRef(activeTab);
@@ -81,7 +86,7 @@ function AppInner() {
         kioskPrevTab.current = activeTabRef.current;
         kioskStepIndex.current = 0;
         setKioskMode(true);
-        setActiveTab(KIOSK_TABS[0]);
+        setActiveTab(kioskTabs()[0]);
       }, KIOSK_IDLE_MS);
     };
     const events = ["mousemove", "mousedown", "keydown", "touchstart", "scroll", "wheel"];
@@ -97,8 +102,9 @@ function AppInner() {
   useEffect(() => {
     if (!kioskMode) return;
     const t = setInterval(() => {
-      kioskStepIndex.current = (kioskStepIndex.current + 1) % KIOSK_TABS.length;
-      setActiveTab(KIOSK_TABS[kioskStepIndex.current]);
+      const kt = kioskTabs();
+      kioskStepIndex.current = (kioskStepIndex.current + 1) % kt.length;
+      setActiveTab(kt[kioskStepIndex.current]);
     }, KIOSK_STEP_MS);
     return () => clearInterval(t);
   }, [kioskMode]); // eslint-disable-line
@@ -140,7 +146,7 @@ function AppInner() {
     const confirmed = window.__rtdbServerConfirmed ? window.__rtdbServerConfirmed() : true;
     if (me && me.disabled && confirmed) { amgSessionEnd(); endSession("Tài khoản đã bị khóa. Liên hệ Admin."); return; }
     if (!me && confirmed && (data.users || []).length > 0) { amgSessionEnd(); endSession("Tài khoản không còn tồn tại. Liên hệ Admin."); return; }
-    if (me && (me.role !== currentUser.role || (me.team || "") !== (currentUser.team || "") || (me.fullName || "") !== (currentUser.fullName || ""))) setCurrentUser(Object.assign({}, currentUser, { role: me.role, team: me.team, fullName: me.fullName }));
+    if (me && (me.role !== currentUser.role || (me.team || "") !== (currentUser.team || "") || (me.fullName || "") !== (currentUser.fullName || "") || JSON.stringify(me.scopeStages || []) !== JSON.stringify(currentUser.scopeStages || []))) setCurrentUser(Object.assign({}, currentUser, { role: me.role, team: me.team, fullName: me.fullName, scopeStages: me.scopeStages || [] }));
   }, [data.users, data.ready, currentUser]); // eslint-disable-line
   useEffect(() => {
     if (!currentUser) return;
@@ -165,6 +171,9 @@ function AppInner() {
   amgIndexOrders(baseOrders); // v54: tra tên đơn (Khách hàng · Quy cách) theo id ở mọi tab — không hiện mã đơn
   // v48: MỘT nguồn dữ liệu đơn (data.orders, onSnapshot). Danh sách "đang hoạt động" chỉ là bộ lọc status — không xóa/nhân bản đơn.
   const activeOrders = baseOrders.filter(amgIsActiveOrder);
+  // v75: Tổ trưởng chỉ thấy nhân sự thuộc tổ của mình (danh sách, tìm kiếm, điểm danh); vai trò khác thấy đủ như cũ
+  const leaderTeam = amgLeaderTeam(currentUser);
+  const staffScoped = leaderTeam === null ? data.staff : (data.staff || []).filter(s => String(s.team || "") === leaderTeam);
   function audit(type, detail, targetId, extra) {
     const id = uid("AL");
     db.collection(FS.audit).doc(id).set({
@@ -618,7 +627,6 @@ function AppInner() {
     reports: "Báo cáo & biểu đồ",
     ops: "Điều hành sản xuất",
     warehouse: "Nhập liệu & Xuất TP",
-    inspect: "Kiểm tra QA/QC & NG",
     maintenance: "Bảo trì & sửa chữa",
     training: "Đào tạo & tăng ca",
     reports2: "Báo cáo nâng cao",
@@ -626,7 +634,11 @@ function AppInner() {
     trace: "Truy xuất & toàn vẹn",
     admin: "Quản trị hệ thống"
   };
-  const navMeta = amgNavMeta(activeTab);
+  // v75: tab đang hiển thị = tab đã chọn, nhưng (a) tab "inspect" đã gỡ → về "Chất lượng & phế liệu"; (b) không được phép (Tổ trưởng chỉ 3 tab) → về tab mặc định.
+  // Chặn ở đây là chặn cả đường vào trực tiếp (tìm kiếm, liên kết nhanh, cập nhật từ xa, trình chiếu), không chỉ ẩn nút trên menu.
+  const wantTab = activeTab === "inspect" ? "qc" : activeTab;
+  const curTab = amgTabAllowed(currentUser, wantTab) ? wantTab : amgDefaultTab(currentUser);
+  const navMeta = amgNavMeta(curTab);
   return /*#__PURE__*/React.createElement("div", {
     className: "mes-root"
   }, /*#__PURE__*/React.createElement(GlobalStyle, null), /*#__PURE__*/React.createElement("div", {
@@ -635,7 +647,7 @@ function AppInner() {
     className: "mes-sidebar-overlay",
     onClick: () => setMobileNavOpen(false)
   }), /*#__PURE__*/React.createElement(Sidebar, {
-    active: activeTab,
+    active: curTab,
     onChange: key => {
       setActiveTab(key);
       setMobileNavOpen(false);
@@ -669,10 +681,10 @@ function AppInner() {
   }, /*#__PURE__*/React.createElement(RefreshCw, {
     size: 15,
     className: "pulse-dot"
-  }), "Chế độ trình chiếu tự động — ", pageTitles[activeTab], " · Chạm màn hình để thoát"), /*#__PURE__*/React.createElement(TopBar, {
+  }), "Chế độ trình chiếu tự động — ", pageTitles[curTab], " · Chạm màn hình để thoát"), /*#__PURE__*/React.createElement(TopBar, {
     currentUser: currentUser,
     onLogout: () => { amgSessionEnd(); setCurrentUser(null); },
-    pageTitle: pageTitles[activeTab],
+    pageTitle: pageTitles[curTab],
     groupLabel: navMeta.group,
     onRefresh: data.refreshAll,
     onOpenMobileNav: () => setMobileNavOpen(true),
@@ -683,10 +695,10 @@ function AppInner() {
     onNavigateFocus: navigateFocus,
     searchOrders: data.orders,
     searchRuns: flow.runs,
-    searchStaff: data.staff,
+    searchStaff: staffScoped,
     orders: activeOrders,
     machines: data.machines,
-    attendance: data.attendance,
+    attendance: leaderTeam === null ? data.attendance : {},
     extra: extra,
     onNavigate: setActiveTab
   }), !kioskMode && /*#__PURE__*/React.createElement(UpdateBanner, null), /*#__PURE__*/React.createElement("main", {
@@ -697,8 +709,8 @@ function AppInner() {
     className: "mes-content-wrap"
   }, /*#__PURE__*/React.createElement("div", {
     className: "mes-page",
-    key: activeTab + ":" + navNonce
-  }, activeTab === "dashboard" && /*#__PURE__*/React.createElement(DashboardPage, {
+    key: curTab + ":" + navNonce
+  }, curTab === "dashboard" && /*#__PURE__*/React.createElement(DashboardPage, {
     currentUser: currentUser,
     attendance: data.attendance,
     onNavigate: setActiveTab,
@@ -717,7 +729,7 @@ function AppInner() {
     onEditKeoTrung: handleEditProductionEntry,
     onDeleteKeoTrung: handleDeleteProductionEntry,
     onUpdateScrap: handleUpdateScrap
-  }), activeTab === "orders" && /*#__PURE__*/React.createElement(OrdersPage, {
+  }), curTab === "orders" && /*#__PURE__*/React.createElement(OrdersPage, {
     extra,
     runs: flow.runs,
     entries: flow.entries,
@@ -735,11 +747,12 @@ function AppInner() {
     onBulkDelete: handleBulkDeleteOrders,
     onForceDelete: handleForceDeleteOrders,
     onRestoreSeed: handleResetSeedData
-  }), activeTab === "machines" && /*#__PURE__*/React.createElement(PlanPage, {
+  }), curTab === "machines" && /*#__PURE__*/React.createElement(PlanPage, {
     orders: data.orders,
     machines: data.machines,
     runs: flow.runs,
     entries: flow.entries,
+    handovers: flow.handovers,
     flowError: flow.error,
     auditLog: data.auditLog,
     staff: data.staff,
@@ -752,7 +765,7 @@ function AppInner() {
     onAddMachine: handleAddMachine,
     onDeleteMachine: handleDeleteMachine,
     onRestoreSeed: handleResetSeedData
-  }), activeTab === "completed" && /*#__PURE__*/React.createElement(CompletedOrdersPage, {
+  }), curTab === "completed" && /*#__PURE__*/React.createElement(CompletedOrdersPage, {
     orders: data.orders,
     runs: flow.runs,
     entries: flow.entries,
@@ -761,7 +774,7 @@ function AppInner() {
     scrap: data.scrap,
     currentUser: currentUser,
     onForceDelete: handleForceDeleteOrders
-  }), activeTab === "downtime" && /*#__PURE__*/React.createElement(DowntimeMesPage, {
+  }), curTab === "downtime" && /*#__PURE__*/React.createElement(DowntimeMesPage, {
     machines: data.machines,
     orders: data.orders,
     runs: flow.runs,
@@ -775,7 +788,7 @@ function AppInner() {
     onNavigateFocus: navigateFocus,
     onUpdateLegacy: handleUpdateDowntimeRecord,
     onDeleteLegacy: handleDeleteDowntimeRecord
-  }), activeTab === "qc" && /*#__PURE__*/React.createElement(QCPage, {
+  }), curTab === "qc" && /*#__PURE__*/React.createElement(QCPage, {
     scrap: data.scrap,
     isAdmin: isAdmin,
     currentUser: currentUser,
@@ -784,8 +797,8 @@ function AppInner() {
     onDelete: handleDeleteScrap,
     orders: data.orders,
     auditLog: data.auditLog
-  }), activeTab === "staff" && /*#__PURE__*/React.createElement(StaffPage, {
-    staff: data.staff,
+  }), curTab === "staff" && /*#__PURE__*/React.createElement(StaffPage, {
+    staff: staffScoped,
     isAdmin: isAdmin,
     canEdit: canEditStaffMachines,
     onAdd: handleAddStaff,
@@ -800,7 +813,7 @@ function AppInner() {
     extra,
     auditLog: data.auditLog,
     currentUser
-  }), activeTab === "reports" && /*#__PURE__*/React.createElement(ReportsPage, {
+  }), curTab === "reports" && /*#__PURE__*/React.createElement(ReportsPage, {
     orders: data.orders,
     machines: data.machines,
     scrap: data.scrap,
@@ -810,24 +823,22 @@ function AppInner() {
     isAdmin: isAdmin,
     onEditProductionEntry: handleEditProductionEntry,
     onDeleteProductionEntry: handleDeleteProductionEntry
-  }), activeTab === "ops" && amgAllow(currentUser, "v", "dieuhanh") && /*#__PURE__*/React.createElement(OpsPage, {
+  }), curTab === "ops" && amgAllow(currentUser, "v", "dieuhanh") && /*#__PURE__*/React.createElement(OpsPage, {
     extra, orders: data.orders, machines: data.machines, staff: data.staff, auditLog: data.auditLog, currentUser,
     runs: flow.runs, entries: flow.entries, onNavigateFocus: navigateFocus
-  }), activeTab === "warehouse" && amgAllow(currentUser, "v", "kho") && /*#__PURE__*/React.createElement(TransferPage, {
+  }), curTab === "warehouse" && amgAllow(currentUser, "v", "kho") && /*#__PURE__*/React.createElement(TransferPage, {
     extra, orders: data.orders, machines: data.machines, staff: data.staff, runs: flow.runs, entries: flow.entries, auditLog: data.auditLog, currentUser
-  }), activeTab === "inspect" && amgAllow(currentUser, "v", "qc") && /*#__PURE__*/React.createElement(InspectPage, {
-    extra, orders: data.orders, machines: data.machines, auditLog: data.auditLog, currentUser
-  }), activeTab === "maintenance" && amgAllow(currentUser, "v", "dung") && /*#__PURE__*/React.createElement(MaintenancePage, {
+  }), curTab === "maintenance" && amgAllow(currentUser, "v", "dung") && /*#__PURE__*/React.createElement(MaintenancePage, {
     extra, machines: data.machines, auditLog: data.auditLog, currentUser
-  }), activeTab === "training" && amgAllow(currentUser, "v", "nhansu") && /*#__PURE__*/React.createElement(TrainingPage, {
+  }), curTab === "training" && amgAllow(currentUser, "v", "nhansu") && /*#__PURE__*/React.createElement(TrainingPage, {
     extra, staff: data.staff, auditLog: data.auditLog, currentUser
-  }), activeTab === "reports2" && amgAllow(currentUser, "v", "baocao") && /*#__PURE__*/React.createElement(ReportsPlusPage, {
+  }), curTab === "reports2" && amgAllow(currentUser, "v", "baocao") && /*#__PURE__*/React.createElement(ReportsPlusPage, {
     auditLog: data.auditLog, scrap: data.scrap, extra, machines: data.machines, orders: data.orders
-  }), activeTab === "trace" && amgAllow(currentUser, "v", "qc") && /*#__PURE__*/React.createElement(TracePage, {
+  }), curTab === "trace" && amgAllow(currentUser, "v", "qc") && /*#__PURE__*/React.createElement(TracePage, {
     extra, orders: data.orders, machines: data.machines, auditLog: data.auditLog, onNavigate: setActiveTab
-  }), activeTab === "perms" && isRoot && /*#__PURE__*/React.createElement(PermissionsPage, {
+  }), curTab === "perms" && isRoot && /*#__PURE__*/React.createElement(PermissionsPage, {
     users: data.users, auditLog: data.auditLog
-  }), activeTab === "admin" && isRoot && /*#__PURE__*/React.createElement(AdminPage, {
+  }), curTab === "admin" && isRoot && /*#__PURE__*/React.createElement(AdminPage, {
     users: data.users,
     auditLog: data.auditLog,
     currentUser: currentUser,

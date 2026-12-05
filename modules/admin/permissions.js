@@ -8,8 +8,8 @@ function PermissionsPage({ users, auditLog }) {
   const denied = (auditLog || []).filter(a => a.type === "permission_denied");
   const cell = { padding: "6px 8px", fontSize: FZ(12), textAlign: "center", borderBottom: `1px solid ${COLORS.border}` };
   return rkh(PageFrame, {
-    eyebrow: "Quản trị", title: "Phân quyền & giám sát", subtitle: "Ma trận quyền 3 vai trò × 11 phân hệ; quyền được kiểm tra ở tầng ghi dữ liệu", icon: ShieldCheck,
-    guide: ["Chữ cái trong ô là các quyền được cấp (xem chú giải bên dưới).", "3 vai trò: Admin (toàn quyền, lập tài khoản & phân quyền) · Quản đốc (toàn quyền sử dụng, trừ tài khoản & phân quyền) · Nhân viên (xem tất cả; điều khiển Kế hoạch sản xuất và nhập số liệu). Đổi vai trò ở Quản trị hệ thống → Tài khoản.", "Mọi thao tác bị từ chối được ghi vào nhật ký với loại “permission_denied”."]
+    eyebrow: "Quản trị", title: "Phân quyền & giám sát", subtitle: "Ma trận quyền 4 vai trò × 11 phân hệ; quyền được kiểm tra ở tầng ghi dữ liệu", icon: ShieldCheck,
+    guide: ["Chữ cái trong ô là các quyền được cấp (xem chú giải bên dưới).", "4 vai trò: Admin (toàn quyền, lập tài khoản & phân quyền) · Quản đốc (toàn quyền sử dụng, trừ tài khoản & phân quyền) · Tổ trưởng (xem mọi tab trừ Quản trị hệ thống; thao tác mọi công đoạn ở Kế hoạch sản xuất, ghi/sửa Chất lượng & phế liệu, Điểm danh – Chấm công; các tab khác chỉ xem) · Nhân viên (xem tất cả; điều khiển Kế hoạch sản xuất và nhập số liệu). Đổi vai trò ở Quản trị hệ thống → Tài khoản.", "Mọi thao tác bị từ chối được ghi vào nhật ký với loại “permission_denied”."]
   },
     rkh("div", { className: "mes-card", style: { padding: 14, marginBottom: 16 } },
       rkh("div", { style: { fontWeight: 700, marginBottom: 8 } }, "Ma trận quyền"),

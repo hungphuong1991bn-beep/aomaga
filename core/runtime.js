@@ -58,7 +58,7 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
      (ai xóa, lúc nào, lý do, phiên bản lúc xóa, bản chụp để khôi phục, thời điểm MÁY CHỦ nhận). Từ đó: mọi lệnh ghi cũ nhắm vào đơn đó
      (hàng đợi cũ, thiết bị khác, nhập dữ liệu...) bị chặn lúc gửi và bị bỏ qua lúc đọc. Chỉ khôi phục có kiểm soát (Admin) mới gỡ được dấu xóa. */
   var TS_COL = "tombstones", TSLOG_COL = "tombstoneLog";
-  var GUARD_COLS = { orders: 1, productionRuns: 1, productionEntries: 1 }; // đơn + dữ liệu con gắn theo orderId
+  var GUARD_COLS = { orders: 1, productionRuns: 1, productionEntries: 1, stageHandovers: 1 }; // đơn + dữ liệu con gắn theo orderId
   function tsId(col, id) { return col + ":" + id; }
   var ROOT_URL = BASE + "/" + ROOT + ".json";
 
@@ -118,7 +118,7 @@ const AMG_RTDB_URL = "https://quanlysx-9e9ad-default-rtdb.asia-southeast1.fireba
   function tombOf(col, id) { var t = data[TS_COL] && data[TS_COL][tsId(col, id)]; return t && t.status === "deleted" ? t : null; }
   // Mã đơn mà một lệnh ghi nhắm tới (null = bộ sưu tập không được bảo vệ). Lệnh máy/sản lượng gắn với đơn qua orderId.
   function orderRefOf(col, id, obj) {
-    if (col === "orders") return id;
+    if (col === "orders" || col === "stageHandovers") return id; // sổ bàn giao: mã tài liệu = mã đơn
     if (col === "productionRuns" || col === "productionEntries") {
       var o = obj && obj.orderId;
       if (!o) { var l = data[col] && data[col][id]; o = l && l.orderId; }

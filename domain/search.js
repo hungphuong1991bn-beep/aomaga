@@ -39,8 +39,7 @@ function amgBuildSearchIndex({ orders, runs, machines, staff, extra, allowedTabs
   (machines || []).forEach(m => add("machines", "machines", m.id, `${m.id} · ${m.name || m.typeLabel || ""}`.replace(/ · $/, ""), [m.typeLabel, m.status].filter(Boolean).join(" · "), amgSearchHay(m), { q: m.id, screen: "monitor" }));
   (runs || []).forEach(r => add("runs", "machines", r.id, `${r.id} · ${r.machineId || "—"} · ${amgOrderLabelById(r.orderId)}`, [r.stageKey, r.operator, r.productionStatus].filter(Boolean).join(" · "), amgSearchHay(r), { q: r.machineId || r.id, screen: "monitor" }));
   (staff || []).forEach(s => add("staff", "staff", s.id, `${s.name || s.id}${s.code ? " · " + s.code : ""}`, [s.team, s.shift, s.status].filter(Boolean).join(" · "), amgSearchHay(s), { q: s.name || s.id }));
-  ((extra && extra.inspections) || []).forEach(r => add("quality", "inspect", r.id, `${r.id} · Phiếu kiểm tra`, [amgOrderLabelById(r.orderId), r.result, r.type].filter(Boolean).join(" · "), amgSearchHay(r), { q: r.id }));
-  ((extra && extra.ncr) || []).forEach(r => add("quality", "inspect", r.id, `${r.id} · Phiếu NG`, [amgOrderLabelById(r.orderId), r.status].filter(Boolean).join(" · "), amgSearchHay(r), { q: r.id }));
+  // v75: tab "Kiểm tra QA/QC & NG" đã gỡ khỏi giao diện (dữ liệu phiếu kiểm tra/NG vẫn được giữ nguyên) → không còn mục tìm kiếm trỏ tới tab đó.
   return out;
 }
 // Mọi từ khóa phải xuất hiện; khớp ở đầu mã/tên được ưu tiên. Mỗi nhóm giới hạn perGroup kết quả (total vẫn đếm đủ).

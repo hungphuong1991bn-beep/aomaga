@@ -390,7 +390,7 @@ function MonitorScreen({ machines, runs, orders, entries, can, openModal, act, c
 }
 
 /* ===================== TRANG KẾ HOẠCH SẢN XUẤT ===================== */
-function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff, currentUser, isAdmin, canEdit, onUpdateOrder, onNavigate, onUpdateMachine, onAddMachine, onDeleteMachine, onRestoreSeed }) {
+function PlanPage({ orders, machines, runs, entries, handovers, flowError, auditLog, staff, currentUser, isAdmin, canEdit, onUpdateOrder, onNavigate, onUpdateMachine, onAddMachine, onDeleteMachine, onRestoreSeed }) {
   const { showAlert } = useDialog();
   const focus0 = useState(() => amgTakeFocus("machines"))[0]; // từ tìm kiếm toàn hệ thống (máy / lệnh sản xuất)
   const [screen, setScreen] = useState(focus0 && focus0.screen ? focus0.screen : "plan");
@@ -443,10 +443,11 @@ function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff,
       action: can.plan && rkh(Button, { variant: "primary", onClick: () => setModal({ kind: "assign" }) }, "+ Phân lệnh (Công đoạn → Máy → Đơn)") }),
     screen === "plan" && rkh(GuideBox, { steps: guide }),
     flowError && rkh(AmgNotice, { tone: "err" }, "⛔ " + flowError),
-    can.plan && rkh(IntegrityPanel, { issues, runs, can, openModal: setModal, act }),
+    can.plan && !amgIsLeader(amgTrustedUser(currentUser)) && rkh(IntegrityPanel, { issues, runs, can, openModal: setModal, act }),
     toast && rkh("div", { className: "mes-fade-in", style: { position: "fixed", top: 70, right: 24, zIndex: 4000, maxWidth: 420, padding: "12px 16px", borderRadius: 10, fontSize: FZ(14), fontWeight: 600, color: "#fff", background: toast.tone === "ok" ? COLORS.green : COLORS.red, boxShadow: "0 6px 20px rgba(0,0,0,.3)" } }, toast.msg, toast.openOrderId && onNavigate && rkh("div", { style: { marginTop: 8 } }, rkh(Button, { size: "sm", onClick: () => openCompleted(toast.openOrderId) }, "Mở chi tiết đơn đã hoàn thành"))),
     rkh("div", { style: { display: "flex", gap: 8, marginBottom: 14 } },
-      [["plan", "Kế hoạch & phân công sản xuất"], ["monitor", "Giám sát máy móc"]].map(([k, l]) => rkh("button", { key: k, onClick: () => setScreen(k), className: "mes-btn", style: { padding: "10px 18px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: FZ(14), border: `2px solid ${screen === k ? COLORS.copper : COLORS.border}`, background: screen === k ? `${COLORS.copper}16` : COLORS.bgPanel, color: screen === k ? COLORS.copper : COLORS.textDim } }, l))),
+      [["plan", "Kế hoạch & phân công sản xuất"], ["pipeline", "Gối đầu & bàn giao"], ["monitor", "Giám sát máy móc"]].map(([k, l]) => rkh("button", { key: k, "data-testid": "plan-tab-" + k, onClick: () => setScreen(k), className: "mes-btn", style: { padding: "10px 18px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: FZ(14), border: `2px solid ${screen === k ? COLORS.copper : COLORS.border}`, background: screen === k ? `${COLORS.copper}16` : COLORS.bgPanel, color: screen === k ? COLORS.copper : COLORS.textDim } }, l))),
+    screen === "pipeline" ? rkh(PipelineScreen, { orders, machines, runs, handovers: handovers || [], currentUser }) :
     screen === "plan" ? rkh(PlanBoard, { orders, machines, runs, can, openModal: setModal, isAdmin, initialQ: focus0 && focus0.q ? focus0.q : "", initialOrderId: focus0 && focus0.orderId ? focus0.orderId : "" }) :
       rkh(MonitorScreen, { initialQ: focus0 && focus0.q ? focus0.q : "", focusMachineId: focus0 && focus0.machineId ? focus0.machineId : null, initialStatus: focus0 && focus0.status ? focus0.status : "", machines, runs, orders, entries, can, openModal: setModal, act, catalogProps: { machines, isAdmin, canEdit, onUpdateMachine, onAddMachine, onDeleteMachine, onRestoreSeed } }),
     modal && modal.kind === "detail" && ordObj && rkh(OrderPlanDetail, { order: ordObj, runs, machines, orders, auditLog, can, openModal: setModal, onClose: close, act }),

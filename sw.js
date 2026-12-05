@@ -3,7 +3,7 @@
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
    LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
-const V = 'mes-1.1.66-622b2a7';
+const V = 'mes-1.1.67-dd1da18';
 const NAV_TIMEOUT_MS = 3500;
 const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/ // v64: thư viện đã host cùng site trong vendor/ (xem APP)
 const APP = [
@@ -25,6 +25,7 @@ const APP = [
   './data/defaults.js',
   './data/downtimedata.js',
   './data/flowdata.js',
+  './data/handoverdata.js',
   './data/seed.js',
   './data/transferdata.js',
   './data/useAppData.js',
@@ -37,6 +38,7 @@ const APP = [
   './domain/kpi.js',
   './domain/opslive.js',
   './domain/overview.js',
+  './domain/pipeline.js',
   './domain/search.js',
   './domain/stages.js',
   './domain/transfers.js',
@@ -69,6 +71,7 @@ const APP = [
   './modules/orders/orders.js',
   './modules/orders/ordersboard.js',
   './modules/plan/command_center.js',
+  './modules/plan/pipeline.js',
   './modules/plan/plan.js',
   './modules/plan/plan_modals.js',
   './modules/quality/quality.js',

@@ -3,7 +3,7 @@
    Menu được nhóm theo NAV_GROUPS; chỉ hiện những mục thật sự có trong NAV_ITEMS mà người dùng có quyền xem.
    Cuộn độc lập: .mes-sb-nav { overflow-y:auto; min-height:0; overscroll-behavior:contain } nằm trong khung flex cột;
    vùng nội dung (.mes-content-scroll) là một khối anh em riêng nên lăn chuột trên Sidebar không thể làm nội dung cuộn theo. */
-const AMG_NAV_ORDER = ["dashboard", "orders", "completed", "machines", "ops", "downtime", "qc", "inspect", "trace", "warehouse", "staff", "training", "reports", "reports2", "maintenance", "perms", "admin"];
+const AMG_NAV_ORDER = ["dashboard", "orders", "completed", "machines", "ops", "downtime", "qc", "trace", "warehouse", "staff", "training", "reports", "reports2", "maintenance", "perms", "admin"];
 function amgNavVisible(currentUser, role) {
   return NAV_ITEMS.filter(n => n.roles.includes(role) && (!n.mod || amgIsPower(currentUser) || amgCan(currentUser, "v", n.mod)));
 }
