@@ -1,3 +1,14 @@
+# v77 · Làm lại mục "Gối đầu & bàn giao" (Kế hoạch sản xuất)
+- **Sửa lỗi chồng chữ tận gốc**: mỗi ô của hàng công đoạn dùng `grid-area: name|bar|n1…` nội tuyến, nhưng các tên vùng chỉ được khai báo trong `@media (max-width:900px)`. Trên máy tính lưới không có `grid-template-areas` nên cả 10 ô rơi vào một cột ngầm định → chữ và nút "Lập phiếu" đè lên nhau. Nay: MỘT lưới cột (`--pl-cols`) dùng chung cho dòng tiêu đề và mọi dòng; mỗi ô có lớp riêng `.pl-c-*`; không `position:absolute`, không `transform:scale`.
+- Bảng ⇄ thẻ theo bề rộng thực của vùng nội dung (`@container`): ≥1100px bảng đầy đủ; 900–1099px bảng gọn cho laptop; <900px mỗi công đoạn là một thẻ (tên nổi bật, số liệu theo nhóm, nút thao tác riêng ở cuối). Vùng cuộn ngang riêng `.pl-scroll` chỉ là lưới an toàn.
+- KPI thiết kế lại (icon, số lớn, tên, mô tả, màu theo trạng thái; bấm để lọc). Bộ lọc một hàng (mobile: thu vào nút "Bộ lọc"). Thêm nút Xóa lọc và Chú giải màu.
+- Thẻ đơn: khách hàng, quy cách, khối lượng, ngày đặt, ngày giao (báo quá hạn), trạng thái đơn, số công đoạn đang chạy, Lịch sử gối đầu. Mã đơn nội bộ vẫn ẩn theo quy ước v54.
+- Bảng công đoạn: Công đoạn·Máy | Đã nhận | Đã chạy | Đã chuyển | Chờ nhận | Còn tại máy | Tiến độ (thanh phân đoạn + %) | Trạng thái (huy hiệu có chữ) | Thao tác. Số căn phải, phân cách hàng nghìn.
+- 9 trạng thái hiển thị suy ra từ số liệu có sẵn (`amgPipelineStageStatus` trong domain/pipeline.js): Chưa nhận, Chưa chạy, Chờ nhận, Đang sản xuất, Đã chuyển một phần, Đã chuyển đủ, Hoàn thành, Tạm dừng, Có sai lệch.
+- Hộp thoại lập phiếu: thông tin đơn/công đoạn xuất–nhận, "Có thể bàn giao", nút Tối đa, khóa khi vượt, nút Hủy / Xác nhận bàn giao. Lịch sử phiếu: bảng đủ cột + chi tiết từng phiếu + nhật ký dạng dòng thời gian, nhãn "Có sai lệch NG".
+- KHÔNG đổi: công thức sản lượng, sổ bàn giao `stageHandovers`, quy tắc kiểm soát bàn giao, cơ chế phiếu/xác nhận/lịch sử, phân quyền, cơ sở dữ liệu. Công đoạn trước và sau vẫn chạy đồng thời theo lượng đã bàn giao; phiếu không cộng vào sản lượng.
+- File sửa: modules/plan/pipeline.js (viết lại giao diện), domain/pipeline.js (chỉ thêm hàm thuần cuối file), index.html (?v=77.0), sw.js (cache mes-v77-goi-dau-enterprise). Test: thêm accept77_goi_dau_ui.js (7), cập nhật check_assets.js/accept57.js (số phiên bản), script đo trình duyệt thật responsive/pipeline_lib.py, pipeline_sweep.py.
+
 # v76 · Giao diện Enterprise & responsive toàn hệ thống
 - Tổng quan thiết kế lại (banner logo/đồng bộ/làm mới, KPI, bảng công đoạn ⇄ thẻ, dashboard máy móc có biểu đồ, đơn hàng cần chú ý ⇄ thẻ) bằng container query.
 - Design System chung trong ui/globalstyle.js; Sidebar tự thu gọn 861–1279px; bảng → thẻ có nhãn trên điện thoại; hộp thoại toàn màn hình trên điện thoại.

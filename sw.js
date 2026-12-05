@@ -3,7 +3,7 @@
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
    LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
-const V = 'mes-v75-gac-dau-to-truong'; // đổi tên khi có bản mới để trình duyệt/TV tải lại toàn bộ mã
+const V = 'mes-v77-goi-dau-enterprise'; // đổi tên khi có bản mới để trình duyệt/TV tải lại toàn bộ mã
 const NAV_TIMEOUT_MS = 3500;
 const CDN = [
 ]; // v64: thư viện đã host cùng site trong vendor/ (xem APP)

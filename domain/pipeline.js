@@ -169,3 +169,64 @@ function amgHoFlatten(ledgers) {
   (ledgers || []).forEach(l => amgHoSlips(l).forEach(s => rows.push(Object.assign({}, s, { orderId: s.orderId || l.orderId }))));
   return rows.sort((a, b) => String(b.handoverAt || b.createdAt || "").localeCompare(String(a.handoverAt || a.createdAt || "")));
 }
+
+/* ===================== TRẠNG THÁI & TỔNG HỢP HIỂN THỊ (v77) =====================
+   Các hàm THUẦN phục vụ giao diện "Gối đầu & bàn giao": suy ra từ kết quả amgPipelineStages, không đọc/ghi dữ liệu,
+   không đổi công thức nghiệp vụ ở trên. Công đoạn trước và sau chạy ĐỒNG THỜI theo sản lượng đã bàn giao:
+   một công đoạn đã chuyển một phần vẫn có thể đang chạy tiếp phần còn lại. */
+const AMG_PL_STATUS = {
+  chua_nhan: { label: "Chưa nhận", tone: "gray", hint: "Chưa nhận bán thành phẩm từ công đoạn trước" },
+  chua_chay: { label: "Chưa chạy", tone: "gray", hint: "Chưa có sản lượng chạy tại công đoạn này" },
+  cho_nhan: { label: "Chờ nhận", tone: "orange", hint: "Có phiếu bàn giao đang chờ công đoạn nhận xác nhận" },
+  dang_sx: { label: "Đang sản xuất", tone: "blue", hint: "Có lệnh máy đang chạy" },
+  chuyen_mot_phan: { label: "Đã chuyển một phần", tone: "lime", hint: "Đã chuyển một phần sang công đoạn sau, phần còn lại vẫn tại công đoạn này" },
+  chuyen_du: { label: "Đã chuyển đủ", tone: "green", hint: "Toàn bộ sản lượng đã chạy đã được công đoạn sau xác nhận nhận" },
+  hoan_thanh: { label: "Hoàn thành", tone: "green", hint: "Công đoạn cuối đã hoàn thành" },
+  tam_dung: { label: "Tạm dừng", tone: "yellow", hint: "Lệnh máy đang tạm dừng" },
+  sai_lech: { label: "Có sai lệch", tone: "red", hint: "Số liệu bàn giao vượt sản lượng đã chạy — cần kiểm tra" }
+};
+// Thứ tự ưu tiên: sai lệch > tạm dừng > đang chạy > đã chuyển đủ > hoàn thành > chờ nhận > chuyển một phần > chưa chạy/chưa nhận
+function amgPipelineStageStatus(st) {
+  if (!st) return "chua_nhan";
+  const EPS = AMG_HO_EPS;
+  if (st.over || (st.warnings || []).some(w => w.level === "err")) return "sai_lech";
+  if (st.state === "paused") return "tam_dung";
+  if (st.state === "running") return "dang_sx";
+  const handled = (Number(st.outConfirmed) || 0) + (Number(st.ngSlip) || 0);
+  if (st.produced > EPS && !st.isLast && handled + EPS >= st.produced && (st.complete || (st.remainToRun !== null && st.remainToRun <= EPS))) return "chuyen_du";
+  if (st.isLast && st.complete) return "hoan_thanh";
+  if ((st.outWaiting + st.outPending) > EPS || (st.inWaiting + st.inPending) > EPS) return "cho_nhan";
+  if (st.outConfirmed > EPS) return "chuyen_mot_phan";
+  if (!st.isFirst && !(st.received > EPS)) return "chua_nhan";
+  return "chua_chay";
+}
+// Trạng thái chung của đơn (hiển thị ở đầu thẻ đơn)
+function amgPipelineOrderStatus(stages) {
+  const list = stages || [];
+  const keys = list.map(amgPipelineStageStatus);
+  if (keys.indexOf("sai_lech") > -1) return "sai_lech";
+  if (list.some(s => s.state === "running")) return "dang_sx";
+  if (list.some(s => s.state === "paused")) return "tam_dung";
+  if (list.length && list.every(s => s.complete)) return "hoan_thanh";
+  if (keys.indexOf("cho_nhan") > -1) return "cho_nhan";
+  return list.some(s => s.produced > AMG_HO_EPS) ? "chuyen_mot_phan" : "chua_chay";
+}
+// Các đoạn của thanh tiến độ, tính theo % tổng khối lượng đơn (hoặc mốc lớn nhất nếu đơn không có số lượng)
+function amgPipelineProgress(st) {
+  const T = st.target || Math.max(st.produced, st.inputBase || 0, 1);
+  const pc = n => Math.max(0, Math.min(100, (n / T) * 100));
+  const atStage = Math.max(0, amgHoR2(st.produced - st.outConfirmed - st.outWaiting - st.outPending - st.ngSlip));
+  return {
+    target: T, atStage, pct: pc(st.produced),
+    transferred: pc(st.outConfirmed), waiting: pc(st.outWaiting), pending: pc(st.outPending), atStagePct: pc(atStage)
+  };
+}
+// Các chỉ số KPI. cards: [{ order, stages }]. Công thức giữ nguyên như bản v75.
+function amgPipelineSummary(cards) {
+  const list = cards || [];
+  const running = list.reduce((n, c) => n + c.stages.filter(st => st.state === "running").length, 0);
+  const parallelOrders = list.filter(c => c.stages.filter(st => st.state === "running").length >= 2).length;
+  const waiting = list.reduce((n, c) => n + c.stages.reduce((m, st) => m + (st.inWaiting > AMG_HO_EPS ? 1 : 0), 0), 0);
+  const warns = list.reduce((n, c) => n + c.stages.reduce((m, st) => m + st.warnings.filter(w => w.level !== "info").length, 0), 0);
+  return { orders: list.length, running, parallelOrders, waiting, warns };
+}
