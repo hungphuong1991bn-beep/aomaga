@@ -65,6 +65,8 @@ function Sidebar({
           className: "mes-nav-item" + (isActive ? " is-active" : "")
         }, h(Icon, { size: 18 }), h("span", null, item.label));
       })))),
+  h("div", { className: "mes-sb-photo", "aria-hidden": "true", style: { backgroundImage: `url(${LOGIN_FULL_BG_DATA_URI})` } },
+    h("div", { className: "mes-sb-photo-t" }, h("b", null, "AOMAGA MES"), h("i", null, "Kiến tạo nhà máy thông minh"))),
   h("div", { className: "mes-sb-foot" },
     h("button", { onClick: onToggleCollapse, className: "mes-sb-collapse", title: collapsed ? "Mở rộng menu" : "Thu gọn menu", "aria-label": collapsed ? "Mở rộng menu" : "Thu gọn menu", "aria-expanded": !collapsed },
       collapsed ? h(ChevronRight, { size: 16 }) : h(React.Fragment, null, h(ChevronDown, { size: 16, style: { transform: "rotate(90deg)" } }), "Thu gọn"))),
@@ -378,27 +380,4 @@ function UpdateBanner() {
         staged ? h("button", { type: "button", className: "amg-upd-btn", onClick: later }, "Để sau") : null,
         h("button", { type: "button", className: "amg-upd-btn", onClick: () => setDetail(true) }, "Xem chi tiết"))),
     detail ? h(UpdateDetailModal, { onClose: () => setDetail(false), cur, next, status, notes }) : null);
-}
-
-/* ===================== BẢNG → THẺ TRÊN ĐIỆN THOẠI (v76) =====================
-   Chỉ GẮN THUỘC TÍNH: mỗi ô <td> nhận data-l = tên cột; bảng đơn giản được đánh dấu data-stack. CSS (≤720px) xếp mỗi dòng thành một thẻ có nhãn.
-   Không đổi dữ liệu, nút, sự kiện. Bảng > 8 cột, có gộp ô (colspan/rowspan) hoặc chân bảng giữ dạng bảng và cuộn ngang trong khung riêng (không mất cột nào). */
-function amgStackTables(root) {
-  if (!root || !root.querySelectorAll) return;
-  root.querySelectorAll("table.mes-table").forEach(t => {
-    const head = t.tHead && t.tHead.rows.length === 1 ? t.tHead.rows[0] : null;
-    if (!head || t.tFoot || head.cells.length > 8 || t.querySelector("[colspan],[rowspan],table table") || t.hasAttribute("data-nostack")) { if (t.hasAttribute("data-stack")) t.removeAttribute("data-stack"); return; }
-    const labels = Array.prototype.map.call(head.cells, c => (c.textContent || "").replace(/\s+/g, " ").trim());
-    Array.prototype.forEach.call(t.tBodies, tb => Array.prototype.forEach.call(tb.rows, r => Array.prototype.forEach.call(r.cells, (c, i) => { const l = labels[i] || ""; if (c.getAttribute("data-l") !== l) c.setAttribute("data-l", l); })));
-    if (!t.hasAttribute("data-stack")) t.setAttribute("data-stack", "1");
-  });
-}
-function amgInstallStackTables(el) {
-  if (!el || typeof MutationObserver === "undefined") return function () {};
-  let raf = 0;
-  const run = () => { raf = 0; try { amgStackTables(el); } catch (e) { /* trang trí: không được làm hỏng ứng dụng */ } };
-  const mo = new MutationObserver(() => { if (!raf) raf = (window.requestAnimationFrame || setTimeout)(run); });
-  mo.observe(el, { childList: true, subtree: true });
-  run();
-  return () => { mo.disconnect(); };
 }

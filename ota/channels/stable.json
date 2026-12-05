@@ -2,13 +2,13 @@
   "schema": 1,
   "app": "aomaga-mes",
   "channel": "stable",
-  "seq": 1796453660,
-  "version": "1.1.69",
-  "id": "1.1.69-69a2a17",
-  "build": 40,
-  "release": "releases/1.1.69-69a2a17",
-  "manifestSha256": "f932c27c2bcea448fe12272b8a7dd810548875a9ccc3543409bd3511e0d90b8c",
-  "issuedAt": "2026-12-05T06:54:20.110Z",
+  "seq": 1796463377,
+  "version": "1.1.75",
+  "id": "1.1.75-31c1b15",
+  "build": 46,
+  "release": "releases/1.1.75-31c1b15",
+  "manifestSha256": "87f7aad9d47e16f34ef49979db362a9817ab5fe8db205aa946df0466b3fc8653",
+  "issuedAt": "2026-12-05T09:36:17.267Z",
   "reason": "deploy",
   "minShell": {
     "electron": "1.1.0",
@@ -17,15 +17,14 @@
   "dataSchema": 1,
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Khung ứng dụng (1 tệp)",
+    "Cập nhật tài liệu",
+    "Cập nhật Tổng quan, Giao diện chung (2 tệp)",
+    "Cập nhật Tổng quan, Giao diện chung (4 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Khung ứng dụng và 2 mục khác (11 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Quản trị hệ thống và 2 mục khác (7 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 9 mục khác (27 tệp)",
-    "Cập nhật tài liệu",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 7 mục khác (17 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng, Thời gian dừng máy và 1 mục khác (8 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (15 tệp)",
-    "Cập nhật Quy trình phát hành (1 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng, Trung tâm cập nhật và 5 mục khác (12 tệp)",
-    "Cập nhật Tài liệu (1 tệp)"
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Thời gian dừng máy và 1 mục khác (8 tệp)"
   ]
 }

@@ -1,23 +1,22 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.69-69a2a17",
-  "version": "1.1.69",
-  "build": 40,
-  "commit": "69a2a17",
-  "builtAt": "2026-12-05T06:53:21.239Z",
+  "id": "1.1.75-31c1b15",
+  "version": "1.1.75",
+  "build": 46,
+  "commit": "31c1b15",
+  "builtAt": "2026-12-05T09:35:14.848Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Khung ứng dụng (1 tệp)",
+    "Cập nhật tài liệu",
+    "Cập nhật Tổng quan, Giao diện chung (2 tệp)",
+    "Cập nhật Tổng quan, Giao diện chung (4 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Khung ứng dụng và 2 mục khác (11 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Quản trị hệ thống và 2 mục khác (7 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 9 mục khác (27 tệp)",
-    "Cập nhật tài liệu",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 7 mục khác (17 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng, Thời gian dừng máy và 1 mục khác (8 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (15 tệp)",
-    "Cập nhật Quy trình phát hành (1 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng, Trung tâm cập nhật và 5 mục khác (12 tệp)",
-    "Cập nhật Tài liệu (1 tệp)"
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Thời gian dừng máy và 1 mục khác (8 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -198,7 +197,7 @@
     },
     {
       "p": "index.html",
-      "h": "25a0bed0ee62bcdfc0f14333b1d25d11db629c6cfb678148a6dfeb7de65856d0",
+      "h": "621aaa289900fa7bc28a813924a8b13fea5b9213fde7b4b65124729b687a251f",
       "s": 35825
     },
     {
@@ -238,8 +237,8 @@
     },
     {
       "p": "modules/app/appinner.js",
-      "h": "9f7f76ca97534e32c1407f1b19e21a8ca989e438ace5b72bb97c20ad0ae0083e",
-      "s": 44454
+      "h": "3d29e5c1ade28415083f80214953824429c65d857dac0e070ddd824a9d86c8da",
+      "s": 44514
     },
     {
       "p": "modules/auth/login.js",
@@ -253,8 +252,8 @@
     },
     {
       "p": "modules/dashboard/overview.js",
-      "h": "121429ed9ca2d6a76c13e9be4390e26948da66cd4510a140046dbc05ce762bfc",
-      "s": 44477
+      "h": "56338f25c4aaf9cbab75e133334845786f35e3c60922d6e0fa58b7272130c7dd",
+      "s": 50027
     },
     {
       "p": "modules/dashboard/roleoverview.js",
@@ -408,7 +407,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "82122d61fa7d7f5d9eade1dcab3867426a1f9377f6301302ad9fa9568ff28c13",
+      "h": "e842bc0f6a738bf2352e013c5b820876ecd2b9457d089ecbf850cd77c8926faa",
       "s": 5584
     },
     {
@@ -418,7 +417,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "bab0d3ea066b32ecd05ce763fbefe6592dab2344d53a8980dda1c0a3f6bea310",
+      "h": "e9a20a82ef48f546743341c9c4604f29842dd2bb7ee22291641322135a934e5b",
       "s": 507
     },
     {
@@ -428,7 +427,7 @@
     },
     {
       "p": "sw.js",
-      "h": "8fa9987fc64ff06a3a2b742caa4ed2fa84723cbcee21d9c7d47d58adf96df2c1",
+      "h": "a12fcc29f7e63270595b8b0e3fde151b225fd2af8efe2e3e1e3b8305c1d78ee8",
       "s": 7562
     },
     {
@@ -443,8 +442,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "12d1c516aeebb2290f05cf31e8e840224a124d231f2130b3472015932dd9782c",
-      "s": 142801
+      "h": "bf3db8cd04685eba4fe9c45cebf30acfd5874bf47bfc9f80cc22735815b99b6e",
+      "s": 152468
     },
     {
       "p": "ui/grid.js",
@@ -458,13 +457,13 @@
     },
     {
       "p": "ui/icons_extra.js",
-      "h": "5764885ec704a0eb92e4423ddeeec9290b80edee35e07ed850e6b287166b1363",
-      "s": 2687
+      "h": "c56e6c050f2a769d4ca9c4692efdd1524cf519eb28e54b97554b45d7bb00bd9f",
+      "s": 2869
     },
     {
       "p": "ui/layout.js",
-      "h": "79024034f6f91500423aa6eddb3666ef6123cd78ecf32c7c320827351091966f",
-      "s": 33732
+      "h": "2ea2e2b4030c27d6d958282e8b3bbbdcbc4e432db0de7f07220f81b2609fb8ed",
+      "s": 32151
     },
     {
       "p": "ui/recordkit.js",
@@ -503,7 +502,7 @@
     },
     {
       "p": "version.json",
-      "h": "079ad6a7502391e34ac06f0d8a171a796aa39512f3564d74c27d205a77bb4a92",
+      "h": "da53a5c5677dd4a7290541244026b700e951bd419f53e97f6f6ff467643e07f2",
       "s": 154
     }
   ]
