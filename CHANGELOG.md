@@ -1,3 +1,8 @@
+# v76 · Giao diện Enterprise & responsive toàn hệ thống
+- Tổng quan thiết kế lại (banner logo/đồng bộ/làm mới, KPI, bảng công đoạn ⇄ thẻ, dashboard máy móc có biểu đồ, đơn hàng cần chú ý ⇄ thẻ) bằng container query.
+- Design System chung trong ui/globalstyle.js; Sidebar tự thu gọn 861–1279px; bảng → thẻ có nhãn trên điện thoại; hộp thoại toàn màn hình trên điện thoại.
+- Bộ kiểm thử trình duyệt thật: docs/kiem-thu/responsive/.
+
 ## Chưa phát hành — Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)
 - Bỏ tab "Kiểm tra QA/QC & NG" khỏi menu/tìm kiếm/phân quyền; liên kết cũ tự chuyển sang "Chất lượng & phế liệu". Dữ liệu chất lượng/NG/kiểm tra giữ nguyên, không xóa.
 - Kế hoạch sản xuất có màn hình thứ 3 "Gối đầu & bàn giao": thẻ theo đơn, thanh tiến độ từng công đoạn (đã chuyển/chờ nhận/chờ giao/còn tại máy), bộ lọc đơn-khách-công đoạn-máy-trạng thái, cảnh báo, phiếu bàn giao (Chờ bàn giao → Chờ xác nhận nhận → Đã xác nhận/Từ chối/Hủy), lịch sử từng đơn, chế độ TV, responsive.
