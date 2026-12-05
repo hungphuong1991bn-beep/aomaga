@@ -379,3 +379,26 @@ function UpdateBanner() {
         h("button", { type: "button", className: "amg-upd-btn", onClick: () => setDetail(true) }, "Xem chi tiết"))),
     detail ? h(UpdateDetailModal, { onClose: () => setDetail(false), cur, next, status, notes }) : null);
 }
+
+/* ===================== BẢNG → THẺ TRÊN ĐIỆN THOẠI (v76) =====================
+   Chỉ GẮN THUỘC TÍNH: mỗi ô <td> nhận data-l = tên cột; bảng đơn giản được đánh dấu data-stack. CSS (≤720px) xếp mỗi dòng thành một thẻ có nhãn.
+   Không đổi dữ liệu, nút, sự kiện. Bảng > 8 cột, có gộp ô (colspan/rowspan) hoặc chân bảng giữ dạng bảng và cuộn ngang trong khung riêng (không mất cột nào). */
+function amgStackTables(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll("table.mes-table").forEach(t => {
+    const head = t.tHead && t.tHead.rows.length === 1 ? t.tHead.rows[0] : null;
+    if (!head || t.tFoot || head.cells.length > 8 || t.querySelector("[colspan],[rowspan],table table") || t.hasAttribute("data-nostack")) { if (t.hasAttribute("data-stack")) t.removeAttribute("data-stack"); return; }
+    const labels = Array.prototype.map.call(head.cells, c => (c.textContent || "").replace(/\s+/g, " ").trim());
+    Array.prototype.forEach.call(t.tBodies, tb => Array.prototype.forEach.call(tb.rows, r => Array.prototype.forEach.call(r.cells, (c, i) => { const l = labels[i] || ""; if (c.getAttribute("data-l") !== l) c.setAttribute("data-l", l); })));
+    if (!t.hasAttribute("data-stack")) t.setAttribute("data-stack", "1");
+  });
+}
+function amgInstallStackTables(el) {
+  if (!el || typeof MutationObserver === "undefined") return function () {};
+  let raf = 0;
+  const run = () => { raf = 0; try { amgStackTables(el); } catch (e) { /* trang trí: không được làm hỏng ứng dụng */ } };
+  const mo = new MutationObserver(() => { if (!raf) raf = (window.requestAnimationFrame || setTimeout)(run); });
+  mo.observe(el, { childList: true, subtree: true });
+  run();
+  return () => { mo.disconnect(); };
+}

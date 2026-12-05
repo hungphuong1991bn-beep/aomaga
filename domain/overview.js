@@ -96,7 +96,7 @@ function amgOvOrderItem(r, runs, now) {
   else if (bucket === "unconfirmed") { statusKey = "unconfirmed"; statusLabel = "Chưa xác nhận quy trình"; tone = "textFaint"; }
   else if (unassigned) { statusKey = "unassigned"; statusLabel = "Chưa bố trí máy"; tone = "amber"; }
   return {
-    id: o.id, customer: o.customer || "", spec: o.spec || "", label: amgOrderLabel(o), unit,
+    id: o.id, code: String(o.orderCode || "").trim(), customer: o.customer || "", spec: o.spec || "", label: amgOrderLabel(o), unit,
     qty: Number.isFinite(qty) && qty > 0 ? qty : null, done, remain: Number.isFinite(qty) ? Math.max(0, Math.round((qty - done) * 100) / 100) : null,
     pct: r.prog.pct, stageKey: pb && pb.stageKey ? pb.stageKey : null, stageLabel: pb && pb.stageKey ? amgStageLabel(pb.stageKey) : "",
     machines: [...new Set(openR.map(x => x.machineId))].sort(amgNaturalCmp), deliveryDate: o.deliveryDate ? String(o.deliveryDate).slice(0, 10) : "",

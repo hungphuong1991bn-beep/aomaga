@@ -81,33 +81,41 @@ function OvCredit() {
         v.staged ? h("span", { className: "ov-credit-new", title: "Có phiên bản mới — xem thanh thông báo phía trên nội dung" }, "Có bản mới " + (v.staged === "mới" ? "" : "v" + v.staged)) : null)));
 }
 
-/* ---------- 1. Lời chào ---------- */
-function OvBanner({ user, ov, onRefresh, refreshing }) {
+/* ---------- 1. Lời chào (v76: banner gọn — logo · lời chào · phiên bản · giờ · trạng thái đồng bộ · làm mới) ---------- */
+function OvSyncChip({ sync }) {
+  const h = React.createElement, v = amgSyncView(sync, Date.now());
+  return h("div", { className: "ov-sync ov-sync--" + v.tone, "data-testid": "ov-sync", "data-phase": v.phase, role: "status", title: v.title },
+    h("i", { className: "ov-sync-dot", "aria-hidden": "true" }), h("span", { className: "ov-sync-t" }, h("b", null, v.label), v.sub ? h("small", null, v.sub) : null));
+}
+function OvBanner({ user, ov, onRefresh, refreshing, sync }) {
   const h = React.createElement;
   const name = String(user.fullName || user.username || "").trim() || "bạn";
   return h("section", { className: "ov-banner", "aria-label": "Lời chào" },
     h("div", { className: "ov-banner-l" },
-      h("div", { className: "ov-greet" }, `${amgOvGreeting(ov.now)}!`),
-      h("h1", { className: "ov-hello mes-display", "data-testid": "ov-hello" }, `Xin chào, ${name}!`),
-      h("div", { className: "ov-desc" }, "Chào mừng bạn đến với Trung tâm điều hành sản xuất AOMAGA MES."),
-      h(OvCredit, null)),
+      h("img", { className: "ov-logo", src: LOGO_DATA_URI, alt: "AOMAGA", width: 56, height: 56 }),
+      h("div", { className: "ov-banner-t" },
+        h("div", { className: "ov-greet" }, `${amgOvGreeting(ov.now)}!`),
+        h("h1", { className: "ov-hello mes-display", "data-testid": "ov-hello" }, `Xin chào, ${name}!`),
+        h("div", { className: "ov-desc" }, "Chào mừng bạn đến với Trung tâm điều hành sản xuất AOMAGA MES."),
+        h(OvCredit, null))),
     h("div", { className: "ov-banner-r" },
       h(OvClock, null),
       h("div", { className: "ov-banner-act" },
+        h(OvSyncChip, { sync }),
         h("button", { type: "button", className: "ov-refresh", onClick: onRefresh, "aria-busy": refreshing ? "true" : "false", "aria-label": "Làm mới dữ liệu", title: "Nối lại luồng dữ liệu, gửi thay đổi đang chờ và tính lại số liệu" },
-          h(RefreshCw, { size: 15, className: refreshing ? "ov-spin" : "" }), "Làm mới"))));
+          h(RefreshCw, { size: 15, className: refreshing ? "ov-spin" : "" }), h("span", null, "Làm mới")))));
 }
 
 /* ---------- 2. KPI ---------- */
 function OvKpiCard({ k, go, enabled }) {
   const h = React.createElement, c = OV_TONE(k.tone), Ic = ovIcon(k.icon), empty = k.value === null || k.value === undefined;
   const body = [
-    h("div", { key: "t", className: "ov-kpi-top" }, h("span", { className: "ov-kpi-ic", style: { background: c + "1F", color: c } }, h(Ic, { size: 20, color: c })), h("span", { className: "ov-kpi-l" }, k.label)),
-    h("div", { key: "v", className: "ov-kpi-v" + (empty ? " ov-kpi-v--empty" : ""), style: { color: empty ? undefined : c } }, empty ? "Chưa có dữ liệu" : (typeof k.value === "number" ? fmtNum(k.value) : k.value), k.unit && !empty ? h("small", null, " " + k.unit) : null),
+    h("div", { key: "t", className: "ov-kpi-top" }, h("span", { className: "ov-kpi-ic" }, h(Ic, { size: 20, color: c })), h("span", { className: "ov-kpi-l" }, k.label)),
+    h("div", { key: "v", className: "ov-kpi-v" + (empty ? " ov-kpi-v--empty" : "") }, empty ? "Chưa có dữ liệu" : (typeof k.value === "number" ? fmtNum(k.value) : k.value), k.unit && !empty ? h("small", null, " " + k.unit) : null),
     k.pct !== null && k.pct !== undefined ? h("div", { key: "b", className: "ov-kpi-bar" }, h(OvBar, { pct: k.pct, tone: k.tone, thin: true })) : null,
     k.sub ? h("div", { key: "s", className: "ov-kpi-s" }, k.delta ? h("b", { className: "ov-delta" }, "↑ " + k.delta + " ") : null, k.delta ? k.sub.replace(/^\+\d+\s*/, "") : k.sub) : null
   ];
-  const props = { className: "ov-kpi", "data-kpi": k.key, title: k.source ? "Nguồn dữ liệu: " + k.source : undefined, style: { borderTopColor: c, background: `linear-gradient(180deg, ${c}0F, transparent 70%), var(--c-panel)` } };
+  const props = { className: "ov-kpi ov-kpi--" + (k.tone || "neutral"), "data-kpi": k.key, title: k.source ? "Nguồn dữ liệu: " + k.source : undefined, style: { "--ovc": c } };
   return enabled ? h("button", Object.assign({ type: "button", onClick: () => go(k.target), "aria-label": k.label + ": " + (empty ? "chưa có dữ liệu" : k.value) + ". Nhấn để mở." }, props), body) : h("div", props, body);
 }
 
@@ -158,10 +166,12 @@ function OvMachines({ ov, go, can }) {
   return h(OvCard, { id: "machines", title: `Điều hành máy móc (${ov.groups.filter(x => x.total > 0).length} nhóm – ${total} máy)`, icon: Cog, flush: true,
     action: h("button", { type: "button", className: "ov-link", onClick: () => go({ tab: "machines", focus: { screen: "monitor" }, groupKey: "all" }) }, "Xem chi tiết ", h(ArrowRight, { size: 13 })) },
     total === 0 ? ovEmpty("Chưa có dữ liệu máy móc.") : h("div", { className: "ov-mwrap" },
+      h("div", { className: "ov-mtop" },
+      h("div", { className: "ov-mchart", "data-testid": "ov-mchart" }, h(OvDonut, { segs: ov.charts.machineStatus, size: 128, thick: 16, center: rate === null ? "—" : ovPct(rate), sub: "đang chạy" }), h(OvLegend, { segs: ov.charts.machineStatus.filter(s => s.n > 0) })),
       h("div", { className: "ov-msum", "data-testid": "ov-msum" }, [
         ["Tổng máy", total, "text"], ["Đang chạy", sum.running, "green"], ["Chờ lệnh", sum.waiting, "blue"], ["Dừng / bảo trì", sum.stopped, "red"]
       ].map(([l, v, t]) => h("div", { key: l, className: "ov-msum-i" }, h("span", { className: "ov-msum-l" }, l), h("b", { className: "ov-msum-v", style: { color: t === "text" ? undefined : OV_TONE(t) } }, v))),
-        h("div", { className: "ov-msum-i ov-msum-rate" }, h("span", { className: "ov-msum-l" }, "Tỷ lệ hoạt động"), h("b", { className: "ov-msum-v", style: { color: OV_TONE(rate >= 80 ? "green" : rate >= 50 ? "amber" : "red") } }, ovPct(rate)), h(OvBar, { pct: rate, tone: rate >= 80 ? "green" : rate >= 50 ? "amber" : "red", thin: true }))),
+        h("div", { className: "ov-msum-i ov-msum-rate" }, h("span", { className: "ov-msum-l" }, "Tỷ lệ hoạt động"), h("b", { className: "ov-msum-v", style: { color: OV_TONE(rate >= 80 ? "green" : rate >= 50 ? "amber" : "red") } }, ovPct(rate)), h(OvBar, { pct: rate, tone: rate >= 80 ? "green" : rate >= 50 ? "amber" : "red", thin: true })))),
       h("div", { className: "ov-mgrid" }, ov.groups.map(x => h("button", { key: x.key, type: "button", className: "ov-mg" + (open === x.key ? " ov-mg--on" : "") + (x.flags.length ? " ov-mg--warn" : ""), "data-group": x.key, "aria-expanded": open === x.key, onClick: () => pickGroup(x.key), title: `Xem danh sách ${x.total} máy của nhóm ${x.label}`, style: { borderLeftColor: x.color } },
         h("div", { className: "ov-mg-main" },
           h("div", { className: "ov-mg-n" }, x.label.replace(/^Máy\s+/, "Máy ")),
@@ -218,7 +228,7 @@ function OvOrders({ ov, go, can }) {
       rows.slice(0, limit).map(i => {
         const tone = i.tone, due = i.deliveryDate ? i.deliveryDate.split("-").reverse().join("/") : "—";
         return h("button", { key: i.id, type: "button", className: "ov-orow ov-orow--" + i.statusKey, role: "row", "data-order": i.id, onClick: () => go({ tab: "orders", focus: { orderId: i.id } }), title: "Mở chi tiết đơn hàng" },
-          h("div", { className: "ov-o-name", "data-l": "Khách hàng" }, h("b", null, i.customer || "—"), h("small", null, i.spec || "Chưa có quy cách")),
+          h("div", { className: "ov-o-name", "data-l": "Khách hàng" }, h("b", null, i.customer || "—"), h("small", null, i.spec || "Chưa có quy cách"), i.code ? h("small", { className: "ov-o-code mes-mono" }, "Mã đơn " + i.code) : null),
           h("div", { "data-l": "SL đặt" }, i.qty === null ? "—" : `${fmtNum(i.qty)} ${i.unit}`),
           h("div", { "data-l": "Đã thực hiện" }, `${fmtNum(i.done)} ${i.unit}`),
           h("div", { "data-l": "Còn lại" }, i.remain === null ? "—" : `${fmtNum(i.remain)} ${i.unit}`),
@@ -354,7 +364,7 @@ function ProductionOverview({ currentUser, orders, machines, staff, scrap, atten
   const refresh = () => { try { if (window.__rtdbResync) window.__rtdbResync(); } catch (e) { /* bỏ qua */ } setRefreshing(true); setNonce(n => n + 1); setTimeout(() => setRefreshing(false), 800); };
   const can = ov.can;
   return h("div", { className: "ov-page", "data-testid": "ov-page" },
-    h(OvBanner, { user: currentUser, ov, onRefresh: refresh, refreshing }),
+    h(OvBanner, { user: currentUser, ov, onRefresh: refresh, refreshing, sync }),
     ov.kpis.length ? h("div", { className: "ov-kpis", role: "list" }, ov.kpis.map(k => h(OvKpiCard, { key: k.key, k, go, enabled: canGo(k.target) }))) : ovEmpty("Tài khoản chưa được cấp quyền xem phân hệ nào có số liệu tổng quan."),
     (can.orders || can.plan || can.machines) && h("div", { className: "ov-grid ov-grid--stage" },
       (can.orders || can.plan) && h(OvStageTable, { ov, go, can }),

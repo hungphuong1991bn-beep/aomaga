@@ -52,7 +52,17 @@ function AppInner() {
   // Tìm kiếm toàn hệ thống / liên kết nhanh: chuyển tab + đặt "tiêu điểm" cho trang đích; nonce buộc trang đích dựng lại để đọc tiêu điểm kể cả khi đang ở đúng tab đó
   const [navNonce, setNavNonce] = useState(0);
   const navigateFocus = (tab, focus) => { window.__AMG_FOCUS = focus ? Object.assign({ tab }, focus) : null; setActiveTab(tab); setNavNonce(n => n + 1); setMobileNavOpen(false); };
-  const [collapsed, setCollapsed] = useState(false);
+  /* v76: Sidebar tự thu gọn thành thanh biểu tượng trên laptop nhỏ/tablet ngang (861–1279px) để nhường chỗ cho nội dung; người dùng bấm tay thì tôn trọng lựa chọn đó. */
+  const amgNarrowDesktop = () => { try { return window.matchMedia("(min-width:861px) and (max-width:1279px)").matches; } catch (e) { return false; } };
+  const [collapsed, setCollapsedRaw] = useState(() => amgNarrowDesktop());
+  const sbManual = React.useRef(false);
+  const setCollapsed = f => { sbManual.current = true; setCollapsedRaw(f); };
+  useEffect(() => {
+    let mq; try { mq = window.matchMedia("(min-width:861px) and (max-width:1279px)"); } catch (e) { return undefined; }
+    const on = ev => { if (!sbManual.current) setCollapsedRaw(ev.matches); };
+    const bind = mq.addEventListener ? () => { mq.addEventListener("change", on); return () => mq.removeEventListener("change", on); } : () => { mq.addListener(on); return () => mq.removeListener(on); };
+    return bind();
+  }, []);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [kioskMode, setKioskMode] = useState(false);
   const KIOSK_IDLE_MS = 5 * 60 * 1000; // 5 phút không thao tác -> vào chế độ trình chiếu
@@ -63,6 +73,7 @@ function AppInner() {
   const kioskStepIndex = React.useRef(0);
   const activeTabRef = React.useRef(activeTab);
   const scrollRef = React.useRef(null);
+  useEffect(() => amgInstallStackTables(scrollRef.current), [scrollRef.current]); // v76: bảng → thẻ có nhãn trên điện thoại (chỉ gắn thuộc tính)
   useEffect(() => {
     activeTabRef.current = activeTab;
     // Đổi tab: vùng nội dung về đầu trang (Sidebar giữ nguyên vị trí cuộn của nó)

@@ -1,3 +1,3 @@
 /* Sinh tự động bởi scripts/lib/build-web.js — không sửa tay. */
-window.AMG_OTA_CONFIG = {"app":{"id":"1.1.68-b06d442","version":"1.1.68","build":39,"commit":"b06d442","builtAt":"2026-12-05T01:22:58.107Z"},"baseUrl":"https://hungphuong1991bn-beep.github.io/aomaga/ota/","channel":"stable","publicKeySpki":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiVlygKU6o/Rt5/OzBPImGLFo0JNadG+KJOuDQCUstO8ZjfsZ3btImLv46hoRWWKU3g7qRH5ZhVcv+7jtylb3mQ==","dataSchema":1};
+window.AMG_OTA_CONFIG = {"app":{"id":"1.1.69-69a2a17","version":"1.1.69","build":40,"commit":"69a2a17","builtAt":"2026-12-05T06:53:21.239Z"},"baseUrl":"https://hungphuong1991bn-beep.github.io/aomaga/ota/","channel":"stable","publicKeySpki":"MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiVlygKU6o/Rt5/OzBPImGLFo0JNadG+KJOuDQCUstO8ZjfsZ3btImLv46hoRWWKU3g7qRH5ZhVcv+7jtylb3mQ==","dataSchema":1};
 window.AMG_BUILD = window.AMG_OTA_CONFIG.app;
