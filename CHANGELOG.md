@@ -4,6 +4,7 @@
 - Sổ bàn giao mỗi đơn = 1 tài liệu `stageHandovers/{mã đơn}`; mọi thao tác là 1 lần ghi có điều kiện (casDoc, ETag) nên hai thiết bị không lệch/không cộng đôi; phiếu idempotent theo mã. Chỉ sản lượng ĐẠT được chuyển, không vượt khả dụng; sản lượng bàn giao chỉ là số suy ra, không cộng vào sản lượng công đoạn giao.
 - Đơn mới mặc định `handoverMode:true` (công đoạn sau chỉ chạy tối đa lượng đã xác nhận nhận); đơn cũ giữ quy tắc cũ, Admin có thể bật/tắt từng đơn (có lý do, nhật ký).
 - Vai trò mới Tổ trưởng (v75.1): thấy mọi tab trừ Quản trị hệ thống; thao tác MỌI công đoạn ở Kế hoạch sản xuất (không giới hạn tổ), ghi/sửa Chất lượng & phế liệu (không xóa), điểm danh – chấm công mọi nhân viên; các tab còn lại chỉ xem; kiểm tra ở giao diện, hàm nghiệp vụ và cổng ghi dữ liệu; vai trò lấy lại từ danh sách tài khoản thật (chống sửa role phía trình duyệt).
+- v75.2: ma trận Tổ trưởng theo thiết kế (Điều hành/Máy móc/Nhập liệu VTSC; Nhân sự & Dừng máy VTCP; còn lại V), quyền chung mọi tổ (bỏ gán tổ/công đoạn), sửa nhân viên được nhưng không thêm/xóa (chỉ Admin), không xem lương.
 - Giới hạn: xác thực là phía client (không có Firebase Auth/luật máy chủ) nên không thể ép quyền tuyệt đối ở máy chủ; cần luật RTDB/Auth nếu muốn.
 - File mới: domain/pipeline.js, data/handoverdata.js, modules/plan/pipeline.js, docs/kiem-thu/accept75_pipeline.js (18 test). Nâng ?v=75.0, cache SW mes-v75.
 

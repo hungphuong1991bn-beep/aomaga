@@ -37,17 +37,13 @@ function amgValidateAccount(p, isNew) {
     if (String(p.password || "").length < 6) throw new Error("Mật khẩu tối thiểu 6 ký tự.");
   }
   if (AMG_ROLE_VALUES.indexOf(p.role) < 0) throw new Error("Vai trò không hợp lệ.");
-  if (p.role === "leader") {
-    if (!String(p.team || "").trim()) throw new Error("Tổ trưởng phải được gắn với một tổ (để giới hạn dữ liệu Nhân sự).");
-    if (amgNormalizeScopeStages(p.scopeStages).length === 0) throw new Error("Tổ trưởng phải được gán ít nhất một công đoạn phụ trách (vd. Kéo trung). Không gán = không thao tác được.");
-  }
   return username;
 }
 async function amgCreateAccount(p, existingUsers) {
   amgAccountRequireRoot();
   const username = amgValidateAccount(p, true);
   if ((existingUsers || []).some(u => String(u.username || "").toLowerCase() === username)) throw new Error("Tên đăng nhập đã tồn tại.");
-  const profile = { username, fullName: String(p.fullName || "").trim() || username, role: p.role, team: (p.role === "employee" || p.role === "leader") ? (p.team || "") : "", scopeStages: p.role === "leader" ? amgNormalizeScopeStages(p.scopeStages) : [], createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: (window.__AMG_USER && window.__AMG_USER.username) || "" };
+  const profile = { username, fullName: String(p.fullName || "").trim() || username, role: p.role, team: p.role === "employee" ? (p.team || "") : "", scopeStages: [], createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: (window.__AMG_USER && window.__AMG_USER.username) || "" };
   let id;
   if (window.__isOfflineDb || !window.__auth) {
     id = "USR-" + amgNewKey("U");
@@ -82,7 +78,7 @@ async function amgUpdateAccount(p, existingUsers) {
   if (ex.username === me.username && p.role !== ex.role) throw new Error("Không tự đổi vai trò của chính mình (tránh mất quyền quản trị).");
   if (ex.username === me.username && p.disabled) throw new Error("Không tự khóa tài khoản đang đăng nhập.");
   if (ex.role === "admin" && p.disabled && admins.length <= 1) throw new Error("Phải còn ít nhất một Admin đang hoạt động.");
-  const patch = { fullName: String(p.fullName || "").trim() || ex.username, role: p.role, team: (p.role === "employee" || p.role === "leader") ? (p.team || "") : "", scopeStages: p.role === "leader" ? amgNormalizeScopeStages(p.scopeStages) : [], disabled: !!p.disabled, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  const patch = { fullName: String(p.fullName || "").trim() || ex.username, role: p.role, team: p.role === "employee" ? (p.team || "") : "", scopeStages: [], disabled: !!p.disabled, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
   if (p.password) {
     if (!(window.__isOfflineDb || !window.__auth)) throw new Error("Đổi mật khẩu người khác cần làm trong Firebase Console (hoặc tạo tài khoản mới). Ứng dụng không giữ mật khẩu.");
     if (String(p.password).length < 6) throw new Error("Mật khẩu tối thiểu 6 ký tự.");

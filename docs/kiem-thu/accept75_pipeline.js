@@ -206,6 +206,17 @@ const S = (arr, k) => arr.find(s => s.key === k);
     const hs = $$('[data-act="handover"]'); ok(hs.length > 0, 'có nút trong phạm vi'); ok(hs.length >= 1, 'có nút lập phiếu');
     setUser(ADMIN);
   });
+  await T('K14. Tổ trưởng: ma trận quyền theo thiết kế; sửa nhân viên/điểm danh/dừng máy được, KHÔNG thêm/xóa nhân viên', async () => {
+    const mx = JSON.parse(R('JSON.stringify(AMG_MATRIX.tt)')); eq(mx, ['v', 'v', 'vtsc', 'vtsc', 'vtsc', 'vts', 'vtcp', 'vtcp', 'v', '']);
+    R('window.__AMG_STAFF_LIVE=[{id:"s1",name:"A",team:"Kéo tinh"}]'); setUser(L1);
+    const chk = (c, o, id, d) => JSON.parse(R(`JSON.stringify(amgCheckWrite(window.__AMG_USER,"${c}","${o}","${id}",${JSON.stringify(d || {})},null))`));
+    ok(chk('staff', 'set', 's1').ok, 'sửa nhân viên có sẵn (tổ khác cũng được)');
+    ok(!chk('staff', 'set', 'moi').ok, 'thêm nhân viên phải bị chặn'); ok(!chk('staff', 'add', 'moi').ok, 'add'); ok(!chk('staff', 'delete', 's1').ok, 'xóa');
+    ok(chk('attendance', 'set', 'd1', { s1: { status: 'x' } }).ok, 'điểm danh mọi tổ');
+    ok(chk('downtimeEvents', 'set', 'e1').ok, 'dừng máy'); ok(!chk('downtimeEvents', 'delete', 'e1').ok, 'không xóa lịch sử dừng máy');
+    ok(!chk('users', 'set', 'x').ok, 'tài khoản');
+    setUser(ADMIN); ok(JSON.parse(R(`JSON.stringify(amgCheckWrite(${JSON.stringify(ADMIN)},"staff","delete","s1",{},null))`)).ok, 'Admin xóa được');
+  });
   await T('K13. Không lỗi console trong suốt quá trình', async () => { eq(errs.filter(e => !/Warning:/.test(e)), []); });
   console.log(out.join('\n')); console.log(`\n${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);
 })();
