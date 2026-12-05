@@ -284,7 +284,7 @@ const NAV_ITEMS = [{
   group: "sanxuat",
   label: "Kế hoạch sản xuất",
   icon: Cog,
-  roles: ["admin", "manager", "employee"]
+  roles: ["admin", "manager", "leader", "employee"]
 }, {
   key: "completed",
   group: "kinhdoanh",
@@ -302,13 +302,13 @@ const NAV_ITEMS = [{
   group: "chatluong",
   label: "Chất lượng & Phế liệu",
   icon: FlaskConical,
-  roles: ["admin", "manager", "employee"]
+  roles: ["admin", "manager", "leader", "employee"]
 }, {
   key: "staff",
   group: "nhansu",
   label: "Nhân sự",
   icon: Users,
-  roles: ["admin", "manager", "employee"]
+  roles: ["admin", "manager", "leader", "employee"]
 }, {
   key: "reports",
   group: "baocao",
@@ -329,13 +329,6 @@ const NAV_ITEMS = [{
   icon: Package,
   roles: ["admin", "manager", "employee"],
   mod: "kho"
-}, {
-  key: "inspect",
-  group: "chatluong",
-  label: "Kiểm tra QA/QC & NG",
-  icon: CheckSquare,
-  roles: ["admin", "manager", "employee"],
-  mod: "qc"
 }, {
   key: "maintenance",
   group: "baocao",

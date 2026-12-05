@@ -9,8 +9,8 @@
   const rawCollection = raw.collection.bind(raw);
   const rawBatch = raw.batch.bind(raw);
   const colOf = ref => ref && (ref.col || (ref.parent && ref.parent.id) || String(ref.path || "").split("/")[0]);
-  function check(col, op, id, data) {
-    return amgCheckWrite(window.__AMG_USER, col, op, id, data);
+  function check(col, op, id, data, prev) {
+    return amgCheckWrite(window.__AMG_USER, col, op, id, data, prev);
   }
   function deny(col, op, id, reason) {
     const u = window.__AMG_USER;
@@ -82,7 +82,7 @@
       return oc(col, id, async cur => {
         const next = await mutator(cur);
         if (next === undefined || next === null) return next;
-        const r = check(col, "set", id, next);
+        const r = check(col, "set", id, next, cur);
         if (!r.ok) throw deny(col, "set", id, r.reason);
         return next;
       }, opts);

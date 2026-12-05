@@ -1,3 +1,12 @@
+## Chưa phát hành — Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)
+- Bỏ tab "Kiểm tra QA/QC & NG" khỏi menu/tìm kiếm/phân quyền; liên kết cũ tự chuyển sang "Chất lượng & phế liệu". Dữ liệu chất lượng/NG/kiểm tra giữ nguyên, không xóa.
+- Kế hoạch sản xuất có màn hình thứ 3 "Gối đầu & bàn giao": thẻ theo đơn, thanh tiến độ từng công đoạn (đã chuyển/chờ nhận/chờ giao/còn tại máy), bộ lọc đơn-khách-công đoạn-máy-trạng thái, cảnh báo, phiếu bàn giao (Chờ bàn giao → Chờ xác nhận nhận → Đã xác nhận/Từ chối/Hủy), lịch sử từng đơn, chế độ TV, responsive.
+- Sổ bàn giao mỗi đơn = 1 tài liệu `stageHandovers/{mã đơn}`; mọi thao tác là 1 lần ghi có điều kiện (casDoc, ETag) nên hai thiết bị không lệch/không cộng đôi; phiếu idempotent theo mã. Chỉ sản lượng ĐẠT được chuyển, không vượt khả dụng; sản lượng bàn giao chỉ là số suy ra, không cộng vào sản lượng công đoạn giao.
+- Đơn mới mặc định `handoverMode:true` (công đoạn sau chỉ chạy tối đa lượng đã xác nhận nhận); đơn cũ giữ quy tắc cũ, Admin có thể bật/tắt từng đơn (có lý do, nhật ký).
+- Vai trò mới Tổ trưởng (v75.1): thấy mọi tab trừ Quản trị hệ thống; thao tác MỌI công đoạn ở Kế hoạch sản xuất (không giới hạn tổ), ghi/sửa Chất lượng & phế liệu (không xóa), điểm danh – chấm công mọi nhân viên; các tab còn lại chỉ xem; kiểm tra ở giao diện, hàm nghiệp vụ và cổng ghi dữ liệu; vai trò lấy lại từ danh sách tài khoản thật (chống sửa role phía trình duyệt).
+- Giới hạn: xác thực là phía client (không có Firebase Auth/luật máy chủ) nên không thể ép quyền tuyệt đối ở máy chủ; cần luật RTDB/Auth nếu muốn.
+- File mới: domain/pipeline.js, data/handoverdata.js, modules/plan/pipeline.js, docs/kiem-thu/accept75_pipeline.js (18 test). Nâng ?v=75.0, cache SW mes-v75.
+
 ## Chưa phát hành — Nhập liệu & Xuất TP thay "Kho & nguyên liệu" (v74)
 - Tab "Kho & nguyên liệu" đổi thành "Nhập liệu & Xuất TP" gồm 5 mục: Nhập liệu · Xuất thành phẩm · Lịch sử luân chuyển · Tổng hợp & đối chiếu · Kho cũ (lô). Dữ liệu kho cũ (lots, stockMoves) giữ nguyên, không bị sửa/xóa/di chuyển.
 - Thêm 2 collection (phân hệ "kho", đồng bộ realtime, có trong luật Firestore): productionMaterialReceipts (NL-YYYYMMDD-001) và productionFinishedTransfers (TP-YYYYMMDD-001). Mã = id tài liệu, sinh trong giao dịch, không trùng kể cả lập đồng thời.

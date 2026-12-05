@@ -9,7 +9,20 @@
 const AMG_AUTH_DOMAIN = "@xuongdong.com";
 // 10 tài khoản tổ cũ từng dùng để đăng nhập ở máy xưởng (admin giữ nguyên)
 const AMG_LEGACY_TEAM_ACCOUNTS = ["to.keo", "to.unhiet", "to.mathiec", "to.ben", "to.boc", "to.sanglo", "to.qc", "to.kho", "to.qdoc", "to.codien"];
-const AMG_ROLE_VALUES = ["admin", "manager", "employee"];
+const AMG_ROLE_VALUES = ["admin", "manager", "leader", "employee"];
+/* v75 — Tổ trưởng: gắn với MỘT tổ sản xuất cụ thể (Nhân sự: team) và các công đoạn được thao tác (scopeStages). Admin có thể cấp thêm công đoạn. */
+const AMG_LEADER_UNITS = [
+  { key: "keo_trung", label: "Tổ trưởng Kéo trung", team: "KÉO", stages: ["keo_trung"] },
+  { key: "keo_tinh", label: "Tổ trưởng Kéo tinh", team: "KÉO", stages: ["keo_tinh"] },
+  { key: "keo_sieu_tinh", label: "Tổ trưởng Kéo siêu tinh", team: "KÉO", stages: ["keo_sieu_tinh"] },
+  { key: "u_nhiet", label: "Tổ trưởng Ủ nhiệt", team: "Ủ NHIỆT", stages: ["u_nhiet"] },
+  { key: "ma_thiec", label: "Tổ trưởng Mạ thiếc", team: "MẠ THIẾC", stages: ["ma_thiec"] },
+  { key: "ben", label: "Tổ trưởng Bện", team: "BỆN", stages: ["ben"] }
+];
+function amgNormalizeScopeStages(list) {
+  const valid = (typeof STAGE_MAP !== "undefined") ? STAGE_MAP : {};
+  return [...new Set((Array.isArray(list) ? list : []).filter(k => typeof k === "string" && valid[k]))];
+}
 
 function amgRoleValueLabel(role) {
   return AMG_ROLE_LABEL_BY_VALUE[role] || AMG_ROLE_LABEL_BY_VALUE.employee;
@@ -24,13 +37,17 @@ function amgValidateAccount(p, isNew) {
     if (String(p.password || "").length < 6) throw new Error("Mật khẩu tối thiểu 6 ký tự.");
   }
   if (AMG_ROLE_VALUES.indexOf(p.role) < 0) throw new Error("Vai trò không hợp lệ.");
+  if (p.role === "leader") {
+    if (!String(p.team || "").trim()) throw new Error("Tổ trưởng phải được gắn với một tổ (để giới hạn dữ liệu Nhân sự).");
+    if (amgNormalizeScopeStages(p.scopeStages).length === 0) throw new Error("Tổ trưởng phải được gán ít nhất một công đoạn phụ trách (vd. Kéo trung). Không gán = không thao tác được.");
+  }
   return username;
 }
 async function amgCreateAccount(p, existingUsers) {
   amgAccountRequireRoot();
   const username = amgValidateAccount(p, true);
   if ((existingUsers || []).some(u => String(u.username || "").toLowerCase() === username)) throw new Error("Tên đăng nhập đã tồn tại.");
-  const profile = { username, fullName: String(p.fullName || "").trim() || username, role: p.role, team: p.role === "employee" ? (p.team || "") : "", createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: (window.__AMG_USER && window.__AMG_USER.username) || "" };
+  const profile = { username, fullName: String(p.fullName || "").trim() || username, role: p.role, team: (p.role === "employee" || p.role === "leader") ? (p.team || "") : "", scopeStages: p.role === "leader" ? amgNormalizeScopeStages(p.scopeStages) : [], createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: (window.__AMG_USER && window.__AMG_USER.username) || "" };
   let id;
   if (window.__isOfflineDb || !window.__auth) {
     id = "USR-" + amgNewKey("U");
@@ -65,7 +82,7 @@ async function amgUpdateAccount(p, existingUsers) {
   if (ex.username === me.username && p.role !== ex.role) throw new Error("Không tự đổi vai trò của chính mình (tránh mất quyền quản trị).");
   if (ex.username === me.username && p.disabled) throw new Error("Không tự khóa tài khoản đang đăng nhập.");
   if (ex.role === "admin" && p.disabled && admins.length <= 1) throw new Error("Phải còn ít nhất một Admin đang hoạt động.");
-  const patch = { fullName: String(p.fullName || "").trim() || ex.username, role: p.role, team: p.role === "employee" ? (p.team || "") : "", disabled: !!p.disabled, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  const patch = { fullName: String(p.fullName || "").trim() || ex.username, role: p.role, team: (p.role === "employee" || p.role === "leader") ? (p.team || "") : "", scopeStages: p.role === "leader" ? amgNormalizeScopeStages(p.scopeStages) : [], disabled: !!p.disabled, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
   if (p.password) {
     if (!(window.__isOfflineDb || !window.__auth)) throw new Error("Đổi mật khẩu người khác cần làm trong Firebase Console (hoặc tạo tài khoản mới). Ứng dụng không giữ mật khẩu.");
     if (String(p.password).length < 6) throw new Error("Mật khẩu tối thiểu 6 ký tự.");

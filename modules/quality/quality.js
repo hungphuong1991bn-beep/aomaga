@@ -7,7 +7,8 @@ function ScrapAddModal({
   editRecord
 }) {
   const isEdit = !!editRecord;
-  const defaultStage = currentUser?.team && TEAM_STAGE_OPTIONS[currentUser.team]?.[0] || STAGES[0].key;
+  const _stageList = STAGES.filter(s => amgInStageScope(amgTrustedUser(currentUser), s.key)); // Tổ trưởng chỉ chọn công đoạn của tổ mình
+  const defaultStage = currentUser?.team && TEAM_STAGE_OPTIONS[currentUser.team]?.[0] || (_stageList[0] || STAGES[0]).key;
   const [form, setForm] = useState(() => editRecord ? {
     date: (editRecord.date || "").slice(0, 10) || new Date().toISOString().slice(0, 10),
     stage: editRecord.stage || defaultStage,
@@ -100,7 +101,7 @@ function ScrapAddModal({
       ...f,
       stage: e.target.value
     }))
-  }, STAGES.map(s => /*#__PURE__*/React.createElement("option", {
+  }, _stageList.map(s => /*#__PURE__*/React.createElement("option", {
     key: s.key,
     value: s.key
   }, s.label)))), /*#__PURE__*/React.createElement(Field, {
@@ -702,9 +703,9 @@ function QCPage({
     title: "Chưa có dữ liệu phế liệu",
     hint: "Ghi nhận lượt phế liệu đầu tiên để bắt đầu theo dõi.",
     action: qch(Button, { variant: "primary", onClick: () => setShowAdd(true) }, qch(Plus, { size: 14 }), " Ghi nhận phế liệu")
-  }) : logRows.length === 0 ? qch(EmptyState, { icon: FlaskConical, title: "Không có ghi nhận phù hợp", hint: "Thử đổi khoảng thời gian hoặc loại lỗi." }) : qch("div", { className: "mes-scroll-x" }, qch("table", { className: "mes-table qc-table" }, qch("thead", null, qch("tr", null, qch("th", null, "Ngày"), qch("th", null, "Công đoạn"), qch("th", null, "Khách hàng"), qch("th", null, "Quy cách"), qch("th", null, "Mã liệu"), qch("th", { className: "r" }, "Khối lượng"), qch("th", null, "Nguyên nhân"), qch("th", null, "Người ghi"), isAdmin && qch("th", null))), qch("tbody", null, logRows.map(r => {
+  }) : logRows.length === 0 ? qch(EmptyState, { icon: FlaskConical, title: "Không có ghi nhận phù hợp", hint: "Thử đổi khoảng thời gian hoặc loại lỗi." }) : qch("div", { className: "mes-scroll-x" }, qch("table", { className: "mes-table qc-table" }, qch("thead", null, qch("tr", null, qch("th", null, "Ngày"), qch("th", null, "Công đoạn"), qch("th", null, "Khách hàng"), qch("th", null, "Quy cách"), qch("th", null, "Mã liệu"), qch("th", { className: "r" }, "Khối lượng"), qch("th", null, "Nguyên nhân"), qch("th", null, "Người ghi"), (isAdmin || amgIsLeader(currentUser)) && qch("th", null))), qch("tbody", null, logRows.map(r => {
     const src = qcSourceOf(r.reason);
-    return qch("tr", { key: r.id }, qch("td", { className: "mes-mono" }, fmtDate(r.date)), qch("td", null, STAGE_MAP[r.stage]?.label || r.stage), qch("td", { style: { fontWeight: 600 } }, r.customer || "—"), qch("td", { className: "mes-mono" }, r.spec || "—"), qch("td", { className: "mes-mono" }, r.materialCode || "—"), qch("td", { className: "mes-mono r", style: { color: COLORS.red, whiteSpace: "nowrap" } }, fmtNum(r.qty), " ", r.unit), qch("td", { style: { color: COLORS.textDim, minWidth: 200 } }, src && qch(Badge, { color: src === "human" ? COLORS.blue : COLORS.orange }, src === "human" ? "Con người" : "Máy"), src && " ", (src ? (r.reason || "").replace(/\s*\((?:Lỗi Con Người|Lỗi do máy)\)/, "") : r.reason) || "—"), qch("td", { style: { color: COLORS.textFaint, fontSize: FZ(12) } }, r.recordedBy), isAdmin && qch("td", null, qch("div", { style: { display: "flex", gap: 4, justifyContent: "flex-end" } }, qch(IconButton, { icon: Pencil, onClick: () => setEditingRecord(r), title: "Sửa" }), qch(IconButton, {
+    return qch("tr", { key: r.id }, qch("td", { className: "mes-mono" }, fmtDate(r.date)), qch("td", null, STAGE_MAP[r.stage]?.label || r.stage), qch("td", { style: { fontWeight: 600 } }, r.customer || "—"), qch("td", { className: "mes-mono" }, r.spec || "—"), qch("td", { className: "mes-mono" }, r.materialCode || "—"), qch("td", { className: "mes-mono r", style: { color: COLORS.red, whiteSpace: "nowrap" } }, fmtNum(r.qty), " ", r.unit), qch("td", { style: { color: COLORS.textDim, minWidth: 200 } }, src && qch(Badge, { color: src === "human" ? COLORS.blue : COLORS.orange }, src === "human" ? "Con người" : "Máy"), src && " ", (src ? (r.reason || "").replace(/\s*\((?:Lỗi Con Người|Lỗi do máy)\)/, "") : r.reason) || "—"), qch("td", { style: { color: COLORS.textFaint, fontSize: FZ(12) } }, r.recordedBy), (isAdmin || amgIsLeader(currentUser)) && qch("td", null, qch("div", { style: { display: "flex", gap: 4, justifyContent: "flex-end" } }, qch(IconButton, { icon: Pencil, onClick: () => setEditingRecord(r), title: "Sửa" }), isAdmin && qch(IconButton, {
       icon: Trash2,
       danger: true,
       onClick: async () => {

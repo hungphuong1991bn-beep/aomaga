@@ -412,11 +412,11 @@ function HrStaffForm({ initial, staff, canPrivate, onClose, onSave }) {
 }
 
 /* ===================== TRANG NHÂN SỰ (thay StaffPage cũ) ===================== */
-function StaffPage({ staff, isAdmin, canEdit, onAdd, onUpdate, onDelete, onRestoreSeed, onImport, attendance, onAttendanceUpdate, onAttendanceMutate, onScheduleMutate, extra, auditLog, currentUser }) {
+function StaffPage({ staff, isAdmin, canEdit, onAdd, onUpdate, onDelete, onRestoreSeed, onImport, attendance, onAttendanceUpdate, onAttendanceMutate, onScheduleMutate, extra, auditLog, currentUser, leaderMode }) {
   const [modal, setModal] = useState(null);
   const [showImport, setShowImport] = useState(false);
   const focus = useMemo(() => amgTakeFocus("staff"), []);
-  const [activeTab, setActiveTab] = useState(focus && focus.q ? "list" : "overview");
+  const [activeTab, setActiveTab] = useState(leaderMode ? "attendance" : (focus && focus.q ? "list" : "overview"));
   const [profileId, setProfileId] = useState(null);
   const sched = useHrSchedule(activeTab === "attendance" || activeTab === "schedule" || activeTab === "shifts");
   const ex = extra || {};
@@ -425,10 +425,13 @@ function StaffPage({ staff, isAdmin, canEdit, onAdd, onUpdate, onDelete, onResto
   const profile = profileId ? staff.find(s => s.id === profileId) : null;
   const saveForm = async d => { if (modal && modal.id) await onUpdate(d); else await onAdd(d); };
   const setStatus = (s, v) => onUpdate(Object.assign({}, s, { status: v }));
-  const tabs = [{ key: "overview", label: "Tổng quan nhân sự" }, { key: "list", label: "Danh sách nhân viên" }, { key: "attendance", label: "Điểm danh – Chấm công" }, { key: "schedule", label: "Lịch làm việc" }, { key: "shifts", label: "Quản lý ca làm" }];
+  const allTabs = [{ key: "overview", label: "Tổng quan nhân sự" }, { key: "list", label: "Danh sách nhân viên" }, { key: "attendance", label: "Điểm danh – Chấm công" }, { key: "schedule", label: "Lịch làm việc" }, { key: "shifts", label: "Quản lý ca làm" }];
+  // Tổ trưởng: CHỈ có Điểm danh – Chấm công (không hồ sơ, lương, nghỉ phép, tuyển dụng, đào tạo)
+  const tabs = leaderMode ? allTabs.filter(t => t.key === "attendance") : allTabs;
+  if (leaderMode && activeTab !== "attendance") setTimeout(() => setActiveTab("attendance"), 0);
   return rkh("div", null,
-    rkh(SectionHeading, { eyebrow: `${staff.length} nhân viên`, title: "Nhân sự, Điểm danh & Lịch làm việc", icon: Users, iconColor: COLORS.violet,
-      action: canEdit && rkh("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
+    rkh(SectionHeading, { eyebrow: `${staff.length} nhân viên`, title: leaderMode ? "Điểm danh – Chấm công" : "Nhân sự, Điểm danh & Lịch làm việc", icon: Users, iconColor: COLORS.violet,
+      action: canEdit && !leaderMode && rkh("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } },
         isAdmin && rkh(Button, { onClick: () => setShowImport(true) }, rkh(Upload, { size: 14 }), " Tải lên từ Excel"),
         rkh(Button, { variant: "primary", onClick: () => setModal({ code: "", name: "", team: TEAMS[0], shift: "Ca ngày", status: "Đang làm" }) }, rkh(Plus, { size: 14 }), " Thêm nhân viên")) }),
     rkh("div", { role: "tablist", style: { display: "flex", gap: 2, marginBottom: 18, borderBottom: `1px solid ${COLORS.border}`, overflowX: "auto" } }, tabs.map(t => rkh("button", { key: t.key, type: "button", role: "tab", "aria-selected": activeTab === t.key, onClick: () => setActiveTab(t.key),

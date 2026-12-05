@@ -102,7 +102,7 @@ const closeModal=async()=>{ const b=doc.querySelector('.mes-mobile-modal-backdro
   const fd=store('auditLog').filter(a=>a.type==='order_force_delete'&&a.targetId==='OR-1')[0];
   ok('E2i. Nhật ký order_force_delete ghi người xóa, lý do, số lệnh/lượt sản lượng bị xóa; dòng này không bị xóa theo', !!fd&&fd.reason==='Nhập nhầm đơn'&&fd.runCount===1&&fd.entryCount>=1&&/Nhập nhầm đơn/.test(fd.detail)&&!!fd.user, JSON.stringify(fd||{}).slice(0,300));
   // Quản đốc KHÔNG được xóa đơn đang sản xuất (chặn cả ở tầng dữ liệu, không chỉ ẩn nút)
-  const mgr=await A(`const u=window.__AMG_USER; window.__AMG_USER=Object.assign({},u,{role:"manager"}); let msg="";try{await amgFlowForceDeleteOrder({orderId:"OR-3",reason:"thử",allRuns:[]});}catch(e){msg=e.message}; window.__AMG_USER=u; return msg;`);
+  const mgr=await A(`const u=window.__AMG_USER; window.__AMG_USER=Object.assign({},u,{role:"manager",username:"qd-test"}); let msg="";try{await amgFlowForceDeleteOrder({orderId:"OR-3",reason:"thử",allRuns:[]});}catch(e){msg=e.message}; window.__AMG_USER=u; return msg;`);
   ok('E2j. Quản đốc gọi xóa-đơn-đang-sản-xuất bị từ chối ở tầng dữ liệu; OR-3 còn nguyên', /Admin/.test(mgr)&&!!ordr('OR-3')&&store('productionRuns').some(r=>r.id==='RR3'), mgr);
   const noWhy=await A(`let msg="";try{await amgFlowForceDeleteOrder({orderId:"OR-3",reason:" ",allRuns:[]});}catch(e){msg=e.message}; return msg;`);
   ok('E2k. Thiếu lý do thì tầng dữ liệu từ chối (không chỉ dựa vào nút bị khóa)', /lý do/.test(noWhy)&&!!ordr('OR-3'), noWhy);

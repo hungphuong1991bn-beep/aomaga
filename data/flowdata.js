@@ -29,15 +29,25 @@ const amgRunIsLive = run => !!run && AMG_RUN_OPEN.indexOf(run.productionStatus) 
 
 /* ---------- Quyền theo chức vụ (dùng chung cho giao diện và giao dịch) ---------- */
 function amgFlowCan(user, what) {
-  if (!user) return false;
+  user = amgTrustedUser(user); // v75: vai trò/phạm vi luôn lấy lại từ tài khoản thật, không tin đối tượng người dùng có thể bị sửa trong trình duyệt
+  if (!user || user.__disabled || user.role === "none") return false;
   if (what === "force_delete") return amgIsRoot(user);       // xóa đơn đang sản xuất / đã có lệnh & sản lượng: CHỈ Admin (không gồm Quản đốc)
   if (amgIsPower(user)) return true;                       // Admin, Quản đốc: toàn quyền
+  if ((what === "cancel" || what === "relock") && amgIsLeader(user)) return false; // v75: Tổ trưởng không hủy lệnh / sửa khóa máy (thao tác quản trị dữ liệu)
+  if (what === "cancel" || what === "relock") return amgCan(user, "s", "dieuhanh");
   if (what === "plan") return amgCan(user, "s", "dieuhanh");   // Nhân viên: phân máy, bắt đầu/tạm dừng/kết thúc lệnh
   if (what === "output") return amgCan(user, "t", "dieuhanh"); // Nhân viên: ghi sản lượng
   return false;                                              // xác nhận/mở lại đơn ("manager"): chỉ Admin, Quản đốc
 }
 function amgFlowRequire(what, label) {
   if (!amgFlowCan(window.__AMG_USER, what)) throw new Error(`Bạn không có quyền ${label}. Liên hệ quản đốc hoặc quản trị viên.`);
+}
+// v75 — Tổ trưởng chỉ thao tác công đoạn thuộc tổ được giao (Admin/Quản đốc/Nhân viên: không giới hạn thêm). Kiểm tra lại TRONG giao dịch sau khi đọc lệnh/đơn thật.
+function amgFlowScope(stageKey, label) {
+  const u = amgTrustedUser(window.__AMG_USER);
+  if (amgInStageScope(u, stageKey)) return;
+  const mine = (amgLeaderStages(u) || []).map(k => amgStageLabel(k)).join(", ");
+  throw new Error(`Tổ trưởng chỉ được ${label} ở công đoạn thuộc tổ được giao (${mine || "chưa được giao công đoạn nào"}). Công đoạn "${amgStageLabel(stageKey)}" nằm ngoài phạm vi — liên hệ Admin nếu cần cấp thêm.`);
 }
 
 /* ---------- Giao dịch đa tài liệu ---------- */
@@ -108,6 +118,7 @@ async function amgFlowAssign(p) {
   amgFlowRequire("plan", "phân máy");
   const orderId = String(p.orderId || "").trim(), machineId = String(p.machineId || "").trim(), stageKey = String(p.stageKey || "").trim();
   if (!orderId || !machineId || !stageKey) throw new Error("Thiếu thông tin: phải có đủ đơn hàng, máy và công đoạn mới tạo được lệnh");
+  amgFlowScope(stageKey, "phân máy");
   const planned = amgParseQty(p.plannedQuantity);
   if (!Number.isFinite(planned) || planned <= 0) throw new Error("Số lượng kế hoạch phải là số lớn hơn 0");
   if (!p.shift) throw new Error("Vui lòng chọn ca");
@@ -160,6 +171,7 @@ async function amgFlowStart(runId) {
   return amgFlowTx(async ctx => {
     const run = await ctx.get(AMG_FLOW_COLS.runs, runId);
     if (!run) throw new Error("Không tìm thấy lệnh " + runId);
+    amgFlowScope(run.stageKey, "bắt đầu lệnh");
     if (run.productionStatus === "running") return { duplicate: true, run };
     if (!amgRunHasRefs(run)) throw new Error("Lệnh thiếu thông tin đơn/máy/công đoạn — không bắt đầu được");
     if (run.productionStatus !== "assigned") throw new Error("Chỉ bắt đầu được lệnh ở trạng thái Đã phân máy");
@@ -186,6 +198,7 @@ async function amgFlowPause(runId, reason) {
   return amgFlowTx(async ctx => {
     const run = await ctx.get(AMG_FLOW_COLS.runs, runId);
     if (!run) throw new Error("Không tìm thấy lệnh " + runId);
+    amgFlowScope(run.stageKey, "tạm dừng lệnh");
     if (run.productionStatus === "paused") return { duplicate: true, run };
     if (run.productionStatus !== "running") throw new Error("Chỉ tạm dừng được lệnh đang chạy");
     const pauses = (run.pauses || []).concat([{ at: amgNowIso(), reason: why, by: amgWho(), resumedAt: null }]);
@@ -202,6 +215,7 @@ async function amgFlowResume(runId) {
   return amgFlowTx(async ctx => {
     const run = await ctx.get(AMG_FLOW_COLS.runs, runId);
     if (!run) throw new Error("Không tìm thấy lệnh " + runId);
+    amgFlowScope(run.stageKey, "tiếp tục lệnh");
     if (run.productionStatus === "running") return { duplicate: true, run };
     if (run.productionStatus !== "paused") throw new Error("Chỉ tiếp tục được lệnh đang tạm dừng");
     const machine = await ctx.get(FS.machines, run.machineId);
@@ -223,6 +237,7 @@ async function amgFlowUpdateRun(runId, patch) {
   return amgFlowTx(async ctx => {
     const run = await ctx.get(AMG_FLOW_COLS.runs, runId);
     if (!run) throw new Error("Không tìm thấy lệnh " + runId);
+    amgFlowScope(run.stageKey, "sửa lệnh");
     if (!amgRunIsLive(run)) throw new Error("Lệnh đã kết thúc, không sửa được");
     const next = {};
     if (patch.operator !== undefined) { if (!String(patch.operator).trim()) throw new Error("Người vận hành không được để trống"); next.operator = String(patch.operator).trim(); }
@@ -255,6 +270,7 @@ async function amgFlowRecordOutput(p) {
     const [dup] = await ctx.getAll([[AMG_FLOW_COLS.entries, entryId], [AMG_FLOW_COLS.runs, p.runId], p.orderId ? [FS.orders, p.orderId] : null, p.machineId ? [FS.machines, p.machineId] : null]);
     if (dup) return { duplicate: true, entry: dup };
     const run = await ctx.get(AMG_FLOW_COLS.runs, p.runId);
+    if (run) amgFlowScope(run.stageKey, "ghi sản lượng");
     if (run && !amgRunHasRefs(run)) throw new Error("Lệnh thiếu thông tin đơn/máy/công đoạn — không ghi sản lượng được. Nhờ quản trị xử lý ở bảng Kiểm tra dữ liệu lệnh");
     const order = run ? await ctx.get(FS.orders, run.orderId) : null;
     const machine = run ? await ctx.get(FS.machines, run.machineId) : null;
@@ -263,6 +279,9 @@ async function amgFlowRecordOutput(p) {
     if (v.warnings.length && !p.confirmWarnings) { const e = new Error(v.warnings.join("\n")); e.code = "needs-confirm"; throw e; }
     const st = (order.stages && order.stages[run.stageKey]) || { done: 0, remain: 0 };
     const newDone = amgR2((st.done || 0) + qty);
+    // v75: đơn kiểm soát bàn giao gối đầu — công đoạn sau chỉ chạy tối đa lượng ĐÃ XÁC NHẬN nhận từ công đoạn trước
+    const hoErr = amgHoCheckOutput(order, await amgHoReadLedger(ctx, order.id), run.stageKey, newDone);
+    if (hoErr) throw new Error(hoErr);
     const updated = normalizeOrderStages(Object.assign({}, order, { stages: Object.assign({}, order.stages, { [run.stageKey]: { done: newDone, remain: computeStageRemain(order.quantity, newDone) ?? 0 } }) }));
     const now = amgNowIso();
     const entry = {
@@ -296,6 +315,7 @@ async function amgFlowFinishRun(p) {
   return amgFlowTx(async ctx => {
     const run = await ctx.get(AMG_FLOW_COLS.runs, p.runId);
     if (!run) throw new Error("Không tìm thấy lệnh " + p.runId);
+    amgFlowScope(run.stageKey, "kết thúc lệnh");
     if (run.productionStatus === "completed") return { duplicate: true, run };
     if (!amgRunIsLive(run)) throw new Error("Lệnh đã bị hủy hoặc đã kết thúc");
     const order = run.orderId ? await ctx.get(FS.orders, run.orderId) : null;
@@ -346,7 +366,7 @@ async function amgFlowFinishRun(p) {
   });
 }
 async function amgFlowCancelRun(runId, reason) {
-  amgFlowRequire("plan", "hủy lệnh sản xuất");
+  amgFlowRequire("cancel", "hủy lệnh sản xuất");
   const why = String(reason || "").trim();
   if (why.length < 3) throw new Error("Vui lòng ghi lý do hủy lệnh");
   return amgFlowTx(async ctx => {
@@ -369,7 +389,7 @@ async function amgFlowCancelRun(runId, reason) {
    Không tạo/xóa/sửa lệnh. Chỉ đặt machines/{id}.activeRunId = lệnh mở hợp lệ duy nhất của máy (ưu tiên đang chạy > tạm dừng > đã phân),
    hoặc null nếu máy không còn lệnh mở. candidateRunIds = các lệnh đang thấy trên màn hình; được đọc lại trong giao dịch. */
 async function amgFlowRelockMachine(machineId, candidateRunIds) {
-  amgFlowRequire("plan", "đồng bộ khóa máy");
+  amgFlowRequire("relock", "đồng bộ khóa máy");
   return amgFlowTx(async ctx => {
     const machine = await ctx.get(FS.machines, machineId);
     if (!machine) throw new Error("Không tìm thấy máy " + machineId);
@@ -579,6 +599,7 @@ async function amgFlowCorrectEntry({ entryId, newQty, mode, reason }) {
 /* ---------- Ghi trực tiếp vào đơn (Tổng quan & Nhập liệu cũ) nhưng AN TOÀN khi nhiều người cùng ghi ---------- */
 // Thay thế cách ghi cũ (ghi đè cả danh sách đơn từ dữ liệu đang hiện trên màn hình) bằng một giao dịch trên đúng một đơn.
 async function amgFlowAddStageQty({ orderId, stageKey, qty, wireFinishPatch }) {
+  amgFlowScope(stageKey, "ghi sản lượng");
   return amgFlowTx(async ctx => {
     const order = await ctx.get(FS.orders, orderId);
     if (!order) throw new Error("Không tìm thấy đơn hàng");
@@ -667,6 +688,7 @@ async function amgFlowForceDeleteOrder({ orderId, reason, allRuns }) {
 function useFlowData(enabled) {
   const [runs, setRuns] = useState([]);
   const [entries, setEntries] = useState([]);
+  const [handovers, setHandovers] = useState([]); // v75: sổ bàn giao gối đầu (mỗi đơn một tài liệu)
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -675,7 +697,8 @@ function useFlowData(enabled) {
     const fail = col => e => setError(amgIsQuotaError(e) ? AMG_QUOTA_MSG : `Không đọc được "${col}": ${(e && (e.code || e.message)) || e}. Kế hoạch/Thẻ máy có thể hiển thị thiếu — kiểm tra Rules của Realtime Database.`);
     try { subs.push(amgSnapDedup(window.__db.collection(AMG_FLOW_COLS.runs), s => { setRuns(s.docs.map(d => amgNormalizeRun(Object.assign({ id: d.id }, d.data())))); setLoaded(true); setError(""); }, fail(AMG_FLOW_COLS.runs))); } catch (e) { fail(AMG_FLOW_COLS.runs)(e); }
     try { subs.push(amgSnapDedup((window.__isOfflineDb ? window.__db.collection(AMG_FLOW_COLS.entries) : window.__db.collection(AMG_FLOW_COLS.entries).where("enteredAt", ">=", amgWindowStart().toISOString())), s => setEntries(s.docs.map(d => Object.assign({ id: d.id }, d.data()))), fail(AMG_FLOW_COLS.entries))); } catch (e) { fail(AMG_FLOW_COLS.entries)(e); }
+    try { subs.push(amgSnapDedup(window.__db.collection(AMG_HO_COL), s => setHandovers(s.docs.map(d => Object.assign({ id: d.id }, d.data()))), fail(AMG_HO_COL))); } catch (e) { fail(AMG_HO_COL)(e); }
     return () => subs.forEach(u => { try { u && u(); } catch (e) {} });
   }, [enabled]);
-  return { runs, entries, error, loaded };
+  return { runs, entries, handovers, error, loaded };
 }

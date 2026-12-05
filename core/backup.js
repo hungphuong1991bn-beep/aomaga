@@ -1,7 +1,7 @@
 /* ===================== SAO LƯU / XUẤT DỮ LIỆU (v45) =====================
    Xuất toàn bộ các bộ dữ liệu ra một tệp JSON để lưu trước mỗi lần nâng cấp. Chỉ đọc, không thay đổi dữ liệu.
    Không đưa trường "password" của tài khoản vào tệp sao lưu. */
-const AMG_BACKUP_COLLECTIONS = ["orders", "staff", "machines", "scrap", "auditLog", "attendance", "schedule", "users", "productionRuns", "productionEntries", "tombstones", "tombstoneLog", "meta"];
+const AMG_BACKUP_COLLECTIONS = ["orders", "staff", "machines", "scrap", "auditLog", "attendance", "schedule", "users", "productionRuns", "productionEntries", "stageHandovers", "tombstones", "tombstoneLog", "meta"];
 function amgPlain(v) {
   if (v === null || v === undefined) return v;
   if (typeof v.toDate === "function") { try { return v.toDate().toISOString(); } catch (e) { return null; } }
@@ -39,7 +39,7 @@ function amgFilterBackupByTombstones(backup, extraTombstones) {
   const out = {};
   Object.keys(src).forEach(col => {
     out[col] = (src[col] || []).filter(d => {
-      const oid = col === "orders" ? d.id : (col === "productionRuns" || col === "productionEntries") ? d.orderId : null;
+      const oid = (col === "orders" || col === "stageHandovers") ? (d.orderId || d.id) : (col === "productionRuns" || col === "productionEntries") ? d.orderId : null;
       if (oid && dead.has(oid)) { skipped.push({ col, id: d.id, orderId: oid }); return false; }
       return true;
     });

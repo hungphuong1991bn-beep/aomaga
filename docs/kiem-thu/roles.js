@@ -11,8 +11,8 @@ const ADMIN={username:'admin',role:'admin',fullName:'Admin'},QD={username:'qd',r
 (async()=>{
  as(ADMIN);
  await T('Vai trò suy từ role: admin→Admin, manager→Quản đốc, employee/lạ→Nhân viên',async()=>{
-   eq(R('[amgRoleOf({role:"admin"}),amgRoleOf({role:"manager"}),amgRoleOf({role:"employee"}),amgRoleOf({role:"employee",roleV2:"gd"}),amgRoleOf({role:"zzz"})]'),['qt','qd','nv','nv','nv']);
-   eq(R('Object.keys(AMG_ROLES)'),['qt','qd','nv']);
+   eq(R('[amgRoleOf({role:"admin"}),amgRoleOf({role:"manager"}),amgRoleOf({role:"employee"}),amgRoleOf({role:"employee",roleV2:"gd"}),amgRoleOf({role:"zzz"}),amgRoleOf({role:"leader"})]'),['qt','qd','nv','nv','nv','tt']);
+   eq(R('Object.keys(AMG_ROLES)'),['qt','qd','tt','nv']);
  });
  await T('Tab hiển thị: Nhân viên thấy TẤT CẢ trừ Phân quyền/Quản trị; Quản đốc cũng vậy; Admin thấy hết',async()=>{
    const vis=u=>R(`NAV_ITEMS.filter(n=>n.roles.includes(${JSON.stringify(u.role)})&&(!n.mod||amgIsPower(${JSON.stringify(u)})||amgCan(${JSON.stringify(u)},"v",n.mod))).map(n=>n.key)`);
