@@ -73,7 +73,7 @@ function AppInner() {
   const kioskStepIndex = React.useRef(0);
   const activeTabRef = React.useRef(activeTab);
   const scrollRef = React.useRef(null);
-  useEffect(() => amgInstallStackTables(scrollRef.current), [scrollRef.current]); // v76: bảng → thẻ có nhãn trên điện thoại (chỉ gắn thuộc tính)
+  useEffect(() => (typeof amgInstallStackTables === "function" ? amgInstallStackTables(scrollRef.current) : undefined), [scrollRef.current]); // v76: bảng → thẻ có nhãn trên điện thoại (chỉ gắn thuộc tính)
   useEffect(() => {
     activeTabRef.current = activeTab;
     // Đổi tab: vùng nội dung về đầu trang (Sidebar giữ nguyên vị trí cuộn của nó)
