@@ -1362,7 +1362,6 @@ function GlobalStyle() {
     .ov-grid--ops{grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);align-items:start;}
     .ov-grid--ops1{grid-template-columns:minmax(0,1fr);}
     .ov-side{display:flex;flex-direction:column;gap:clamp(12px,1.05vw,22px);min-width:0;}
-    .ov-grid--ops>.ov-card{container-type:inline-size;container-name:ovo;}
     .ov-orow--h{background:var(--c-inset);}
     .ov-chip{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-weight:700;}
     .ov-side .ov-alist{max-height:clamp(260px,32vh,420px);}
@@ -1451,8 +1450,9 @@ function GlobalStyle() {
       .ov-st-pct>.ov-pct{flex:0 0 auto;}
       .ov-st-pct>small{flex:1 0 100%;}
     }
-    /* Bảng đơn hàng theo CHIỀU RỘNG CỦA THẺ (không theo màn hình): thẻ hẹp → mỗi đơn thành 2 dòng, không mất cột nào */
-    @container ovo (max-width:1080px){
+    /* Bảng đơn hàng: thẻ hẹp → mỗi đơn 2 dòng, không mất cột nào. Dùng media query thường (bộ phân tích CSS của jsdom trong test không hỗ trợ container query).
+       Thẻ đơn hàng hẹp khi: màn 1500–2199px (thẻ chiếm ~64% bên cạnh cột hoạt động) hoặc màn ≤1400px (thẻ gần full-width nhưng sidebar chiếm chỗ). */
+    @media (min-width:1500px) and (max-width:2199px){
       .ov-orow--h{display:none;}
       .ov-orow{grid-template-columns:repeat(12,minmax(0,1fr));gap:6px 10px;align-items:start;padding:11px 14px;}
       .ov-orow>div[data-l]::before{content:attr(data-l);display:block;font-size:calc(11px*var(--amg-fs));color:var(--c-faint);font-weight:600;}
@@ -1467,7 +1467,22 @@ function GlobalStyle() {
       .ov-orow>div:nth-child(9){grid-column:span 2;order:9;}
       .ov-o-name::before{display:none !important;}
     }
-    @container ovo (max-width:620px){
+    @media (max-width:1400px){
+      .ov-orow--h{display:none;}
+      .ov-orow{grid-template-columns:repeat(12,minmax(0,1fr));gap:6px 10px;align-items:start;padding:11px 14px;}
+      .ov-orow>div[data-l]::before{content:attr(data-l);display:block;font-size:calc(11px*var(--amg-fs));color:var(--c-faint);font-weight:600;}
+      .ov-orow>div:nth-child(1){grid-column:span 5;order:1;}
+      .ov-orow>div:nth-child(7){grid-column:span 3;order:2;}
+      .ov-orow>div:nth-child(8){grid-column:span 4;order:3;}
+      .ov-orow>div:nth-child(2){grid-column:span 2;order:4;}
+      .ov-orow>div:nth-child(3){grid-column:span 2;order:5;}
+      .ov-orow>div:nth-child(4){grid-column:span 2;order:6;}
+      .ov-orow>div:nth-child(5){grid-column:span 2;order:7;}
+      .ov-orow>div:nth-child(6){grid-column:span 2;order:8;}
+      .ov-orow>div:nth-child(9){grid-column:span 2;order:9;}
+      .ov-o-name::before{display:none !important;}
+    }
+    @media (max-width:660px){
       .ov-orow{grid-template-columns:repeat(2,minmax(0,1fr));}
       .ov-orow>div{grid-column:span 1 !important;order:0 !important;}
       .ov-orow>div:nth-child(1),.ov-orow>div:nth-child(9){grid-column:1/-1 !important;}

@@ -133,7 +133,7 @@ function OvKpiMain({ ov, go, canGo }) {
       h("div", { key: "s", className: "ov-km-s" }, k.sub),
       k.pct !== null && k.pct !== undefined ? h("div", { key: "b", className: "ov-km-bar" }, h(OvBar, { pct: k.pct, tone: k.tone, thin: true })) : h("div", { key: "b", className: "ov-km-bar ov-km-bar--none" })
     ];
-    const props = { className: "ov-km", "data-kmain": k.key, style: { "--km-c": c } };
+    const props = { key: k.key, className: "ov-km", "data-kmain": k.key, style: { "--km-c": c } };
     if (k.scroll) return h("button", Object.assign({ type: "button", role: "listitem", onClick: () => { const el = document.querySelector('[data-ov="' + k.scroll + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, "aria-label": k.label + ": " + k.parts[0].n + ". Nhấn để xem." }, props), body);
     const clickable = k.target && canGo(k.target);
     return clickable ? h("button", Object.assign({ type: "button", role: "listitem", onClick: () => go(k.target), "aria-label": k.label + ": " + k.parts.map(p => p.n + " " + p.u).join(", ") + ". Nhấn để mở." }, props), body) : h("div", Object.assign({ role: "listitem" }, props), body);
