@@ -164,7 +164,7 @@ function AppInner() {
   const isAdmin = amgIsPower(currentUser);
   // Nhân viên được XEM và NHẬP (thêm/sửa) ở Nhân sự & Máy móc thiết bị,
   // nhưng KHÔNG được xoá hoặc nhập hàng loạt — các quyền đó vẫn dành riêng cho Quản trị viên.
-  const canEditStaffMachines = isAdmin;                       // sửa Nhân sự: Admin, Quản đốc
+  const canEditStaffMachines = isAdmin || amgIsLeader(currentUser);                       // sửa Nhân sự: Admin, Quản đốc
   const canEditMachines = amgCan(currentUser, "s", "may");     // cập nhật trạng thái máy: cả Nhân viên
   // Alias dùng trong các handler bên dưới (đơn hàng luôn lấy từ dữ liệu mới nhất qua onSnapshot)
   const baseOrders = data.orders;
@@ -799,6 +799,7 @@ function AppInner() {
     auditLog: data.auditLog
   }), curTab === "staff" && /*#__PURE__*/React.createElement(StaffPage, {
     staff: staffScoped,
+    leaderMode: amgIsLeader(currentUser),
     isAdmin: isAdmin,
     canEdit: canEditStaffMachines,
     onAdd: handleAddStaff,

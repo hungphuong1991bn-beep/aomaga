@@ -22,7 +22,7 @@ const AMG_MODULES = ["tong", "don", "dieuhanh", "may", "kho", "qc", "nhansu", "d
 const AMG_MATRIX = {
   qt: ["vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp"],
   qd: ["vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", "vtsxcp", ""],
-  tt: ["v", "v", "vtsc", "v", "v", "vts", "v", "v", "v", ""],
+  tt: ["v", "v", "vtsc", "vtsc", "vtsc", "vts", "vtcp", "vtcp", "v", ""],
   nv: ["vt", "v", "vtsc", "vts", "v", "v", "v", "v", "v", ""]
 };
 // Giá trị role lưu trong tài khoản: "admin" | "manager" (Quản đốc) | "employee" (Nhân viên). Mọi giá trị cũ/lạ → Nhân viên (quyền thấp nhất).
@@ -167,8 +167,14 @@ function amgCheckLeaderWrite(user, col, op, docId, data, prev) {
       const staffList = window.__AMG_STAFF_LIVE || [];
       return { ok: true }; // v75.1: điểm danh mọi nhân viên
     }
+    case "staff": {
+      // Nhân sự: Tổ trưởng được sửa hồ sơ/điểm danh nhưng KHÔNG thêm, KHÔNG xóa nhân viên (chỉ Admin)
+      if (op === "delete") return deny("không được xóa nhân viên (chỉ Admin)");
+      const exists = op !== "add" && (window.__AMG_STAFF_LIVE || []).some(x => x.id === docId);
+      return exists ? { ok: true } : deny("không được thêm nhân viên (chỉ Admin)");
+    }
     default:
-      return deny("không có quyền ghi dữ liệu \"" + col + "\"");
+      return null; // các bộ dữ liệu còn lại: xét theo ma trận quyền ở amgCheckWrite
   }
 }
 function amgCheckWrite(user, col, op, docId, data, prev) {
@@ -183,7 +189,7 @@ function amgCheckWrite(user, col, op, docId, data, prev) {
   if (col === "tombstones" || col === "tombstoneLog") return { ok: false, reason: "Dấu xóa chỉ do hệ thống ghi (xóa đơn / khôi phục có kiểm soát)" };
   if (col === "users") return amgIsRoot(user) ? { ok: true } : { ok: false, reason: "Chỉ Admin được lập/sửa/xóa tài khoản và phân quyền" };
   if (amgIsPower(user)) return { ok: true };
-  if (amgIsLeader(user)) return amgCheckLeaderWrite(user, col, op, docId, data, prev);
+  if (amgIsLeader(user)) { const lr = amgCheckLeaderWrite(user, col, op, docId, data, prev); if (lr) return lr; }
   // Bộ dữ liệu mới: theo ma trận chức vụ × phân hệ
   const meta = typeof AMG_COLLECTIONS !== "undefined" ? AMG_COLLECTIONS[col] : null;
   if (meta) {

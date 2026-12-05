@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.67-dd1da18",
-  "version": "1.1.67",
-  "build": 38,
-  "commit": "dd1da18",
-  "builtAt": "2026-12-05T00:41:58.028Z",
+  "id": "1.1.68-b06d442",
+  "version": "1.1.68",
+  "build": 39,
+  "commit": "b06d442",
+  "builtAt": "2026-12-05T01:22:58.107Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Lõi hệ thống, Tài liệu, Quản trị hệ thống và 2 mục khác (7 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 9 mục khác (27 tệp)",
     "Cập nhật tài liệu",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 7 mục khác (17 tệp)",
@@ -16,8 +17,7 @@
     "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Trung tâm cập nhật và 5 mục khác (12 tệp)",
     "Cập nhật Tài liệu (1 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 7 mục khác (17 tệp)",
-    "Cập nhật Giao diện chung (2 tệp)"
+    "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 7 mục khác (17 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -78,8 +78,8 @@
     },
     {
       "p": "core/policy.js",
-      "h": "0351ef6cf5c3e983b7b5c67364c269f10c6ee3b3dc6aa5639edc1f79c9e7922b",
-      "s": 15595
+      "h": "bafed5ccfcec4376c5e9cccb0a2c704adea7dd781da44b347b37a25a2e206f41",
+      "s": 16101
     },
     {
       "p": "core/runtime.js",
@@ -198,7 +198,7 @@
     },
     {
       "p": "index.html",
-      "h": "2af001d73503043204aa6e05f9852c35ae428ca835839a515b3b5b96068d7fca",
+      "h": "a5036a1f333f22405b8a01410594b9a545ccffc85b748632aa98f60b9a6cf977",
       "s": 35825
     },
     {
@@ -208,8 +208,8 @@
     },
     {
       "p": "modules/admin/accounts.js",
-      "h": "3848113c2d9cf6d6cf84ce730321d164caed40a5425e5f26c5019b00ba454bca",
-      "s": 11031
+      "h": "78019580a662c57dc4162bf8ba0497c36796b68e1afa557721b96b1e5a7b967a",
+      "s": 10445
     },
     {
       "p": "modules/admin/admin.js",
@@ -223,8 +223,8 @@
     },
     {
       "p": "modules/admin/permissions.js",
-      "h": "970916dd50b4837c0b99594ad4fbb5d95499b80c3bfa59be8938007fedf7f93a",
-      "s": 3956
+      "h": "0bcd7243d88bc5231990fd0263d953a8ba821494d04294d743fecc330e7afe44",
+      "s": 3957
     },
     {
       "p": "modules/admin/updatecenter.js",
@@ -233,13 +233,13 @@
     },
     {
       "p": "modules/admin/userform.js",
-      "h": "9c98ef7e6efb770aefc6ab291da6e316ad5eaf2e5b036b322a4aec8e02110854",
-      "s": 6990
+      "h": "ca150a204d5b4ccaf1f4a9c207298c7371f0194f476bbca26f108491f9252ec8",
+      "s": 4823
     },
     {
       "p": "modules/app/appinner.js",
-      "h": "04945120651ac6a58e67ab48d245c935eac0bfbb62ee90cbf8f14f77de3c558a",
-      "s": 43262
+      "h": "08f5ecf39d3d48559e187ad83993075f44b4882a9704096e0fef88af00a27b86",
+      "s": 43332
     },
     {
       "p": "modules/auth/login.js",
@@ -288,8 +288,8 @@
     },
     {
       "p": "modules/hr/hr_people.js",
-      "h": "bb53b7f62dff66dfb63d35d8754ed00f985a6919428239fe8ba5c6361b5b3547",
-      "s": 47338
+      "h": "09b28c1ec6ab04b777c01603a8b0bcff9b9331aa4ccb1db8377fe0565d03becf",
+      "s": 47179
     },
     {
       "p": "modules/hr/hr_schedule.js",
@@ -408,7 +408,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "af80a91c6c2b2f1dedd2bd769d631471c492da7499d0433df69122347e803328",
+      "h": "e66d0435e05bd7b45191c10f74acb4ff785b415aa23436e8733343cfea567747",
       "s": 5584
     },
     {
@@ -418,7 +418,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "914dc2431c4ae44db9a2c141677d64bd80a0d281ac84c031df22f454b5571e73",
+      "h": "47406f64597e422fed343a712ed65a1b37d8ef005b40b5783a502b5b61afd13e",
       "s": 507
     },
     {
@@ -428,7 +428,7 @@
     },
     {
       "p": "sw.js",
-      "h": "d2dfd6d17d3a709802e68d0b96ce12c2304ae9b12c97e27cf5bff6409404090f",
+      "h": "bb53692b7425cd50d9f58135aa37b78502151389e05cd233a712944f6990de86",
       "s": 7562
     },
     {
@@ -503,7 +503,7 @@
     },
     {
       "p": "version.json",
-      "h": "f87c6e60f07bbac8f5f929ed8b433eab51fce7370fe03214552c0654d90298ec",
+      "h": "61104481bd0febd6ae6bcd550caaa0c3245039cb27b5605d1083dce812efd44d",
       "s": 154
     }
   ]
