@@ -21,8 +21,10 @@
   var SNOOZE_KEY = 'amg_ota_snooze', SNOOZE_MS = 4 * 60 * 60 * 1000;
   var prog = { phase: 'idle', done: 0, total: 0, version: '', message: '', at: 0 }, webRemote = null, swInstalling = false;
   function relKey(st) { return st ? String(st.id || '') + '|' + String(st.version || '') : ''; }
-  function isSnoozed(st) { try { var o = JSON.parse(localStorage.getItem(SNOOZE_KEY) || 'null'); return !!(o && st && o.k === relKey(st) && Date.now() - o.t < SNOOZE_MS); } catch (e) { return false; } }
-  function snooze(st) { try { localStorage.setItem(SNOOZE_KEY, JSON.stringify({ k: relKey(st), t: Date.now() })); } catch (e) { /* bỏ qua */ } notify(); }
+  function isSnoozed(st) { if (mandatoryLive()) return false; try { var o = JSON.parse(localStorage.getItem(SNOOZE_KEY) || 'null'); return !!(o && st && o.k === relKey(st) && Date.now() - o.t < SNOOZE_MS); } catch (e) { return false; } }
+  // v78: bản BẮT BUỘC (core/forceupdate.js) không được "Để sau" — lời gọi bị bỏ qua
+  function mandatoryLive() { try { return !!(window.AMG_FORCE && window.AMG_FORCE.isMandatoryPending && window.AMG_FORCE.isMandatoryPending()); } catch (e) { return false; } }
+  function snooze(st) { if (mandatoryLive()) return; try { localStorage.setItem(SNOOZE_KEY, JSON.stringify({ k: relKey(st), t: Date.now() })); } catch (e) { /* bỏ qua */ } notify(); }
   function setProg(p) { prog = Object.assign({}, prog, p || {}, { at: Date.now() }); notify(); }
   // Sự kiện của lớp native (Electron/Android) → tiến trình thật: downloading → progress (done/total tệp) → staged | error
   function captureEvent(ev) {
@@ -75,7 +77,7 @@
     try {
       var s = state, want = s.staged && !isSnoozed(s.staged) ? s.staged : null;
       // v71: khi giao diện chính đã gắn thanh thông báo trong ứng dụng (UpdateBanner) thì không vẽ thanh nổi cũ nữa (chỉ còn dùng ở màn hình đăng nhập)
-      if (!want || !document.body || window.__AMG_BANNER_UI) { if (bar) { bar.remove(); bar = null; } return; }
+      if (!want || !document.body || window.__AMG_BANNER_UI || (window.AMG_FORCE && window.AMG_FORCE.isActive && window.AMG_FORCE.isActive())) { if (bar) { bar.remove(); bar = null; } return; }
       if (!bar) {
         bar = document.createElement('div'); bar.id = 'amg-ota-bar';
         bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99998;max-width:94vw;background:#0B2A4A;color:#fff;padding:10px 14px;border-radius:8px;font:600 13px/1.4 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 6px 24px rgba(0,0,0,.3)';
@@ -158,6 +160,14 @@
       if (!n) return webApply();
       return n.apply().then(function (r) { if (r && r.state) setState(r.state); if (r && r.status === 'unsafe') { try { sessionStorage.removeItem(HANDOFF_KEY); } catch (e) { /* bỏ qua */ } return { status: 'unsafe', reasons: ['Còn thay đổi chưa gửi hoặc đang nhập liệu'] }; } return r; });
     },
+    /* v78 — Cập nhật BẮT BUỘC: bỏ qua điều kiện "đang mở hộp thoại / đang gõ" (lớp khóa đã chặn nhập liệu và đã lưu nháp trước đó).
+       VẪN không đổi bản khi còn thay đổi chưa gửi (native tự từ chối 'unsafe'; core/forceupdate.js chờ đẩy hết rồi mới gọi). */
+    applyForced: function () {
+      var n = nat(); prepareHandoff();
+      if (!n) return webApply();
+      var f = n.applyForced || n.apply;
+      return f.call(n).then(function (r) { if (r && r.state) setState(r.state); if (r && r.status === 'unsafe') { try { sessionStorage.removeItem(HANDOFF_KEY); } catch (e) { /* bỏ qua */ } } return r; });
+    },
     rollback: function () { var n = nat(); if (!n) return Promise.resolve({ status: 'unsupported' }); var sf = isSafe(); if (!sf.safe) return Promise.resolve({ status: 'unsafe', reasons: sf.reasons }); prepareHandoff(); return n.rollback().then(function (r) { if (r && r.state) setState(r.state); return r; }); },
     setChannel: function (ch) { var n = nat(); return n && n.setChannel ? n.setChannel(ch).then(api.refresh) : Promise.resolve(); },
     /* Thông tin từ máy chủ phát hành (chỉ để hiển thị; việc áp dụng luôn qua kiểm tra chữ ký ở lớp native) */
@@ -190,7 +200,7 @@
     var cur = (state.current && state.current.id) || BUILD.id, ver = (state.current && state.current.version) || BUILD.version;
     var u = window.__AMG_USER;
     return rtdbPut('ota_devices/' + id.replace(/[.#$\[\]\/]/g, '_'), { id: id, label: window.__rtdbDevice ? window.__rtdbDevice().label : platform, platform: platform, version: ver, release: cur, build: BUILD.build || 0,
-      channel: state.channel || 'stable', shell: (window.AMG_NATIVE && window.AMG_NATIVE.shellVersion) || '', healthy: !(state.active && !state.active.healthy), user: u ? (u.username || u.fullName || '') : '', lastSeen: new Date().toISOString() });
+      channel: state.channel || 'stable', shell: (window.AMG_NATIVE && window.AMG_NATIVE.shellVersion) || '', healthy: !(state.active && !state.active.healthy), force: (window.AMG_FORCE && window.AMG_FORCE.getState ? window.AMG_FORCE.getState().phase : ''), user: u ? (u.username || u.fullName || '') : '', lastSeen: new Date().toISOString() });
   }
   function watchNudge() {
     var t0 = Date.now(), tries = 0, iv = setInterval(function () {
@@ -216,9 +226,17 @@
   }
 
   /* ---------- Vòng chính sách ---------- */
+  var stagedSeen = { id: '', at: 0 };
   function loop() {
     renderBar();
     var s = state;
+    if (mandatoryLive()) return; // v78: bản BẮT BUỘC → việc đổi phiên bản do cửa sổ khóa (core/forceupdate.js) điều khiển, không tự áp dụng ngầm
+    // v78: có bản chờ áp dụng → Global Update Manager phải TRẢ LỜI TRƯỚC (đây có phải bản bắt buộc không?). Bản bắt buộc hiện cửa sổ khóa, không đổi ngầm; bản thường vẫn tự áp dụng như cũ. Chờ tối đa 30 giây.
+    if (s && s.staged && window.AMG_FORCE && window.AMG_FORCE.enabled) {
+      if (stagedSeen.id !== s.staged.id) { stagedSeen = { id: s.staged.id, at: Date.now() }; window.AMG_FORCE.check(); return; }
+      var fst = window.AMG_FORCE.getState();
+      if (!fst.lastError && fst.lastCheck < stagedSeen.at && Date.now() - stagedSeen.at < 30000) return;
+    }
     if (s && s.staged && !isSnoozed(s.staged)) {
       var idle = Date.now() - lastActivity;
       if (isSafe().safe && (idle >= IDLE_APPLY_MS || !window.__AMG_USER)) api.applyNow();

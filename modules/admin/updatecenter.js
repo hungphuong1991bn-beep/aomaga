@@ -66,6 +66,25 @@ function UcPanel({ title, note, icon: Icon, children, action, className }) {
 function UcDot({ tone }) { return ucH("span", { className: "uc-dot", style: { background: COLORS[tone] || tone }, "aria-hidden": "true" }); }
 function UcKv({ k, children }) { return ucH("div", { className: "uc-kv" }, ucH("span", { className: "uc-kv-k" }, k), ucH("span", { className: "uc-kv-v" }, children)); }
 
+/* v78 — Cập nhật BẮT BUỘC: trạng thái của Global Update Manager (core/forceupdate.js) trên thiết bị này + loại bản trên máy chủ. */
+function UcForcePanel() {
+  const F = window.AMG_FORCE;
+  const [, bump] = useState(0);
+  useEffect(() => { if (!F) return undefined; const un = F.subscribe(() => bump(n => n + 1)); const t = setInterval(() => bump(n => n + 1), 5000); return () => { un(); clearInterval(t); }; }, []); // eslint-disable-line
+  if (!F) return null;
+  const st = F.getState(), r = st.remote;
+  const TYPE = { mandatory: "BẮT BUỘC (khóa toàn ứng dụng)", normal: "Thường (có \"Để sau\")", silent: "Không thông báo" };
+  const PH = { idle: "Bình thường", locked: "Đang khóa — chờ bấm Cập nhật", updating: "Đang cập nhật", error: "Cập nhật lỗi — đang khóa" };
+  return ucH(UcPanel, { title: "Cập nhật bắt buộc", icon: ShieldCheck, note: st.enabled ? "Bật" : "Tắt (bản chạy thử/dev)",
+    action: ucH(Button, { onClick: () => { F.check().then(() => bump(n => n + 1)); }, disabled: !st.enabled, "data-testid": "uc-force-check" }, "Kiểm tra ngay") },
+    ucH("div", { className: "uc-kvgrid" },
+      ucH(UcKv, { k: "Trạng thái thiết bị này" }, PH[st.phase] || st.phase),
+      ucH(UcKv, { k: "Loại bản trên máy chủ" }, r ? (TYPE[r.releaseType] || r.releaseType) + (r.minimumVersion ? " · tối thiểu v" + r.minimumVersion : "") : "—"),
+      ucH(UcKv, { k: "Báo tức thời (realtime)" }, ucH(UcDot, { tone: st.realtime ? "green" : "amber" }), st.realtime ? "Đang nghe Firebase" : "Chưa kết nối — dùng kiểm tra định kỳ ~45 giây"),
+      ucH(UcKv, { k: "Lần kiểm tra cuối" }, st.lastCheck ? ucFmtMs(st.lastCheck) : "—")),
+    st.lastError ? ucH("div", { className: "uc-hint" }, "Lần kiểm tra gần nhất không đọc được máy chủ: " + st.lastError) : null);
+}
+
 function UpdateCenterCard() {
   const OTA = window.AMG_OTA;
   const { askConfirm } = useDialog();
@@ -226,6 +245,8 @@ function UpdateCenterCard() {
       st && st.quarantined && st.quarantined.length ? ucH("div", { className: "uc-msg uc-msg--warn" }, ucH(AlertTriangle, { size: 15 }), ucH("span", null, "Bản bị tự động bỏ vì lỗi trên thiết bị này: " + st.quarantined.map(q => q.version + " (" + q.reason + ")").join("; "))) : null,
       disabled ? ucH("div", { className: "uc-msg uc-msg--warn" }, ucH(Info, { size: 15 }), ucH("span", null, "Cập nhật từ xa chưa được bật trong bộ cài này (thiếu địa chỉ máy chủ hoặc khóa công khai). Phiên bản hiển thị chỉ để tham khảo.")) : null),
 
+    ucH(UcForcePanel, null),
+
     /* ===== Tiến trình / kết quả ===== */
     job || res ? ucH("section", { className: "mes-card uc-panel uc-job", "aria-live": "polite", "data-testid": "uc-job" },
       job ? ucH("div", { className: "uc-pb" },
@@ -267,7 +288,7 @@ function UpdateCenterCard() {
           ucH("span", { "data-l": "Phiên bản" }, "v" + (d.version || "?") + (d.channel === "staging" ? " (beta)" : "")),
           ucH("span", { "data-l": "Người dùng" }, d.user || "—"),
           ucH("span", { "data-l": "Lần cuối thấy" }, ucFmt(d.lastSeen)),
-          ucH("span", { "data-l": "Trạng thái", className: "uc-dev-st" }, ptr ? ucH(Badge, { color: d.release === latestId ? COLORS.green : COLORS.amber }, d.release === latestId ? "Đã cập nhật" : "Chưa cập nhật") : ucH(Badge, null, "Chưa xác định"), d.healthy === false ? ucH(Badge, { color: COLORS.red }, "Đang thử") : null))))
+          ucH("span", { "data-l": "Trạng thái", className: "uc-dev-st" }, ptr ? ucH(Badge, { color: d.release === latestId ? COLORS.green : COLORS.amber }, d.release === latestId ? "Đã cập nhật" : "Chưa cập nhật") : ucH(Badge, null, "Chưa xác định"), d.force && d.force !== "idle" ? ucH(Badge, { color: d.force === "error" ? COLORS.red : COLORS.blue }, { locked: "Đang khóa chờ cập nhật", updating: "Đang cập nhật", error: "Cập nhật lỗi" }[d.force] || d.force) : null, d.healthy === false ? ucH(Badge, { color: COLORS.red }, "Đang thử") : null))))
         : ucH("div", { className: "uc-empty" }, live.length ? "Không có thiết bị nào thuộc nhóm này." : "Chưa có thiết bị nào báo cáo (thiết bị gửi báo cáo sau khoảng 12 giây khi mở ứng dụng, rồi 30 phút một lần).")),
 
     /* ===== Lịch sử ===== */

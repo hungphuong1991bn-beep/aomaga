@@ -1,9 +1,9 @@
-/* Service Worker v67.
+/* Service Worker v78 (nền v67).
    - Mã/thư viện có tham số phiên bản (?v=...): CACHE TRƯỚC (đổi phiên bản là đổi URL nên không bao giờ dùng nhầm bản cũ) → lần mở thứ hai trở đi gần như không cần mạng để khởi động.
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
    LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
-const V = 'mes-1.1.76-c87427b';
+const V = 'mes-1.1.78-c084c9b';
 const NAV_TIMEOUT_MS = 3500;
 const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/ // v64: thư viện đã host cùng site trong vendor/ (xem APP)
 const APP = [
@@ -15,6 +15,7 @@ const APP = [
   './core/collections.js',
   './core/concurrency.js',
   './core/errorboundary.js',
+  './core/forceupdate.js',
   './core/format.js',
   './core/guard.js',
   './core/ota.js',
@@ -84,9 +85,10 @@ const APP = [
   './modules/records/trace.js',
   './modules/reports/reports.js',
   './modules/reports/reports_plus.js',
-  './native/native-bridge.js',
-  './native/ota-android.js',
-  './native/ota-core.js',
+  './native/native-bridge.js?v=1.1.78-c084c9b',
+  './native/ota-android.js?v=1.1.78-c084c9b',
+  './native/ota-config.js?v=1.1.78-c084c9b',
+  './native/ota-core.js?v=1.1.78-c084c9b',
   './ui/components.js',
   './ui/dialog.js',
   './ui/globalstyle.js',
@@ -101,7 +103,6 @@ const APP = [
   './vendor/react-dom.production.min.js',
   './vendor/react.production.min.js',
   './vendor/xlsx.full.min.js',
-  './native/ota-config.js',
 ];
 
 // Xóa cache MÃ của SW: mặc định chỉ cache của phiên bản cũ; purgeAll=true (lệnh PURGE_CODE_CACHE khi khởi động bị kẹt) xóa cả cache hiện tại. Đây là chỗ DUY NHẤT xóa cache; dữ liệu nghiệp vụ không nằm ở đây.
@@ -130,6 +131,8 @@ self.addEventListener('fetch', e => {
   // Realtime Database (REST + luồng SSE): KHÔNG được cache/can thiệp, nếu không sẽ đọc phải dữ liệu cũ hoặc treo luồng
   if (u.hostname.endsWith('firebasedatabase.app') || u.hostname.endsWith('firebaseio.com')) return;
   const sameOrigin = u.origin === self.location.origin;
+  // v78: version.json và mọi yêu cầu kiểm tra phiên bản (?_fu=) đi THẲNG ra mạng — Service Worker không được trả bản lưu cũ, nếu không cập nhật bắt buộc sẽ bị che mất
+  if (sameOrigin && (u.pathname.endsWith('/version.json') || u.searchParams.has('_fu'))) return;
   const put = (r) => { if (r && r.ok) { const copy = r.clone(); caches.open(V).then(c => c.put(req, copy)).catch(() => {}); } return r; };
   const offline = () => caches.match(req, { ignoreSearch: true }).then(c => c || new Response('', { status: 503 }));
   if (sameOrigin && u.searchParams.has('v')) {

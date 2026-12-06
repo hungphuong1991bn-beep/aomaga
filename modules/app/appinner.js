@@ -163,6 +163,10 @@ function AppInner() {
     if (!currentUser) return;
     return amgSessionWatch(endSession);
   }, [currentUser && currentUser.username]); // eslint-disable-line
+  // v78 — CẬP NHẬT BẮT BUỘC: dùng MỘT Global Update Manager (core/forceupdate.js), không kiểm tra riêng ở từng tab.
+  // Kiểm tra phiên bản NGAY khi đăng nhập (+ khôi phục ô nhập nháp đã lưu trước lần cập nhật); chế độ TV/trình chiếu (không ai bấm) được báo để tự cập nhật.
+  useEffect(() => { if (window.AMG_FORCE) window.AMG_FORCE.onSession(currentUser); }, [currentUser && currentUser.username]); // eslint-disable-line
+  useEffect(() => { if (window.AMG_FORCE) window.AMG_FORCE.setKiosk(kioskMode); }, [kioskMode]);
   if (!data.ready || (restoring && !currentUser)) return /*#__PURE__*/React.createElement(LoadingScreen, null);
   if (!currentUser) return /*#__PURE__*/React.createElement(LoginScreen, {
     users: data.users,

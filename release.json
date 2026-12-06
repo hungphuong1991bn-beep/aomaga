@@ -1,13 +1,15 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.76-c87427b",
-  "version": "1.1.76",
-  "build": 47,
-  "commit": "c87427b",
-  "builtAt": "2026-12-05T15:35:44.758Z",
+  "id": "1.1.78-c084c9b",
+  "version": "1.1.78",
+  "build": 49,
+  "commit": "c084c9b",
+  "builtAt": "2026-12-06T11:08:29.899Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Quy trình phát hành (2 tệp)",
+    "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)",
     "Cập nhật Khung ứng dụng (1 tệp)",
     "Cập nhật tài liệu",
@@ -15,8 +17,7 @@
     "Cập nhật Tổng quan, Giao diện chung (4 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Khung ứng dụng và 2 mục khác (11 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Quản trị hệ thống và 2 mục khác (7 tệp)",
-    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 9 mục khác (27 tệp)",
-    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 7 mục khác (17 tệp)"
+    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 9 mục khác (27 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -61,6 +62,11 @@
       "s": 1637
     },
     {
+      "p": "core/forceupdate.js",
+      "h": "fffa7d8667f1a2bf2ee8a379f31c4def247d46ca5050fdc96ac30ea16f17c948",
+      "s": 53882
+    },
+    {
       "p": "core/format.js",
       "h": "0ba773427f8bae40791ff4089948cb0f7fa18323afbd440062cff3b3e9564bb2",
       "s": 2761
@@ -72,8 +78,8 @@
     },
     {
       "p": "core/ota.js",
-      "h": "b4e12e926b252f79da06d0c432841cbb868001b83d9f0c68cda2cbc674459e49",
-      "s": 19444
+      "h": "b0882d7d2da34b42b133bb7d5f69a231823c5d4483d119d09c523b1a70346c7e",
+      "s": 21528
     },
     {
       "p": "core/policy.js",
@@ -197,8 +203,8 @@
     },
     {
       "p": "index.html",
-      "h": "b1277738e25e7eb1f05940e7094a3fbc7e7b183fe002f331f559b60d1ad56736",
-      "s": 35825
+      "h": "86e282bb682f09a84666d940e336acbf57a8b2675d31284ba5a4273f37df6b18",
+      "s": 36266
     },
     {
       "p": "manifest.json",
@@ -227,8 +233,8 @@
     },
     {
       "p": "modules/admin/updatecenter.js",
-      "h": "0e006d1096880b0e36177acf0cb7778db34153b9f4626ee3a7434b5b3b4ecca9",
-      "s": 31006
+      "h": "42718133ce1acb0754ae56bae9918748d7ab4de74c1ca269dd2f0408a265e58a",
+      "s": 33201
     },
     {
       "p": "modules/admin/userform.js",
@@ -237,8 +243,8 @@
     },
     {
       "p": "modules/app/appinner.js",
-      "h": "3d29e5c1ade28415083f80214953824429c65d857dac0e070ddd824a9d86c8da",
-      "s": 44514
+      "h": "b3fc11179500155903471f940e6d21926794b0a2641763f6974f0a4a7f269842",
+      "s": 45109
     },
     {
       "p": "modules/auth/login.js",
@@ -407,17 +413,17 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "7fb72318eb47d7f565b2baa808e32aba6f4be8b6362229756835129b15fc42c2",
+      "h": "65c26dd85855d58bd666d005aadb31ea7a446783360a9192677449b2b4fb29a9",
       "s": 5584
     },
     {
       "p": "native/ota-android.js",
-      "h": "94b08ec643b97f15efc4347722a11876fe74c64c97c98ed73559ae73a12861a9",
-      "s": 12617
+      "h": "a709d2aa7adf964dde567d76eb6ec2633747c816d47c4fc0c239ce03d9a71ec0",
+      "s": 12784
     },
     {
       "p": "native/ota-config.js",
-      "h": "26766f81f893a377b0a761b60cca64004238ac1980d6f05c894638c04d28c74e",
+      "h": "8bdab046fd52cc7267abd1391b73ac93b9fb6dac127fd604f22494ad55390c94",
       "s": 507
     },
     {
@@ -427,8 +433,8 @@
     },
     {
       "p": "sw.js",
-      "h": "2a2428450d2241dbf24a07e537eb1a96a5a1edcbb0e916497e71be8a04b8fcea",
-      "s": 7562
+      "h": "c2077a1327c8803e44c5915c59d2ecce7993089e0ded03a9f8dcec5dada6c5dc",
+      "s": 7980
     },
     {
       "p": "ui/components.js",
@@ -462,8 +468,8 @@
     },
     {
       "p": "ui/layout.js",
-      "h": "2ea2e2b4030c27d6d958282e8b3bbbdcbc4e432db0de7f07220f81b2609fb8ed",
-      "s": 32151
+      "h": "d32a7f108cc7d54cfe6666052f2db40315819e037b22614b1c33467decb59d2a",
+      "s": 32441
     },
     {
       "p": "ui/recordkit.js",
@@ -502,8 +508,8 @@
     },
     {
       "p": "version.json",
-      "h": "febc80f53aebd0f881ff282b675252c2a3a1413de4a19fd00a2fb1b1c57d7722",
-      "s": 154
+      "h": "d064cf69b03bf3570de3a146d00740e523fa9ea4af27083537c8c4c60c399d00",
+      "s": 1372
     }
   ]
 }
