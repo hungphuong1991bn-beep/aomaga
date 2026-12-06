@@ -19,6 +19,15 @@ on:
         description: Lý do (ghi vào lịch sử)
         required: false
         default: rollback
+      release_type:
+        description: "Loại thông báo cho thiết bị: keep = giữ như bản gốc (quay lại luôn BẮT BUỘC) | mandatory | normal | silent"
+        type: choice
+        options: [keep, mandatory, normal, silent]
+        default: keep
+      min_version:
+        description: "Đặt phiên bản TỐI THIỂU được phép dùng (X.Y.Z). Để trống = không đổi."
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -42,6 +51,8 @@ jobs:
       CHANNEL: ${{ inputs.channel }}
       RELEASE_ID: ${{ inputs.release_id }}
       REASON: ${{ inputs.reason }}
+      RELEASE_TYPE: ${{ inputs.release_type }}
+      MIN_VERSION: ${{ inputs.min_version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -54,10 +65,20 @@ jobs:
       - name: Trỏ kênh tới bản được chọn
         run: |
           case "$REASON" in rollback|deploy) R="$REASON";; *) R=rollback;; esac
-          node scripts/ota/publish.js set-pointer --site site --channel "$CHANNEL" --release "$RELEASE_ID" --reason "$R"
+          EXTRA=()
+          [ "$RELEASE_TYPE" != "keep" ] && [ -n "$RELEASE_TYPE" ] && EXTRA+=(--release-type "$RELEASE_TYPE")
+          [ -n "$MIN_VERSION" ] && EXTRA+=(--min-version "$MIN_VERSION")
+          node scripts/ota/publish.js set-pointer --site site --channel "$CHANNEL" --release "$RELEASE_ID" --reason "$R" "${EXTRA[@]}"
       - name: Đẩy lên nhánh ota-hosting
         run: |
           cd site && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -q -m "OTA ${CHANNEL} → ${RELEASE_ID} (${REASON})" && git push origin HEAD:ota-hosting
       - name: Kiểm tra như thiết bị thật
         run: node scripts/ota/verify-live.js "$AMG_OTA_BASE_URL" "$CHANNEL" --wait-seconds 900
+      - name: Xác minh bản web đang phục vụ nhất quán + phát tín hiệu realtime (chỉ kênh stable)
+        if: env.CHANNEL == 'stable'
+        run: |
+          ID="$(node -p "JSON.parse(require('fs').readFileSync('site/ota/channels/stable.json','utf8')).id")"
+          VER="$(node -p "JSON.parse(require('fs').readFileSync('site/ota/channels/stable.json','utf8')).version")"
+          node scripts/ota/verify-root.js "$AMG_OTA_BASE_URL" --expect-id "$ID" --wait-seconds 900
+          node scripts/ota/signal-realtime.js --id "$ID" --version "$VER"
