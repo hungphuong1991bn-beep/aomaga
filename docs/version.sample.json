@@ -1,0 +1,20 @@
+{
+  "schema": 2,
+  "name": "AOMAGA MES",
+  "version": "1.1.413",
+  "buildId": "1.1.413-a1b2c3d",
+  "id": "1.1.413-a1b2c3d",
+  "build": 1796511603,
+  "commit": "a1b2c3d",
+  "builtAt": "2026-12-06T08:00:00.000Z",
+  "releaseDate": "2026-12-06T08:00:00.000Z",
+  "releaseType": "mandatory",
+  "mandatory": true,
+  "title": "Đã có phiên bản mới!",
+  "message": "AOMAGA MES vừa phát hành phiên bản mới. Bạn cần cập nhật để tiếp tục sử dụng.",
+  "releaseNotes": [
+    "Thêm cột STT vào bảng kế hoạch",
+    "Sửa lỗi chồng chữ ở Gối đầu"
+  ],
+  "minimumVersion": ""
+}

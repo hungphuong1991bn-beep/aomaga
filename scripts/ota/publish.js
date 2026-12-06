@@ -6,7 +6,7 @@
      <site>/index.html, sw.js, ...     bản PWA = bản stable mới nhất (cho người dùng trình duyệt)
    Lệnh:
      add-release --release-dir D --site S --channel stable|staging [--reason deploy]
-     set-pointer --site S --channel stable|staging --release ID [--reason rollback]     (quay lại / thăng cấp một bản đã có)
+     set-pointer --site S --channel stable|staging --release ID [--reason rollback] [--release-type mandatory|normal|silent] [--min-version X.Y.Z]   (quay lại / thăng cấp một bản đã có)
      list --site S
    Khoá ký: biến môi trường OTA_SIGNING_KEY (PEM) hoặc OTA_SIGNING_KEY_FILE. */
 'use strict';
@@ -56,6 +56,25 @@ function refreshRootApp(relDir) { // bản PWA ở thư mục gốc của trang 
   for (const e of fs.readdirSync(site)) if (!keep.has(e)) fs.rmSync(path.join(site, e), { recursive: true, force: true });
   copyTree(relDir, site); fs.writeFileSync(path.join(site, '.nojekyll'), '');
 }
+/* version.json ở THƯ MỤC GỐC trang = tệp mà Global Update Manager của mọi thiết bị đọc. Chỉ được ghi trong CÙNG commit với toàn bộ tệp ứng dụng của bản đó
+   (refreshRootApp + tệp này đi chung một lần đẩy → GitHub Pages phát hành nguyên tử), nên không bao giờ có version.json mới mà thiếu tệp ứng dụng.
+   - seq/publishedAt/reason: lấy từ con trỏ đã ký.
+   - Quay lại (rollback): LUÔN bắt buộc, để thiết bị đang chạy bản bị thu hồi phải chuyển về bản ổn định.
+   - --release-type / --min-version: ghi đè khi thăng cấp/quay lại thủ công (không cần dựng lại). */
+function finalizeRootVersion(ptr) {
+  const f = path.join(site, 'version.json'), v = readJson(f, null); if (!v) die('Không có version.json trong bản phát hành — không thể báo phiên bản cho thiết bị.');
+  v.schema = 2; v.buildId = v.buildId || v.id; v.seq = ptr.seq; v.publishedAt = ptr.issuedAt; v.reason = ptr.reason;
+  const t = arg('--release-type', ''), m = arg('--min-version', '');
+  if (t) { if (!/^(mandatory|normal|silent)$/.test(t)) die('--release-type phải là mandatory | normal | silent'); v.releaseType = t; v.mandatory = t === 'mandatory'; }
+  if (m) { if (!/^\d+\.\d+\.\d+$/.test(m)) die('--min-version phải dạng X.Y.Z'); v.minimumVersion = m; }
+  if (ptr.reason === 'rollback') {
+    v.releaseType = 'mandatory'; v.mandatory = true; v.title = 'Cần chuyển về phiên bản ổn định';
+    v.message = 'Phiên bản bạn đang dùng đã bị thu hồi. Hãy cập nhật để chuyển về phiên bản ổn định.';
+    v.releaseNotes = ['Quay lại phiên bản ổn định v' + v.version + (ptr.notes && ptr.notes[0] ? ' — ' + ptr.notes[0] : '')];
+  }
+  fs.writeFileSync(f, JSON.stringify(v, null, 2) + '\n');
+  return v;
+}
 function prune() {
   const referenced = new Set(); for (const c of Object.keys(Core.CHANNELS)) { const p = readJson(path.join(otaDir, 'channels', c + '.json'), null); if (p) referenced.add(Core.relIdOf(p.release)); }
   const dir = path.join(otaDir, 'releases'); if (!fs.existsSync(dir)) return;
@@ -72,7 +91,7 @@ if (cmd === 'add-release') {
   const v = verifyOwn(dst);
   const ptr = writePointer(v.manifest, v.manifestSha256, arg('--reason', 'deploy'));
   addHistory(ptr, v.manifest);
-  if (channel === 'stable') refreshRootApp(dst);
+  if (channel === 'stable') { refreshRootApp(dst); const rv = finalizeRootVersion(ptr); console.log(`version.json gốc: ${rv.buildId} · ${rv.releaseType}${rv.minimumVersion ? ' · tối thiểu ' + rv.minimumVersion : ''}`); }
   prune();
   console.log(`Đã đăng ${v.manifest.id} lên kênh ${channel} (seq ${ptr.seq}).`);
 } else if (cmd === 'set-pointer') {
@@ -89,7 +108,7 @@ if (cmd === 'add-release') {
   const v = verifyOwn(dst);
   const ptr = writePointer(v.manifest, v.manifestSha256, arg('--reason', 'rollback'));
   addHistory(ptr, v.manifest);
-  if (channel === 'stable') refreshRootApp(dst);
+  if (channel === 'stable') { refreshRootApp(dst); const rv = finalizeRootVersion(ptr); console.log(`version.json gốc: ${rv.buildId} · ${rv.releaseType}${rv.minimumVersion ? ' · tối thiểu ' + rv.minimumVersion : ''}`); }
   console.log(`Kênh ${channel} → ${id} (seq ${ptr.seq}, lý do ${ptr.reason}).`);
 } else if (cmd === 'list') {
   const dir = path.join(otaDir, 'releases');

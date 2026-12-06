@@ -120,7 +120,9 @@ const sessionDocs=s=>Object.keys(s.getPath('/sessions')||{});
   // ───────── Quy tắc cấm (kiểm tra mã nguồn) ─────────
   await T('11. Mã nguồn: không có reload/xóa hàng loạt LocalStorage/IndexedDB/cache dữ liệu ngoài các chỗ được phép; SW chỉ xóa cache MÃ cũ; nạp lại chỉ khi an toàn',async()=>{
     const root=process.env.APP_DIR; const bad=[]; const walk=d=>fs.readdirSync(d,{withFileTypes:true}).forEach(e=>{ const p=path.join(d,e.name); if(e.isDirectory()){ if(!/^(docs|node_modules|assets|android|\.git|build|icons)$/.test(e.name)) walk(p); } else if(/\.(js|html)$/.test(e.name)){ const s=fs.readFileSync(p,'utf8'); (s.match(/localStorage\.clear|sessionStorage\.clear|indexedDB\.deleteDatabase|caches\.delete\(/g)||[]).forEach(m=>bad.push(path.relative(root,p)+': '+m)); } }); walk(root);
-    eq(bad,['sw.js: caches.delete('],'có chỗ xóa hàng loạt: '+bad.join(', '));
+    // v78: core/forceupdate.js được phép xóa cache — nhưng CHỈ cache MÃ (tên bắt đầu "mes-"), không bao giờ cache/dữ liệu khác
+    eq(bad.slice().sort(),['core/forceupdate.js: caches.delete(','sw.js: caches.delete('],'có chỗ xóa hàng loạt: '+bad.join(', '));
+    const fuSrc=fs.readFileSync(path.join(root,'core','forceupdate.js'),'utf8'); ok(/ks\.filter\(function \(k\) \{ return \/\^mes-\/\.test\(k\); \}\)\.map\(function \(k\) \{ return caches\.delete\(k\); \}\)/.test(fuSrc),'forceupdate.js phải chỉ xóa cache mes-*'); ok(!/localStorage\.(clear|removeItem\(\s*['"]amg_mes)/.test(fuSrc),'forceupdate.js không được xóa dữ liệu nghiệp vụ');
     const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8'); ok(/ks\.filter\(k => k !== V\)/.test(sw),'SW phải chỉ xóa cache phiên bản cũ'); ok(!/skipWaiting\(\)/.test(sw.replace(/SKIP_WAITING[\s\S]*?\n/,'')),'SW tự skipWaiting');
     const html=fs.readFileSync(path.join(root,'index.html'),'utf8'); ok(/isSafe\(\)\.safe/.test(html),'controllerchange phải kiểm tra an toàn trước khi nạp lại');
   });

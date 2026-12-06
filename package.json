@@ -19,6 +19,8 @@
     "ota:keygen": "node scripts/ota/keygen.js",
     "ota:build": "node scripts/ota/build-release.js",
     "ota:verify-live": "node scripts/ota/verify-live.js",
+    "ota:verify-root": "node scripts/ota/verify-root.js",
+    "ota:signal": "node scripts/ota/signal-realtime.js",
     "test:ota-electron": "cd docs/kiem-thu && APP_DIR=\"$PWD/../..\" NODE_PATH=\"$PWD/../../node_modules\" node e2e_ota_electron.js"
   },
   "dependencies": {

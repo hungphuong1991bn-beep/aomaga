@@ -45,7 +45,26 @@ function readPublicKeySpki(pemPath) {
   return key.export({ type: 'spki', format: 'der' }).toString('base64');
 }
 
-/* opts: { outDir, version, commit, build, builtAt, notes[], otaBaseUrl, channelHint, minShell:{electron,android}, dataSchema, requireOta } */
+const SEMVER = /^\d+\.\d+\.\d+$/;
+const cmpSemver = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; };
+/* Chính sách phát hành (ota/release-policy.json + biến môi trường/tham số ghi đè) → các trường của version.json.
+   Mặc định mọi bản phát hành chính thức là BẮT BUỘC. Giá trị sai → dừng build (không phát hành nhầm). */
+function readReleasePolicy(SRC, version, opts) {
+  let pol = {};
+  try { pol = JSON.parse(fs.readFileSync(path.join(SRC, 'ota', 'release-policy.json'), 'utf8')); } catch (e) { /* không có tệp: dùng mặc định */ }
+  const env = process.env, pick = (o, e, p, d) => String(o !== undefined && o !== '' ? o : (e !== undefined && e !== '' ? e : (p !== undefined && p !== '' ? p : d))).trim();
+  const type = pick(opts.releaseType, env.AMG_RELEASE_TYPE, pol.releaseType, 'mandatory');
+  if (!/^(mandatory|normal|silent)$/.test(type)) fail('releaseType phải là mandatory | normal | silent (nhận được: ' + type + ')');
+  const min = pick(opts.minimumVersion, env.AMG_MIN_VERSION, pol.minimumVersion, '');
+  if (min && !SEMVER.test(min)) fail('minimumVersion phải dạng X.Y.Z (nhận được: ' + min + ')');
+  if (min && SEMVER.test(version) && cmpSemver(min, version) > 0) fail(`minimumVersion (${min}) không được lớn hơn phiên bản đang phát hành (${version}) — mọi thiết bị sẽ bị chặn mà không có bản nào để cập nhật.`);
+  const clip = (v, n) => String(v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+  return { releaseType: type, mandatory: type === 'mandatory', minimumVersion: min,
+    title: clip(pick(opts.title, env.AMG_RELEASE_TITLE, pol.title, 'Đã có phiên bản mới!'), 120),
+    message: clip(pick(opts.message, env.AMG_RELEASE_MESSAGE, pol.message, 'AOMAGA MES vừa phát hành phiên bản mới. Bạn cần cập nhật để tiếp tục sử dụng.'), 400) };
+}
+
+/* opts: { outDir, version, commit, build, builtAt, notes[], otaBaseUrl, channelHint, minShell:{electron,android}, dataSchema, requireOta, releaseType, minimumVersion, title, message } */
 function buildWeb(opts) {
   const SRC = path.resolve(opts.root || ROOT); // thư mục source (mặc định: repo; bộ kiểm thử truyền bản sao)
   const pkg = JSON.parse(fs.readFileSync(path.join(SRC, 'package.json'), 'utf8'));
@@ -96,7 +115,8 @@ function buildWeb(opts) {
 
   const headAt = html.indexOf('<head>');
   if (headAt < 0) fail('không tìm thấy <head>');
-  const inject = `\n  <meta http-equiv="Content-Security-Policy" content="${csp}">\n  <script src="native/ota-config.js"></script>\n  <script src="native/native-bridge.js"></script>\n  <script src="native/ota-core.js"></script>\n  <script src="native/ota-android.js"></script>`;
+  // v78: các script native cũng gắn ?v=<mã bản> — nếu không, bộ đệm HTTP (GitHub Pages max-age=600) có thể giữ ota-config.js CŨ sau khi đã cập nhật → nhãn phiên bản sai so với mã đang chạy
+  const inject = `\n  <meta http-equiv="Content-Security-Policy" content="${csp}">\n  <script src="native/ota-config.js?v=${id}"></script>\n  <script src="native/native-bridge.js?v=${id}"></script>\n  <script src="native/ota-core.js?v=${id}"></script>\n  <script src="native/ota-android.js?v=${id}"></script>`;
   html = html.slice(0, headAt + 6) + inject + html.slice(headAt + 6);
   if (/<script[^>]+src="https?:/i.test(html)) fail('còn script tải từ internet trong index.html');
   fs.writeFileSync(path.join(OUT, 'index.html'), html);
@@ -111,14 +131,20 @@ function buildWeb(opts) {
 
   // sw.js: tên cache theo mã bản phát hành + danh sách tệp tiền nạp = đúng các tệp của bản này
   let sw = fs.readFileSync(path.join(SRC, 'sw.js'), 'utf8');
-  const precache = ['./', ...walk(OUT).filter(f => !/^(release\.(json|sig)|version\.json|sw\.js|native\/ota-config\.js)$/.test(f)).sort().map(f => './' + f), './native/ota-config.js'];
+  const NATIVE_TAGGED = /^native\/(ota-config|native-bridge|ota-core|ota-android)\.js$/;
+  const precache = ['./', ...walk(OUT).filter(f => !/^(release\.(json|sig)|version\.json|sw\.js)$/.test(f)).sort().map(f => './' + f + (NATIVE_TAGGED.test(f) ? '?v=' + id : ''))];
   sw = sw.replace(/const V = '[^']*';[^\n]*/, `const V = 'mes-${id}';`);
   sw = sw.replace(/const CDN = \[[\s\S]*?\n\];/, 'const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/');
   sw = sw.replace(/const APP = \[[\s\S]*?\n\];/, 'const APP = [\n' + precache.map(f => `  '${f}',`).join('\n') + '\n];');
   if (!sw.includes(`'mes-${id}'`) || !sw.includes("'./vendor/react.production.min.js'")) fail('không sinh được sw.js');
   fs.writeFileSync(path.join(OUT, 'sw.js'), sw);
 
-  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ name: 'AOMAGA MES', version, id, build, commit, builtAt }, null, 2));
+  // version.json = TỆP QUẢN LÝ PHIÊN BẢN TẬP TRUNG mà Global Update Manager (core/forceupdate.js) đọc từ máy chủ.
+  // Giữ nguyên các khoá cũ (id, build, commit, builtAt) cho core/ota.js; thêm các khoá của cập nhật bắt buộc.
+  const policy = readReleasePolicy(SRC, version, opts);
+  const releaseNotes = (opts.notes || []).map(s => String(s).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 300)).filter(Boolean).slice(0, 12);
+  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ schema: 2, name: 'AOMAGA MES', version, buildId: id, id, build, commit, builtAt, releaseDate: builtAt,
+    releaseType: policy.releaseType, mandatory: policy.mandatory, title: policy.title, message: policy.message, releaseNotes, minimumVersion: policy.minimumVersion }, null, 2) + '\n');
 
   // kiểm tra: mọi script/link cục bộ trong index.html phải tồn tại
   const refs = [...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="([^"#]+)"/g)].map(m => m[1]).filter(u => !/^(https?:|data:)/.test(u));
@@ -135,7 +161,7 @@ function buildWeb(opts) {
     dataSchema: opts.dataSchema || 1, entry: 'index.html', files
   };
   fs.writeFileSync(path.join(OUT, 'release.json'), JSON.stringify(manifest, null, 2) + '\n');
-  return { outDir: OUT, id, version, build, commit, files: files.length, refs: refs.length, vendor: VENDOR.length, baseUrl, hasKey: !!pubSpki };
+  return { outDir: OUT, id, version, build, commit, files: files.length, refs: refs.length, vendor: VENDOR.length, baseUrl, hasKey: !!pubSpki, releaseType: policy.releaseType };
 }
 
 module.exports = { buildWeb, walk, sha256, ROOT, VENDOR };

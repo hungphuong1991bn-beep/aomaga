@@ -109,5 +109,14 @@ ok('O11. Tiến trình chính chỉ nhận lệnh OTA từ giao diện app://aom
 const bw = rd('scripts/lib/build-web.js');
 ok('O12. CSP của bản phát hành: không unsafe-eval, không cho tải script ngoài', !/unsafe-eval/.test(bw) && /script-src 'self' 'unsafe-inline'/.test(bw));
 ok('O13. electron-builder đóng gói lõi OTA; electron-updater chỉ dùng cho bộ cài (không cập nhật giao diện)', eb.files.includes('ota/ota-core.js') && eb.files.includes('ota/node-platform.js') && /Cập nhật: electron-updater|bộ cài/.test(main));
+/* --- Cập nhật BẮT BUỘC (Global Update Manager, v78) --- */
+ok('FU1. Có Global Update Manager, chính sách phát hành, kiểm tra bản đang phục vụ và tín hiệu realtime', ['core/forceupdate.js', 'ota/release-policy.json', 'scripts/ota/verify-root.js', 'scripts/ota/signal-realtime.js'].every(exists));
+{ let pol = {}; try { pol = JSON.parse(rd('ota/release-policy.json')); } catch (e) { /* báo lỗi bên dưới */ }
+  ok('FU2. release-policy.json hợp lệ; mặc định mọi bản chính thức là BẮT BUỘC', /^(mandatory|normal|silent)$/.test(pol.releaseType) && pol.releaseType === 'mandatory' && (pol.minimumVersion === '' || /^\d+\.\d+\.\d+$/.test(pol.minimumVersion)) && !!pol.title && !!pol.message, JSON.stringify(pol).slice(0, 120)); }
+{ const html = rd('index.html'), swt = rd('sw.js');
+  ok('FU3. index.html + sw.js tích hợp core/forceupdate.js (nạp sau ota.js, tiền nạp, version.json không bị SW giữ)', html.indexOf('core/ota.js') < html.indexOf('core/forceupdate.js') && html.indexOf('core/forceupdate.js') < html.indexOf('core/boot.js') && swt.includes("'./core/forceupdate.js'") && /version\.json'\) \|\| u\.searchParams\.has\('_fu'\)/.test(swt)); }
+{ const t = rd('.github/workflows/ota-deploy.yml');
+  ok('FU4. ota-deploy.yml: xác minh bản đang phục vụ rồi MỚI phát tín hiệu realtime (chỉ sau verify-live stable)', t.indexOf("verify-live.js \"$AMG_OTA_BASE_URL\" stable") > -1 && t.indexOf('verify-live.js "$AMG_OTA_BASE_URL" stable') < t.indexOf('verify-root.js') && t.indexOf('verify-root.js') < t.indexOf('signal-realtime.js')); }
+ok('FU5. Mã nguồn forceupdate.js không xóa dữ liệu nghiệp vụ (chỉ cache mes-*)', (() => { const t = rd('core/forceupdate.js'); return /\^mes-/.test(t) && !/localStorage\.clear|indexedDB\.deleteDatabase/.test(t); })());
 
 console.log(`\n${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);

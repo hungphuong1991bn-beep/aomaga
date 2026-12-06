@@ -256,6 +256,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('amg:ota:state', guard(async () => ota.state()));
   ipcMain.handle('amg:ota:check', guard(async () => ota.check()));
   ipcMain.handle('amg:ota:apply', guard(async () => ota.apply({ force: false })));
+  // v78 — cập nhật BẮT BUỘC: bỏ qua điều kiện "đang mở hộp thoại" nhưng VẪN từ chối khi còn thay đổi chưa gửi (dữ liệu chưa an toàn)
+  ipcMain.handle('amg:ota:apply-forced', guard(async () => { const info = win ? await pendingInfo() : { pending: 0, modal: 0 }; if (info.pending) return { status: 'unsafe', pending: info.pending, modal: info.modal }; return ota.apply({ force: true }); }));
   ipcMain.handle('amg:ota:rollback', guard(async () => ota.rollback('Quản trị viên chọn quay lại phiên bản trước')));
   ipcMain.handle('amg:ota:healthy', guard(async () => ota.healthy()));
   ipcMain.handle('amg:ota:set-channel', guard(async ch => { await ota.setChannel(String(ch)); return ota.state(); }));

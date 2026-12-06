@@ -123,6 +123,7 @@
       return switchTo(engine.getState().active).then(function () { return { status: 'applied', state: publicState() }; });
     });
   };
+  native.applyForced = function () { return native.apply(); }; // v78: Android không có kiểm tra hộp thoại; vẫn từ chối khi còn thay đổi chưa gửi
   native.rollback = function () {
     return engine.rollbackLocal('Quản trị viên chọn quay lại phiên bản trước').then(function (r) { booting = false; return switchTo(engine.getState().active).then(function () { return { status: r.status, state: publicState() }; }); });
   };

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('amgElectron', {
     getState: () => ipcRenderer.invoke('amg:ota:state'),
     check: () => ipcRenderer.invoke('amg:ota:check'),
     apply: () => ipcRenderer.invoke('amg:ota:apply'),
+    applyForced: () => ipcRenderer.invoke('amg:ota:apply-forced'), // v78: cập nhật bắt buộc (bỏ qua kiểm tra hộp thoại; giao diện đã khóa + đã chờ đẩy hết thay đổi chưa gửi)
     rollback: () => ipcRenderer.invoke('amg:ota:rollback'),
     healthy: () => ipcRenderer.invoke('amg:ota:healthy'),
     setChannel: ch => ipcRenderer.invoke('amg:ota:set-channel', ch),

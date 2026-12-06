@@ -340,6 +340,8 @@ function UpdateBanner() {
     return () => { un(); clearInterval(t); window.__AMG_BANNER_UI = false; };
   }, []);
   if (!OTA) return null;
+  // v78: bản BẮT BUỘC do Global Update Manager (core/forceupdate.js) xử lý bằng cửa sổ khóa toàn màn hình — thanh này (có "Để sau") không hiện
+  if (window.AMG_FORCE && window.AMG_FORCE.isMandatoryPending && window.AMG_FORCE.isMandatoryPending()) return null;
   const st = OTA.getState() || {}, prog = OTA.getProgress ? OTA.getProgress() : { phase: "idle" };
   const staged = st.staged || null;
   const downloading = !staged && prog.phase === "downloading";

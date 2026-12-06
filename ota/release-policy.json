@@ -1,0 +1,7 @@
+{
+  "_ghi_chu": "Chính sách phát hành — build-web.js đọc tệp này để sinh version.json. releaseType: \"mandatory\" = CẬP NHẬT BẮT BUỘC (khóa toàn bộ ứng dụng, không bỏ qua được) | \"normal\" = cập nhật thường (thanh thông báo, có 'Để sau') | \"silent\" = không thông báo, tự thay khi an toàn. Mặc định: mọi bản phát hành chính thức đều BẮT BUỘC. Ghi đè từng lần phát hành: workflow_dispatch của ota-deploy.yml (release_type, minimum_version, title, message) hoặc biến môi trường AMG_RELEASE_TYPE / AMG_MIN_VERSION / AMG_RELEASE_TITLE / AMG_RELEASE_MESSAGE. minimumVersion (X.Y.Z, để trống = không giới hạn): phiên bản thấp hơn mức này bị chặn bất kể releaseType.",
+  "releaseType": "mandatory",
+  "minimumVersion": "",
+  "title": "Đã có phiên bản mới!",
+  "message": "AOMAGA MES vừa phát hành phiên bản mới. Bạn cần cập nhật để tiếp tục sử dụng."
+}
