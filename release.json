@@ -1,23 +1,22 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.78-c084c9b",
-  "version": "1.1.78",
-  "build": 49,
-  "commit": "c084c9b",
-  "builtAt": "2026-12-06T11:08:29.899Z",
+  "id": "1.1.79-cc2a2e9",
+  "version": "1.1.79",
+  "build": 50,
+  "commit": "cc2a2e9",
+  "builtAt": "2026-12-06T11:17:51.591Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật tài liệu",
     "Cập nhật Quy trình phát hành (2 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)",
     "Cập nhật Khung ứng dụng (1 tệp)",
-    "Cập nhật tài liệu",
     "Cập nhật Tổng quan, Giao diện chung (2 tệp)",
     "Cập nhật Tổng quan, Giao diện chung (4 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Khung ứng dụng và 2 mục khác (11 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Quản trị hệ thống và 2 mục khác (7 tệp)",
-    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 9 mục khác (27 tệp)"
+    "Cập nhật Lõi hệ thống, Tài liệu, Quản trị hệ thống và 2 mục khác (7 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -203,7 +202,7 @@
     },
     {
       "p": "index.html",
-      "h": "86e282bb682f09a84666d940e336acbf57a8b2675d31284ba5a4273f37df6b18",
+      "h": "1634d3930d9a268c2705a386cf6d7061742d8b13c99e11ee22d6e97f406b4084",
       "s": 36266
     },
     {
@@ -413,7 +412,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "65c26dd85855d58bd666d005aadb31ea7a446783360a9192677449b2b4fb29a9",
+      "h": "617b1db2abb7fdbe2a6292d1680b1bea828cf17ff55da66c6ce7494f1fd8c0bd",
       "s": 5584
     },
     {
@@ -423,7 +422,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "8bdab046fd52cc7267abd1391b73ac93b9fb6dac127fd604f22494ad55390c94",
+      "h": "979ec51611730e60ddd4c822ce7aba001eaf91f49aa798ca6ab799b1c285ebbf",
       "s": 507
     },
     {
@@ -433,7 +432,7 @@
     },
     {
       "p": "sw.js",
-      "h": "c2077a1327c8803e44c5915c59d2ecce7993089e0ded03a9f8dcec5dada6c5dc",
+      "h": "268688c70e9ccc0f4f700cb3bb94c3733ef86cfa96171e6377e3d3843fbba11b",
       "s": 7980
     },
     {
@@ -508,8 +507,8 @@
     },
     {
       "p": "version.json",
-      "h": "d064cf69b03bf3570de3a146d00740e523fa9ea4af27083537c8c4c60c399d00",
-      "s": 1372
+      "h": "d124a9af5625ea6dab55f9907fabcc6401aca3854f6609ee6f4e703f73a309df",
+      "s": 1279
     }
   ]
 }
