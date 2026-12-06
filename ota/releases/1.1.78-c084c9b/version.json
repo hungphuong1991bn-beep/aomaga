@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "name": "AOMAGA MES",
+  "version": "1.1.78",
+  "buildId": "1.1.78-c084c9b",
+  "id": "1.1.78-c084c9b",
+  "build": 49,
+  "commit": "c084c9b",
+  "builtAt": "2026-12-06T11:08:29.899Z",
+  "releaseDate": "2026-12-06T11:08:29.899Z",
+  "releaseType": "mandatory",
+  "mandatory": true,
+  "title": "Đã có phiên bản mới!",
+  "message": "AOMAGA MES vừa phát hành phiên bản mới. Bạn cần cập nhật để tiếp tục sử dụng.",
+  "releaseNotes": [
+    "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Quy trình phát hành (2 tệp)",
+    "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)",
+    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)",
+    "Cập nhật Khung ứng dụng (1 tệp)",
+    "Cập nhật tài liệu",
+    "Cập nhật Tổng quan, Giao diện chung (2 tệp)",
+    "Cập nhật Tổng quan, Giao diện chung (4 tệp)",
+    "Cập nhật Tài liệu, Nghiệp vụ, Khung ứng dụng và 2 mục khác (11 tệp)",
+    "Cập nhật Lõi hệ thống, Tài liệu, Quản trị hệ thống và 2 mục khác (7 tệp)",
+    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 9 mục khác (27 tệp)"
+  ],
+  "minimumVersion": ""
+}
