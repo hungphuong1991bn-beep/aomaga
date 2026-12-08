@@ -58,6 +58,17 @@ function ReportsPlusPage({ auditLog, scrap, extra, machines, orders }) {
   const mrows = (() => { const m = {}; mtR.forEach(x => { const k = x.machineId || "—"; m[k] = m[k] || { id: k, name: k, n: 0, cost: 0, down: 0 }; m[k].n++; m[k].cost += Number(x.cost) || 0; m[k].down += Number(x.downMinutes) || 0; }); return Object.keys(m).map(k => m[k]); })();
   const periodH = Math.max(1, (new Date(to) - new Date(from)) / 3600000 + 24);
 
+  // v81: sản lượng thực tế theo đơn/công đoạn (nguồn: order.stages — không cộng lại từ lệnh) + phân rã theo máy từ nhật ký sản lượng
+  const overRows = (() => {
+    const out = [], byKey = {};
+    (auditLog || []).forEach(a => { if (a.type === "production_entry" && typeof a.qty === "number" && a.targetId && a.machineId) { const k = a.targetId + "|" + a.stageKey; byKey[k] = byKey[k] || {}; byKey[k][a.machineId] = (byKey[k][a.machineId] || 0) + a.qty; } });
+    (orders || []).forEach(o => ["keo_tinh", "keo_sieu_tinh", "u_nhiet"].forEach(k => {
+      const done = Number(o.stages && o.stages[k] && o.stages[k].done) || 0; if (done <= 0) return;
+      const mm = byKey[o.id + "|" + k] || {};
+      out.push({ id: o.id + "|" + k, customer: o.customer || "—", spec: o.spec || "—", stage: stageLbl(k), ordered: Number(o.quantity) || 0, actual: done, over: Math.max(0, Math.round((done - (Number(o.quantity) || 0)) * 100) / 100), machines: Object.keys(mm).sort().map(m => m + " " + fmtNum(mm[m])).join(" · ") || "—" });
+    }));
+    return out;
+  })();
   const inp = { background: COLORS.bgInset, border: `1px solid ${COLORS.borderLight}`, borderRadius: 8, color: COLORS.text, padding: "8px 10px", fontSize: FZ(13) };
   const bar = (v, mx, c) => rkh("div", { style: { height: 8, background: COLORS.bgInset, borderRadius: 4, minWidth: 80 } }, rkh("div", { style: { width: Math.round(v / mx * 100) + "%", height: "100%", background: c || COLORS.blue, borderRadius: 4 } }));
 
@@ -80,6 +91,11 @@ function ReportsPlusPage({ auditLog, scrap, extra, machines, orders }) {
       rkh(RecordList, { title: "Chi tiết kế hoạch", rows: planRows, searchKeys: ["machineId", "orderId"], exportName: "ke-hoach-thuc-te", defaultSort: { key: "date", dir: "desc" }, emptyTitle: "Chưa có kế hoạch trong kỳ", emptyHint: "Lập kế hoạch ở mục “Điều hành sản xuất”.",
         columns: [{ key: "date", label: "Ngày", render: r => amgFmtDate(r.date), export: r => amgFmtDate(r.date) }, { key: "machineId", label: "Máy" }, { key: "orderId", label: "Đơn hàng", render: r => amgOrderLabelById(r.orderId), export: r => amgOrderLabelById(r.orderId) }, { key: "stage", label: "Công đoạn", render: r => stageLbl(r.stage), export: r => stageLbl(r.stage) },
           { key: "target", label: "Kế hoạch", align: "right" }, { key: "actual", label: "Thực tế", align: "right" }, { key: "pct", label: "Đạt", align: "right", render: r => r.pct === null ? "—" : r.pct + "%", export: r => r.pct === null ? "" : r.pct + "%" }] })) },
+    { key: "over", label: "Vượt đơn & theo máy", render: () => rkh("div", null,
+      rkh("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginBottom: 8 } }, "Kéo tinh · Kéo siêu tinh · Ủ nhiệt: sản lượng thực tế (tổng các máy/mẻ, không cộng trùng) so với số lượng đặt hàng. Số vượt được giữ nguyên, không bị cắt."),
+      rkh(RecordList, { title: "Sản lượng thực tế theo đơn · công đoạn · máy", rows: overRows, searchKeys: ["customer", "spec", "machines"], exportName: "san-luong-vuot-don", defaultSort: { key: "over", dir: "desc" }, emptyTitle: "Chưa có sản lượng Kéo tinh / Siêu tinh / Ủ nhiệt",
+        columns: [{ key: "customer", label: "Khách hàng" }, { key: "spec", label: "Mã hàng" }, { key: "stage", label: "Công đoạn" }, { key: "ordered", label: "Đặt hàng", align: "right", render: r => fmtNum(r.ordered) }, { key: "actual", label: "Thực tế", align: "right", render: r => fmtNum(r.actual) },
+          { key: "over", label: "Vượt đơn", align: "right", render: r => (r.over > 0 ? rkh("b", { style: { color: COLORS.orange } }, "+" + fmtNum(r.over)) : "—"), export: r => r.over }, { key: "machines", label: "Máy (kg)" }] })) },
     { key: "tx", label: "Nhập liệu & Xuất TP", render: () => rkh(TxReportSection, { extra, from, to }) },
     { key: "q", label: "Chất lượng & phế liệu", render: () => rkh("div", null,
       rkh(KpiRow, { tiles: [{ label: "Phiếu kiểm trong kỳ", value: inspR.length }, { label: "Tỷ lệ NG", value: inspR.length ? (inspR.filter(i => i.result === "ng").length / inspR.length * 100).toFixed(1) + "%" : "—", tone: inspR.some(i => i.result === "ng") ? "warn" : "none" }, { label: "Phế liệu trong kỳ", value: scrapR.length ? sum(scrapR, s => s.qty).toLocaleString("vi-VN") : "—", tone: "warn" }] }),

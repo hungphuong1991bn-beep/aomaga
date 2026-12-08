@@ -33,8 +33,8 @@ service cloud.firestore {
     }
     match /{col}/{id} {
       allow read: if signedIn();
-      allow create, update: if signedIn() && col in ['orders','machines','staff','scrap','attendance','productionRuns','productionEntries'];
-      allow delete: if isAdmin() && col in ['orders','machines','staff','scrap','attendance','productionRuns','productionEntries']
+      allow create, update: if signedIn() && col in ['orders','machines','staff','scrap','attendance','productionRuns','productionEntries','annealBatches'];
+      allow delete: if isAdmin() && col in ['orders','machines','staff','scrap','attendance','productionRuns','productionEntries','annealBatches']
                     || signedIn() && col == 'attendance';
     }
   }

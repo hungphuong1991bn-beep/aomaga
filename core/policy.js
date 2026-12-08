@@ -91,8 +91,8 @@ function amgCan(user, action, moduleKey) {
    nhưng KHÔNG được xóa dữ liệu gốc, không sửa tài khoản. */
 /* v75 — Quy tắc GHI của Tổ trưởng: danh sách cho phép (mặc định TỪ CHỐI). Chỉ ghi được dữ liệu thuộc phạm vi tổ/công đoạn được giao.
    Dùng dữ liệu "sống" do ứng dụng cập nhật (window.__AMG_*_LIVE) để so sánh bản ghi trước/sau — không tin nội dung người dùng gửi lên. */
-const AMG_LEADER_ORDER_KEYS = ["stages", "finishedDone", "finishedShort", "openRunIds", "productionStartedAt", "stageComplete", "version", "updatedAt", "updatedBy"];
-const AMG_LEADER_MACHINE_KEYS = ["activeRunId", "lastRunId", "version", "updatedAt", "updatedBy"];
+const AMG_LEADER_ORDER_KEYS = ["stages", "finishedDone", "finishedShort", "openRunIds", "annealBatchIds", "productionStartedAt", "stageComplete", "version", "updatedAt", "updatedBy"];
+const AMG_LEADER_MACHINE_KEYS = ["activeRunId", "lastRunId", "activeBatchId", "lastBatchId", "version", "updatedAt", "updatedBy"];
 function amgLiveFind(listName, id) {
   const l = window[listName];
   if (!Array.isArray(l)) return null;
@@ -135,6 +135,8 @@ function amgCheckLeaderWrite(user, col, op, docId, data, prev) {
       if (data && data.stageKey && cur && cur.stageKey && data.stageKey !== cur.stageKey) return deny("không được đổi công đoạn của lệnh");
       return { ok: true };
     }
+    case "annealBatches": // v81: mẻ ủ nhiệt — Tổ trưởng lập/sửa/kết thúc được, không được xóa (mẻ hủy vẫn nằm trong lịch sử)
+      return op === "delete" ? deny("không được xóa mẻ ủ") : { ok: true };
     case "productionEntries": {
       if (op === "delete") return deny("không được xóa lượt sản lượng");
       const cur = amgLiveFind("__AMG_ENTRIES_LIVE", docId);
@@ -191,6 +193,11 @@ function amgCheckWrite(user, col, op, docId, data, prev) {
   if (col === "users") return amgIsRoot(user) ? { ok: true } : { ok: false, reason: "Chỉ Admin được lập/sửa/xóa tài khoản và phân quyền" };
   if (amgIsPower(user)) return { ok: true };
   if (amgIsLeader(user)) { const lr = amgCheckLeaderWrite(user, col, op, docId, data, prev); if (lr) return lr; }
+  // v81: mẻ ủ nhiệt — ghi theo quyền Điều hành sản xuất; KHÔNG ai ngoài Admin/Quản đốc được xóa (đã trả về ở trên cho nhóm quyền cao)
+  if (col === "annealBatches") {
+    if (op === "delete") return { ok: false, reason: "Mẻ ủ không được xóa — hãy Hủy mẻ để giữ lịch sử" };
+    return amgCan(user, "s", "dieuhanh") || amgCan(user, "t", "dieuhanh") ? { ok: true } : { ok: false, reason: "Chức vụ của bạn không có quyền ghi mẻ ủ" };
+  }
   // Bộ dữ liệu mới: theo ma trận chức vụ × phân hệ
   const meta = typeof AMG_COLLECTIONS !== "undefined" ? AMG_COLLECTIONS[col] : null;
   if (meta) {
