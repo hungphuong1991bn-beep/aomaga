@@ -2,6 +2,29 @@
   "schema": 1,
   "items": [
     {
+      "ts": "2026-12-08T04:22:38.479Z",
+      "channel": "staging",
+      "reason": "deploy",
+      "version": "1.1.84",
+      "id": "1.1.84-6f0c21d",
+      "build": 55,
+      "commit": "6f0c21d",
+      "builtAt": "2026-12-08T04:22:37.338Z",
+      "notes": [
+        "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+        "Cập nhật Tài liệu (1 tệp)",
+        "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
+        "Cập nhật tài liệu",
+        "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (48 tệp)",
+        "Cập nhật Quy trình phát hành (1 tệp)",
+        "Cập nhật Quy trình phát hành (2 tệp)",
+        "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)",
+        "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)",
+        "Cập nhật Khung ứng dụng (1 tệp)"
+      ],
+      "seq": 1796703758
+    },
+    {
       "ts": "2026-12-08T01:34:21.873Z",
       "channel": "stable",
       "reason": "deploy",
@@ -1489,5 +1512,5 @@
       "seq": 1795918673
     }
   ],
-  "updatedAt": "2026-12-08T01:34:21.873Z"
+  "updatedAt": "2026-12-08T04:22:38.479Z"
 }
