@@ -143,6 +143,9 @@ jobs:
         run: |
           cd site && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -q -m "OTA ${{ needs.publish.outputs.id }} → stable" && git push origin HEAD:ota-hosting
+      - name: "Báo SỚM tới thiết bị (thiết bị dò dày 3 giây/lần, chỉ khóa khi máy chủ đã phục vụ đủ tệp; lỗi ghi chỉ cảnh báo)"
+        continue-on-error: true
+        run: node scripts/ota/signal-realtime.js --id "${{ needs.publish.outputs.id }}" --version "${{ needs.publish.outputs.version }}" --stage early
       - name: Kiểm tra kênh stable như thiết bị thật
         run: node scripts/ota/verify-live.js "$AMG_OTA_BASE_URL" stable --expect-id "${{ needs.publish.outputs.id }}" --wait-seconds 900
       - name: Xác minh bản web đang phục vụ nhất quán (version.json + index.html + sw.js + mọi tệp tiền nạp)
