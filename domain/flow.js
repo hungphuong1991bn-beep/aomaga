@@ -10,8 +10,11 @@ const AMG_RUN_OPEN = ["assigned", "running", "paused"];
 const AMG_PRIORITY_KEYS = ["urgent", "high", "normal", "low"];
 const AMG_DUE_SOON_DAYS = 3;       // "Sắp giao": còn từ 0 đến 3 ngày
 const AMG_STAGE_SHORT_TOL = 0.995; // dưới 99,5% số lượng đặt → hoàn thành công đoạn phải ghi lý do
-const AMG_OVER_HARD = 1.5;         // chặn nhập nếu công đoạn vượt 150% số lượng đặt
-const AMG_OVER_WARN = 1.05;        // cảnh báo (cần xác nhận) nếu vượt 105%
+// v81: sản lượng thực tế tại công đoạn ĐƯỢC PHÉP lớn hơn số lượng đặt hàng (đặc thù sản xuất: hao hụt, dự phòng, chạy dư).
+// Không còn ngưỡng chặn cứng theo % số lượng đặt; chỉ cảnh báo màu cam kèm số kg vượt. AMG_OVER_HARD giữ lại (= null) để mã cũ tham chiếu không lỗi.
+const AMG_OVER_HARD = null;        // v81: KHÔNG còn chặn khi vượt số lượng đặt
+const AMG_OVER_WARN = 1;           // v81: cảnh báo (không chặn) ngay khi sản lượng công đoạn vượt số lượng đặt
+const AMG_QTY_MAX = 1e7;           // chỉ chặn số vô lý (lỗi gõ thừa số 0), không liên quan số lượng đặt hàng
 const AMG_PREV_TOL = 1.01;         // sản lượng công đoạn sau không vượt công đoạn trước quá 1% (chỉ đơn có quy trình đã xác nhận)
 const AMG_UNITS = ["kg", "m"];     // v48: đơn vị sản lượng của đơn hàng. Một đơn chỉ dùng MỘT đơn vị → không bao giờ cộng lẫn kg và mét.
 const AMG_RATE_MIN_MS = 60000;     // năng suất chỉ tính khi đã chạy thực tế ≥ 1 phút (tránh số vô nghĩa)
@@ -165,6 +168,9 @@ function amgMachineAssignable(machine, stageKey, runs) {
   if (machine.status === "maintenance") return { ok: false, reason: `Máy ${machine.id} đang BẢO TRÌ — không nhận lệnh mới` };
   const open = amgOpenRunOfMachine(runs, machine.id);
   if (open) return { ok: false, reason: `Máy ${machine.id} đang giữ lệnh ${open.id} (${amgRunStatusMeta(open.productionStatus).label}). Kết thúc lệnh này trước khi phân lệnh mới`, run: open };
+  // v81: máy Ủ nhiệt đang giữ MỘT MẺ (nhiều mã) thì không nhận lệnh đơn lẻ
+  const bt = typeof amgAnnLiveBatchOf === "function" ? amgAnnLiveBatchOf(window.__AMG_BATCHES_LIVE, machine.id) : null;
+  if (bt) return { ok: false, reason: `Máy ${machine.id} đang ủ mẻ ${bt.code || bt.id} (${(bt.items || []).length} mã). Kết thúc mẻ trước khi phân lệnh mới` };
   return { ok: true, warn: machine.status === "unknown" ? "Máy chưa được xác nhận trạng thái" : "" };
 }
 // Trạng thái thẻ máy
@@ -172,7 +178,13 @@ function amgMachineCardState(machine, runs) {
   if (machine.status === "broken") return "broken";
   if (machine.status === "maintenance") return "maintenance";
   const open = amgOpenRunOfMachine(runs, machine.id);
-  if (!open) return "idle";
+  if (!open) {
+    // v81: máy Ủ nhiệt có mẻ → hiển thị theo trạng thái mẻ (mẻ chưa bắt đầu = đã phân máy)
+    const bt = typeof amgAnnOpenBatchOf === "function" ? amgAnnOpenBatchOf(window.__AMG_BATCHES_LIVE, machine.id) : null;
+    if (bt && bt.status === "running") return (bt.pauses || []).some(p => !p.cancelled && !p.resumedAt) ? "paused" : "running";
+    if (bt && bt.status === "pending") return "assigned";
+    return "idle";
+  }
   if (open.productionStatus === "running") return "running";
   if (open.productionStatus === "paused") return "paused";
   return "assigned"; // đã phân nhưng chưa bắt đầu chạy
@@ -349,6 +361,9 @@ function amgOrderCompletionState(order, runs) {
   const blockers = [];
   if (order.status === "completed") blockers.push("Đơn đã hoàn thành");
   if (open.length) blockers.push(`Còn lệnh sản xuất đang mở trên máy ${open.map(r => r.machineId).join(", ")} — kết thúc lệnh trước`);
+  // v81: đơn nằm trong mẻ ủ đang chờ/đang chạy thì chưa hoàn thành đơn được
+  const liveBt = (window.__AMG_BATCHES_LIVE || []).filter(b => b && (b.status === "pending" || b.status === "running") && (b.items || []).some(it => it.orderId === order.id));
+  if (liveBt.length) blockers.push(`Đơn đang nằm trong mẻ ủ ${liveBt.map(b => (b.code || b.id) + " (máy " + b.machineId + ")").join(", ")} — kết thúc hoặc hủy mẻ trước`);
   if (!legacy && !rd.allStages) blockers.push("Chưa hoàn thành công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
   const awaiting = order.status !== "completed" && ((!legacy && rd.allStages) || (legacy && amgLegacyDoneCandidate(order)));
   return { rd, legacy, open, blockers, canConfirm: blockers.length === 0, short: !rd.qtyMet, awaiting };
@@ -381,14 +396,15 @@ function amgValidateOutput({ order, run, machine, qty, orderId, machineId, stage
   if (run.productionStatus !== "running") errors.push(run.productionStatus === "paused" ? "Lệnh đang tạm dừng — hãy tiếp tục chạy trước khi ghi sản lượng" : run.productionStatus === "assigned" ? "Lệnh chưa bắt đầu — bấm Bắt đầu chạy trước" : "Lệnh đã kết thúc, không ghi thêm được");
   if (machine && (machine.status === "broken" || machine.status === "maintenance")) errors.push(`Máy ${machine.id} đang ${machine.status === "broken" ? "hỏng" : "bảo trì"} — tạm dừng lệnh trước khi xử lý`);
   if (!Number.isFinite(qty) || qty <= 0) errors.push("Sản lượng phải là số lớn hơn 0 (tối đa 2 chữ số thập phân)");
-  else if (qty > 1e7) errors.push("Sản lượng quá lớn, vui lòng kiểm tra lại");
+  else if (qty > AMG_QTY_MAX) errors.push("Sản lượng quá lớn, vui lòng kiểm tra lại");
   if (errors.length) return { errors, warnings };
   const total = amgStageQty(order);
   const done = amgStageDone(order, run.stageKey);
   const after = Math.round((done + qty) * 100) / 100;
-  if (total !== null) {
-    if (after > total * AMG_OVER_HARD) errors.push(`Sản lượng công đoạn sẽ là ${fmtNum(after)}, vượt ${Math.round(AMG_OVER_HARD * 100)}% số lượng đặt (${fmtNum(total)}). Kiểm tra lại số nhập`);
-    else if (after > total * AMG_OVER_WARN) warnings.push(`Sản lượng công đoạn sẽ là ${fmtNum(after)}, vượt số lượng đặt (${fmtNum(total)})`);
+  if (total !== null && after > total + 1e-9) {
+    // v81: chỉ CẢNH BÁO (màu cam). Không chặn, không cắt bớt, không đánh dấu NG chỉ vì vượt số lượng đặt.
+    const over = Math.round((after - total) * 100) / 100;
+    warnings.push(`Sản lượng công đoạn sẽ là ${fmtNum(after)}, vượt số lượng đặt (${fmtNum(total)}) ${over > 0 ? fmtNum(over) : ""} ${amgOrderUnit(order)}. Số thực tế vẫn được lưu đầy đủ — nên ghi chú lý do vượt.`.replace(/\s+/g, " "));
   }
   if (amgIsFlowOrder(order)) {
     const prev = amgPrevStage(order, run.stageKey);

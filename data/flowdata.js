@@ -134,6 +134,7 @@ async function amgFlowAssign(p) {
     if (amgMachineStage(machine) !== stageKey) throw new Error(`Máy ${machine.id} không thuộc công đoạn ${amgStageLabel(stageKey)}`);
     if (machine.status === "broken") throw new Error(`Máy ${machine.id} đang HỎNG/DỪNG — không nhận lệnh mới`);
     if (machine.status === "maintenance") throw new Error(`Máy ${machine.id} đang BẢO TRÌ — không nhận lệnh mới`);
+    if (machine.activeBatchId) { const bt = await ctx.get(AMG_ANN_COL, machine.activeBatchId); if (bt && bt.status === "running" && bt.machineId === machine.id) throw new Error(`Máy ${machine.id} đang ủ mẻ ${bt.code || bt.id} — kết thúc mẻ trước khi phân lệnh đơn lẻ`); }
     // Các lệnh có thể đang giữ máy: khóa trên máy + các lệnh đang hiển thị trên màn hình (đọc lại bản mới nhất)
     const cand = [];
     if (machine.activeRunId) cand.push(machine.activeRunId);
@@ -162,6 +163,70 @@ async function amgFlowAssign(p) {
     ctx.set(FS.orders, order.id, amgFlowBump(order, orderPatch), true);
     amgFlowAudit(ctx, "plan_assign", `Phân đơn ${order.customer || ""} / ${order.spec || ""} vào máy ${machine.id} — công đoạn ${amgStageLabel(stageKey)}, KH ${fmtNum(planned)}`, order.id, { machineId: machine.id, stageKey, runId, fromStatus: "unassigned", toStatus: run.productionStatus });
     return { run };
+  });
+}
+
+/* ---------- v81: PHÂN MỘT MÃ HÀNG CHO NHIỀU MÁY (Kéo tinh, Kéo siêu tinh) ----------
+   p: { orderId, stageKey, shift, team, note, startNow, items: [{ runId (khóa chống trùng, sinh khi mở hộp thoại), machineId, plannedQuantity, operator }] }
+   MỘT giao dịch cho toàn bộ máy: hoặc tất cả được phân, hoặc không máy nào (không phân dở). Mỗi máy = một lệnh productionRuns có ID riêng,
+   mã hàng KHÔNG phải khóa của lệnh; cùng mã/đơn được phân cho nhiều máy không bị báo trùng. KHÔNG tạo đơn mới.
+   Tổng kế hoạch các máy được phép khác số lượng đặt (phân không đều / dự phòng) — chỉ cảnh báo ở giao diện. */
+async function amgFlowAssignMulti(p) {
+  amgFlowRequire("plan", "phân máy");
+  const orderId = String(p.orderId || "").trim(), stageKey = String(p.stageKey || "").trim();
+  if (!orderId || !stageKey) throw new Error("Thiếu đơn hàng hoặc công đoạn");
+  amgFlowScope(stageKey, "phân máy");
+  const items = (p.items || []).map(it => ({ runId: it.runId || amgNewKey("RUN"), machineId: String(it.machineId || "").trim(), planned: amgParseQty(it.plannedQuantity), operator: String(it.operator || p.operator || "").trim(), knownRunIds: it.knownMachineRunIds || [] }));
+  if (!items.length) throw new Error("Chưa chọn máy nào");
+  if (new Set(items.map(i => i.machineId)).size !== items.length) throw new Error("Một máy chỉ được chọn một lần trong cùng lượt phân");
+  items.forEach(it => {
+    if (!it.machineId) throw new Error("Có dòng chưa chọn máy");
+    if (!Number.isFinite(it.planned) || it.planned <= 0) throw new Error(`Máy ${it.machineId}: số lượng phân công phải là số lớn hơn 0`);
+    if (!it.operator) throw new Error(`Máy ${it.machineId}: vui lòng nhập người vận hành`);
+  });
+  if (!p.shift) throw new Error("Vui lòng chọn ca");
+  return amgFlowTx(async ctx => {
+    const order = await ctx.get(FS.orders, orderId);
+    if (!order) throw new Error("Không tìm thấy đơn hàng " + orderId);
+    const okStage = amgStageAssignable(order, stageKey);
+    if (!okStage.ok) throw new Error(okStage.reason);
+    const created = [], dups = [];
+    const now = amgNowIso(), who = amgWho();
+    let openIds = (order.openRunIds || []).slice();
+    for (const it of items) {
+      const [dup, machine] = await ctx.getAll([[AMG_FLOW_COLS.runs, it.runId], [FS.machines, it.machineId]]);
+      if (dup) { dups.push(dup); continue; }
+      if (!machine) throw new Error("Không tìm thấy máy " + it.machineId);
+      if (amgMachineStage(machine) !== stageKey) throw new Error(`Máy ${machine.id} không thuộc công đoạn ${amgStageLabel(stageKey)}`);
+      if (machine.status === "broken") throw new Error(`Máy ${machine.id} đang HỎNG/DỪNG — không nhận lệnh mới`);
+      if (machine.status === "maintenance") throw new Error(`Máy ${machine.id} đang BẢO TRÌ — không nhận lệnh mới`);
+      if (machine.activeBatchId) { const bt = await ctx.get(AMG_ANN_COL, machine.activeBatchId); if (bt && bt.status === "running" && bt.machineId === machine.id) throw new Error(`Máy ${machine.id} đang ủ mẻ ${bt.code || bt.id} — kết thúc mẻ trước khi phân lệnh đơn lẻ`); }
+      const cand = []; if (machine.activeRunId) cand.push(machine.activeRunId);
+      (it.knownRunIds || []).forEach(id => { if (id && cand.indexOf(id) < 0) cand.push(id); });
+      const curs = await ctx.getAll(cand.map(id => [AMG_FLOW_COLS.runs, id]));
+      for (const cur of curs) {
+        if (!cur || !amgRunIsLive(cur) || cur.machineId !== machine.id) continue;
+        if (cur.orderId === order.id && cur.stageKey === stageKey) { dups.push(cur); it._skip = true; break; }
+        throw new Error(`Máy ${machine.id} vừa được phân lệnh ${cur.id} (đơn ${amgOrderLabelById(cur.orderId)}). Làm mới trang rồi chọn máy khác`);
+      }
+      if (it._skip) continue;
+      const run = {
+        id: it.runId, orderId: order.id, machineId: machine.id, stageKey,
+        plannedQuantity: it.planned, producedQuantity: 0, ngQuantity: 0, unit: amgOrderUnit(order),
+        assignedAt: now, assignedBy: who, productionStatus: p.startNow ? "running" : "assigned",
+        shift: p.shift, operator: it.operator, team: p.team || "", note: p.note || "",
+        startedAt: p.startNow ? now : null, endedAt: null, pauses: [], version: 1, splitGroup: p.splitGroup || null, adjustments: []
+      };
+      ctx.set(AMG_FLOW_COLS.runs, it.runId, run);
+      ctx.set(FS.machines, machine.id, { activeRunId: it.runId }, true);
+      openIds = openIds.filter(x => x !== it.runId).concat([it.runId]);
+      created.push(run);
+      amgFlowAudit(ctx, "plan_assign", `Phân đơn ${order.customer || ""} / ${order.spec || ""} vào máy ${machine.id} — công đoạn ${amgStageLabel(stageKey)}, KH ${fmtNum(it.planned)} (phân nhiều máy)`, order.id, { machineId: machine.id, stageKey, runId: it.runId, fromStatus: "unassigned", toStatus: run.productionStatus, after: String(it.planned) });
+    }
+    const orderPatch = { openRunIds: openIds };
+    if (p.startNow && created.length && !order.productionStartedAt) orderPatch.productionStartedAt = now;
+    ctx.set(FS.orders, order.id, amgFlowBump(order, orderPatch), true);
+    return { runs: created, duplicates: dups, duplicate: created.length === 0 && dups.length > 0 };
   });
 }
 
@@ -239,6 +304,8 @@ async function amgFlowUpdateRun(runId, patch) {
     if (!run) throw new Error("Không tìm thấy lệnh " + runId);
     amgFlowScope(run.stageKey, "sửa lệnh");
     if (!amgRunIsLive(run)) throw new Error("Lệnh đã kết thúc, không sửa được");
+    // v81: hai người cùng sửa một máy → người sau nhận báo xung đột, không ghi đè lặng lẽ
+    if (patch.expectedVersion !== undefined && patch.expectedVersion !== null && (run.version || 0) !== patch.expectedVersion) throw new Error(`Lệnh máy ${run.machineId} vừa được người khác thay đổi (phiên bản ${run.version || 0}). Làm mới rồi sửa lại để không ghi đè.`);
     const next = {};
     if (patch.operator !== undefined) { if (!String(patch.operator).trim()) throw new Error("Người vận hành không được để trống"); next.operator = String(patch.operator).trim(); }
     if (patch.shift !== undefined) next.shift = patch.shift;
@@ -250,8 +317,12 @@ async function amgFlowUpdateRun(runId, patch) {
       next.plannedQuantity = q;
     }
     next.version = (run.version || 0) + 1;
+    // v81: lịch sử điều chỉnh — người, thời gian, giá trị trước/sau, lý do (không xóa lịch sử cũ)
+    const adj = [];
+    ["plannedQuantity", "operator", "shift", "note"].forEach(k => { if (next[k] !== undefined && next[k] !== run[k]) adj.push({ field: k, before: run[k] === undefined ? null : run[k], after: next[k] }); });
+    if (adj.length) next.adjustments = (run.adjustments || []).concat([{ at: amgNowIso(), by: amgWho(), changes: adj, reason: String(patch.reason || "").trim() }]).slice(-60);
     ctx.set(AMG_FLOW_COLS.runs, runId, next, true);
-    amgFlowAudit(ctx, "run_update", `Cập nhật lệnh ${runId} (máy ${run.machineId})`, run.orderId, { machineId: run.machineId, runId });
+    amgFlowAudit(ctx, "run_update", `Cập nhật lệnh ${runId} (máy ${run.machineId})${adj.map(a => `; ${a.field}: ${a.before} → ${a.after}`).join("")}${patch.reason ? " — " + patch.reason : ""}`, run.orderId, { machineId: run.machineId, runId, before: adj.map(a => a.field + "=" + a.before).join("; "), after: adj.map(a => a.field + "=" + a.after).join("; "), reason: String(patch.reason || "") });
     return { run: Object.assign({}, run, next) };
   });
 }
@@ -287,7 +358,9 @@ async function amgFlowRecordOutput(p) {
     const entry = {
       id: entryId, clientKey: p.clientKey, runId: run.id, orderId: order.id, machineId: run.machineId, stageKey: run.stageKey,
       qty, ng, unit: run.unit || amgOrderUnit(order), shift: run.shift || "", operator: run.operator || "", enteredBy: amgWho(), enteredAt: now,
-      note: p.note || "", stageDoneAfter: newDone, voided: false
+      note: p.note || "", stageDoneAfter: newDone, voided: false,
+      // v81: sản lượng thực tế được phép vượt số lượng đặt — lưu lại mốc để báo cáo/lịch sử giữ nguyên số vượt (không bị cắt)
+      orderQtyAtEntry: typeof order.quantity === "number" ? order.quantity : null, overOrderAfter: amgOverOrderQty(order.quantity, newDone), overPlanAfter: Math.max(0, amgR2((run.producedQuantity || 0) + qty - (run.plannedQuantity || 0)))
     };
     ctx.set(AMG_FLOW_COLS.entries, entryId, entry);
     ctx.set(AMG_FLOW_COLS.runs, run.id, { producedQuantity: amgR2((run.producedQuantity || 0) + qty), ngQuantity: amgR2((run.ngQuantity || 0) + ng), version: (run.version || 0) + 1 }, true);
@@ -297,6 +370,7 @@ async function amgFlowRecordOutput(p) {
       id: entryId, type: "production_entry", stageKey: run.stageKey, qty, materialCode: order.materialCode || "Khác",
       customer: order.customer || "", spec: order.spec || "", date: amgTodayKey(), note: p.note || "", targetId: order.id,
       runId: run.id, machineId: run.machineId, shift: run.shift || "", operator: run.operator || "", ng, unit: run.unit || amgOrderUnit(order),
+      overOrderAfter: entry.overOrderAfter, orderQtyAtEntry: entry.orderQtyAtEntry,
       detail: `Nhập ${fmtNum(qty)} cho công đoạn "${amgStageLabel(run.stageKey)}" — máy ${run.machineId} — đơn ${order.customer || ""} / ${order.spec || ""}${p.note ? " · " + p.note : ""}`,
       user: amgWho(), ts: firebase.firestore.FieldValue.serverTimestamp()
     });
@@ -422,6 +496,8 @@ async function amgFlowCompleteOrderCas({ orderId, reason, knownRunIds, source })
   return amgFlowSerial(async () => {
     const snapRuns = await dbx.collection(AMG_FLOW_COLS.runs).get();
     const allRuns = snapRuns.docs.map(d => Object.assign({ id: d.id }, d.data()));
+    let allBatches = [];
+    try { allBatches = (await dbx.collection(AMG_ANN_COL).get()).docs.map(d => Object.assign({ id: d.id }, d.data())); } catch (e) { allBatches = window.__AMG_BATCHES_LIVE || []; }
     let outcome = null;
     const res = await dbx.casDoc(FS.orders, orderId, async cur => {
       outcome = null;
@@ -432,6 +508,8 @@ async function amgFlowCompleteOrderCas({ orderId, reason, knownRunIds, source })
       const live = mine.filter(r => amgRunIsLive(r));
       (order.openRunIds || []).concat(knownRunIds || []).forEach(id => { if (id && !mine.some(r => r.id === id)) { const r = allRuns.find(x => x.id === id); if (r && r.orderId === order.id && amgRunIsLive(amgNormalizeRun(r)) && !live.some(x => x.id === id)) live.push(amgNormalizeRun(r)); } });
       if (live.length) throw new Error(`Đơn còn lệnh sản xuất đang mở trên máy ${live.map(r => r.machineId).join(", ")}. Kết thúc lệnh trước khi hoàn thành đơn`);
+      const btLive = allBatches.filter(b => b && (b.status === "pending" || b.status === "running") && (b.items || []).some(it => it.orderId === order.id));
+      if (btLive.length) throw new Error(`Đơn đang nằm trong mẻ ủ ${btLive.map(b => (b.code || b.id) + " (máy " + b.machineId + ")").join(", ")}. Kết thúc hoặc hủy mẻ trước khi hoàn thành đơn`);
       const rd = amgOrderReadiness(order);
       const legacy = !amgIsFlowOrder(order);
       if (!legacy && !rd.allStages) throw new Error("Chưa hoàn thành các công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
@@ -526,6 +604,8 @@ async function amgFlowCompleteOrderTx({ orderId, reason, knownRunIds }) {
     const live = [];
     for (const id of ids) { const r = await ctx.get(AMG_FLOW_COLS.runs, id); if (r && amgRunIsLive(r) && r.orderId === order.id) live.push(r); }
     if (live.length) throw new Error(`Đơn còn lệnh sản xuất đang mở trên máy ${live.map(r => r.machineId).join(", ")}. Kết thúc lệnh trước khi hoàn thành đơn`);
+    const btLive = (window.__AMG_BATCHES_LIVE || []).filter(b => b && (b.status === "pending" || b.status === "running") && (b.items || []).some(it => it.orderId === order.id));
+    if (btLive.length) throw new Error(`Đơn đang nằm trong mẻ ủ ${btLive.map(b => (b.code || b.id) + " (máy " + b.machineId + ")").join(", ")}. Kết thúc hoặc hủy mẻ trước khi hoàn thành đơn`);
     const rd = amgOrderReadiness(order);
     const legacy = !amgIsFlowOrder(order);
     if (!legacy && !rd.allStages) throw new Error("Chưa hoàn thành các công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
@@ -582,6 +662,16 @@ async function amgFlowCorrectEntry({ entryId, newQty, mode, reason }) {
     const updated = normalizeOrderStages(Object.assign({}, order, { stages: Object.assign({}, order.stages, { [entry.stageKey]: { done: nd, remain: computeStageRemain(order.quantity, nd) ?? 0 } }) }));
     ctx.set(FS.orders, order.id, amgFlowBump(order, { stages: updated.stages, finishedDone: updated.finishedDone, finishedShort: updated.finishedShort }), true);
     if (run) ctx.set(AMG_FLOW_COLS.runs, run.id, { producedQuantity: Math.max(0, amgR2((run.producedQuantity || 0) + delta)), version: (run.version || 0) + 1 }, true);
+    // v81: lượt ghi sinh ra từ mẻ ủ → chỉnh luôn dòng mã trong mẻ + lịch sử mẻ (giữ nguyên liên kết, không lệch số)
+    if (entry.batchId) {
+      const bt = await ctx.get(AMG_ANN_COL, entry.batchId);
+      if (bt) {
+        const items = (bt.items || []).map(it => (it.itemId === entry.batchItemId ? Object.assign({}, it, { actualQty: Math.max(0, amgR2((Number(it.actualQty) || 0) + delta)) }) : it));
+        const nb = Object.assign({}, bt, { items, version: (bt.version || 0) + 1, updatedAt: amgNowIso(), updatedBy: amgWho(), history: (bt.history || []).concat([{ at: amgNowIso(), by: amgWho(), action: mode === "void" ? "entry_void" : "entry_edit", before: oldQ, after: nq, reason: reason || "", itemId: entry.batchItemId }]).slice(-120) });
+        nb.totals = amgAnnTotals(nb);
+        ctx.set(AMG_ANN_COL, bt.id, nb);
+      }
+    }
     const edits = (entry.edits || []).concat([{ at: amgNowIso(), by: amgWho(), from: oldQ, to: nq, mode: mode || "edit", reason: reason || "" }]);
     if (mode === "void") {
       ctx.set(AMG_FLOW_COLS.entries, entryId, { voided: true, voidedAt: amgNowIso(), voidedBy: amgWho(), voidReason: reason || "", edits }, true);
@@ -689,6 +779,7 @@ function useFlowData(enabled) {
   const [runs, setRuns] = useState([]);
   const [entries, setEntries] = useState([]);
   const [handovers, setHandovers] = useState([]); // v75: sổ bàn giao gối đầu (mỗi đơn một tài liệu)
+  const [batches, setBatches] = useState([]);      // v81: mẻ ủ nhiệt (một máy – nhiều mã hàng)
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -698,7 +789,9 @@ function useFlowData(enabled) {
     try { subs.push(amgSnapDedup(window.__db.collection(AMG_FLOW_COLS.runs), s => { setRuns(s.docs.map(d => amgNormalizeRun(Object.assign({ id: d.id }, d.data())))); setLoaded(true); setError(""); }, fail(AMG_FLOW_COLS.runs))); } catch (e) { fail(AMG_FLOW_COLS.runs)(e); }
     try { subs.push(amgSnapDedup((window.__isOfflineDb ? window.__db.collection(AMG_FLOW_COLS.entries) : window.__db.collection(AMG_FLOW_COLS.entries).where("enteredAt", ">=", amgWindowStart().toISOString())), s => setEntries(s.docs.map(d => Object.assign({ id: d.id }, d.data()))), fail(AMG_FLOW_COLS.entries))); } catch (e) { fail(AMG_FLOW_COLS.entries)(e); }
     try { subs.push(amgSnapDedup(window.__db.collection(AMG_HO_COL), s => setHandovers(s.docs.map(d => Object.assign({ id: d.id }, d.data()))), fail(AMG_HO_COL))); } catch (e) { fail(AMG_HO_COL)(e); }
+    try { subs.push(amgSnapDedup(window.__db.collection(AMG_ANN_COL), s => setBatches(s.docs.map(d => amgAnnNorm(Object.assign({ id: d.id }, d.data())))), fail(AMG_ANN_COL))); } catch (e) { fail(AMG_ANN_COL)(e); }
     return () => subs.forEach(u => { try { u && u(); } catch (e) {} });
   }, [enabled]);
-  return { runs, entries, handovers, error, loaded };
+  window.__AMG_BATCHES_LIVE = batches; // v81: các hàm thuần (trạng thái máy, hoàn thành đơn) đọc mẻ ủ qua biến này, giống __AMG_RUNS_LIVE
+  return { runs, entries, handovers, batches, error, loaded };
 }

@@ -769,6 +769,7 @@ function AppInner() {
     runs: flow.runs,
     entries: flow.entries,
     handovers: flow.handovers,
+    batches: flow.batches,
     flowError: flow.error,
     auditLog: data.auditLog,
     staff: data.staff,
@@ -793,7 +794,7 @@ function AppInner() {
   }), curTab === "downtime" && /*#__PURE__*/React.createElement(DowntimeMesPage, {
     machines: data.machines,
     orders: data.orders,
-    runs: flow.runs,
+    runs: flow.runs.concat(amgAnnBatchesAsRuns(flow.batches)),
     loaded: flow.loaded,
     flowError: flow.error,
     ledger: dtData.ledger,

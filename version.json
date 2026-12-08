@@ -1,19 +1,20 @@
 {
   "schema": 2,
   "name": "AOMAGA MES",
-  "version": "1.1.84",
-  "buildId": "1.1.84-6f0c21d",
-  "id": "1.1.84-6f0c21d",
-  "build": 55,
-  "commit": "6f0c21d",
-  "builtAt": "2026-12-08T04:22:37.338Z",
-  "releaseDate": "2026-12-08T04:22:37.338Z",
+  "version": "1.1.85",
+  "buildId": "1.1.85-30f99d6",
+  "id": "1.1.85-30f99d6",
+  "build": 56,
+  "commit": "30f99d6",
+  "builtAt": "2026-12-08T09:59:26.902Z",
+  "releaseDate": "2026-12-08T09:59:26.902Z",
   "releaseType": "mandatory",
   "mandatory": true,
   "title": "Đã có phiên bản mới!",
   "message": "Hệ thống vừa phát hành phiên bản mới. Vui lòng cập nhật để tiếp tục sử dụng AOMAGA MES.",
   "releaseNotes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 5 mục khác (18 tệp)",
     "Cập nhật Tài liệu (1 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
     "Cập nhật tài liệu",
@@ -25,7 +26,7 @@
     "Cập nhật Khung ứng dụng (1 tệp)"
   ],
   "minimumVersion": "",
-  "seq": 1796703821,
-  "publishedAt": "2026-12-08T04:23:41.909Z",
+  "seq": 1796724026,
+  "publishedAt": "2026-12-08T10:00:26.668Z",
   "reason": "deploy"
 }
