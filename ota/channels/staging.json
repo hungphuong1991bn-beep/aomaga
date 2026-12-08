@@ -2,13 +2,13 @@
   "schema": 1,
   "app": "aomaga-mes",
   "channel": "staging",
-  "seq": 1796693083,
-  "version": "1.1.81",
-  "id": "1.1.81-b85c370",
-  "build": 52,
-  "release": "releases/1.1.81-b85c370",
-  "manifestSha256": "936a3ac8c2cb0b4b1485fa330fd03be2b3e76a8f9dc4dbd8153619b65af02e0e",
-  "issuedAt": "2026-12-08T01:24:43.520Z",
+  "seq": 1796693594,
+  "version": "1.1.82",
+  "id": "1.1.82-28da698",
+  "build": 53,
+  "release": "releases/1.1.82-28da698",
+  "manifestSha256": "467f6054d111aba4edf53f393378eb50faab1052fd0f68a1485e2b4340c441ce",
+  "issuedAt": "2026-12-08T01:33:14.814Z",
   "reason": "deploy",
   "minShell": {
     "electron": "1.1.0",
@@ -17,14 +17,13 @@
   "dataSchema": 1,
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật tài liệu",
     "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (48 tệp)",
     "Cập nhật Quy trình phát hành (1 tệp)",
-    "Cập nhật tài liệu",
     "Cập nhật Quy trình phát hành (2 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)",
     "Cập nhật Khung ứng dụng (1 tệp)",
-    "Cập nhật Tổng quan, Giao diện chung (2 tệp)",
-    "Cập nhật Tổng quan, Giao diện chung (4 tệp)"
+    "Cập nhật Tổng quan, Giao diện chung (2 tệp)"
   ]
 }
