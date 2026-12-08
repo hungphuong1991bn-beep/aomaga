@@ -1,5 +1,6 @@
-/* AOMAGA MES — GLOBAL UPDATE MANAGER (CẬP NHẬT BẮT BUỘC / FORCE UPDATE) — v78
+/* AOMAGA MES — GLOBAL UPDATE MANAGER (SMART FORCE UPDATE ENTERPRISE) — v79
    MỘT bộ quản lý duy nhất cho toàn ứng dụng (mọi tab, mọi vai trò, máy tính/TV/điện thoại, trình duyệt/PWA/Windows/Android).
+   NHANH: realtime Firebase (tab chính giữ MỘT luồng) + polling dự phòng 12 giây + kiểm tra ngay khi mở/hiện lại/có mạng/chuyển tab; mỗi lần kiểm tra chỉ tải version.json (~0,8 KB).
    Không có bộ kiểm tra riêng ở từng tab: các tab chỉ gọi window.AMG_FORCE (xem modules/app/appinner.js).
 
    NGUỒN SỰ THẬT = MÁY CHỦ ĐANG TRIỂN KHAI ỨNG DỤNG (tệp version.json ở thư mục gốc trang), KHÔNG phải localStorage:
@@ -29,17 +30,29 @@
   var RUN_ID = /^\d+\.\d+\.\d+-/.test(scriptId) ? scriptId : BUILD.id;
   var RUN_VERSION = RUN_ID === BUILD.id ? BUILD.version : RUN_ID.split('-')[0];
   var enabled = TEST.enable === true || (!!RUN_ID && RUN_ID !== 'dev' && location.protocol !== 'file:');
-  var POLL_MS = TEST.pollMs || 45 * 1000;          // 30–60 giây theo yêu cầu (45s ± nhiễu)
-  var KIOSK_AUTO_S = TEST.kioskAutoS || 15;        // TV/trình chiếu không ai bấm: tự cập nhật sau 15 giây
-  var LOCK_KEY = 'amg_force_lock_v1', DRAFT_KEY = 'amg_force_draft_v1', TRY_KEY = 'amg_force_try_v1';
+  var FAST_MS = TEST.pollMs || 12000;                      // polling dự phòng NHANH khi KHÔNG có realtime: 10–15 giây/lần (12s ± 10%)
+  var SAFE_MS = TEST.pollSafeMs || TEST.pollMs || 20000;   // đang nghe realtime: kiểm tra an toàn thưa hơn một chút (phòng khi CI không ghi được tín hiệu)
+  var HIDDEN_MS = TEST.hiddenMs || 60000;                  // tab bị ẩn: thưa hơn (kiểm tra NGAY khi hiện lại)
+  var FOLLOW_MS = TEST.followMs || 30000;                  // tab phụ (không giữ kênh realtime): nhận kết quả từ tab chính qua BroadcastChannel
+  var MIN_GAP_MS = 1200;                                   // chặn kiểm tra dồn dập (nhiều sự kiện cùng lúc chỉ tạo MỘT lần kiểm tra)
+  var RAPID_MS = TEST.rapidMs || 3000, RAPID_MAX = 40;     // đã báo có bản mới nhưng máy chủ chưa phục vụ đủ → dò dày 3s/lần (tối đa ~2 phút)
+  var KIOSK_AUTO_S = TEST.kioskAutoS || 15;                // TV/trình chiếu không ai bấm: tự cập nhật sau 15 giây
+  var DONE_MS = TEST.doneMs !== undefined ? TEST.doneMs : 1400; // màn hình "Hoàn tất cập nhật" hiện ngắn sau khi xác nhận
+  var LOCK_KEY = 'amg_force_lock_v1', DRAFT_KEY = 'amg_force_draft_v1', TRY_KEY = 'amg_force_try_v1', UPD_KEY = 'amg_force_updating_v1';
+  var TAB_ID = Math.random().toString(36).slice(2, 9);
   var DRAFT_TTL = 24 * 3600 * 1000, MAX_FIELDS = 60;
-  var STEPS = ['Lưu dữ liệu đang nhập', 'Tải bản cập nhật mới', 'Làm mới bộ nhớ đệm mã ứng dụng', 'Khởi động lại bằng phiên bản mới', 'Xác nhận phiên bản'];
+  var STEPS = ['Đang kết nối máy chủ', 'Đang tải phiên bản mới', 'Đang cập nhật tài nguyên', 'Đang kiểm tra phiên bản', 'Hoàn tất cập nhật'];
+  var DEFAULT_TITLE = 'Đã có phiên bản mới!';
+  var DEFAULT_MSG = 'Hệ thống vừa phát hành phiên bản mới. Vui lòng cập nhật để tiếp tục sử dụng AOMAGA MES.';
 
-  /* phase: idle | locked | updating | error */
-  var S = { phase: 'idle', remote: null, lastCheck: 0, lastError: '', realtime: false, kiosk: false, pendingMandatory: false,
-    pct: 0, stepIdx: -1, stepState: [], note: '', errorText: '', draftCount: 0, countdown: 0, justUpdated: '' };
+  /* phase: idle | locked | updating | error | done */
+  var S = { phase: 'idle', remote: null, lastCheck: 0, lastError: '', realtime: false, kiosk: false, pendingMandatory: false, leader: true, peerUpdating: false,
+    dl: null, stepIdx: -1, stepState: [], note: '', errorText: '', draftCount: 0, countdown: 0, justUpdated: '', lastSignal: 0 };
   var subs = [], ovl = null, els = {}, inertSet = [], running = false, evalBusy = false, evalAgain = false, lastEval = 0;
-  var pollTimer = null, autoTimer = null, bc = null, mo = null, enforceTimer = null, prevOverflow = null, restoreTimer = null;
+  var bc = null, mo = null, enforceTimer = null, prevOverflow = null, restoreTimer = null, peerTimer = null;
+  var es = null, esRetry = 0, isLeader = true, rapidN = 0, rapidFor = '', lastTxt = '', lastR = null;
+  var hintId = '', hintAt = 0;                              // buildId do tín hiệu realtime báo trước (máy chủ có thể chưa phục vụ kịp)
+  var timers = {}, listeners = [], stats = { requests: 0, bytes: 0, checks: 0, totalMs: 0, lastCheckMs: 0, signals: 0, peerMsgs: 0 };
 
   function log() { try { if (TEST.debug) console.log.apply(console, ['[AMG_FORCE]'].concat([].slice.call(arguments))); } catch (e) { /* bỏ qua */ } }
   function noop() { }
@@ -54,6 +67,12 @@
   }
   function notify() { subs.slice().forEach(function (f) { try { f(api.getState()); } catch (e) { /* bỏ qua */ } }); }
 
+  /* Bộ hẹn giờ có TÊN: mỗi tên chỉ có MỘT bộ đếm đang chạy (không nhân đôi interval/timeout), có thể đếm và dọn toàn bộ */
+  function setT(name, fn, ms) { clearTimeout(timers[name]); timers[name] = setTimeout(function () { delete timers[name]; fn(); }, ms); }
+  function clrT(name) { clearTimeout(timers[name]); delete timers[name]; }
+  function listen(target, ev, fn, opt) { target.addEventListener(ev, fn, opt); listeners.push([target, ev, fn, opt]); }
+  function unlistenAll() { listeners.forEach(function (l) { try { l[0].removeEventListener(l[1], l[2], l[3]); } catch (e) { /* bỏ qua */ } }); listeners = []; }
+
   /* ============================== MÁY CHỦ: đọc phiên bản ============================== */
   function serverBase() {
     try {
@@ -66,9 +85,11 @@
     var base = serverBase();
     if (!base) return Promise.reject(err('Chưa cấu hình máy chủ phát hành'));
     if (typeof fetch !== 'function') return Promise.reject(err('Trình duyệt không hỗ trợ fetch'));
-    // _fu: Service Worker bỏ qua (đi thẳng mạng); số đổi mỗi 10 giây để không bị bộ đệm biên giữ bản cũ
-    return fetch(base + rel + (rel.indexOf('?') < 0 ? '?' : '&') + '_fu=' + Math.floor(Date.now() / 10000), { cache: 'no-store', credentials: 'omit' })
-      .then(function (r) { if (!r.ok) throw err('Máy chủ trả về HTTP ' + r.status); return r.text(); });
+    var t0 = Date.now();
+    // _fu=<mili giây + số ngẫu nhiên>: URL LUÔN MỚI → bộ đệm biên/CDN không thể trả bản metadata cũ; Service Worker bỏ qua yêu cầu có _fu; cache:'no-store' bỏ qua cả bộ đệm HTTP
+    return fetch(base + rel + (rel.indexOf('?') < 0 ? '?' : '&') + '_fu=' + t0 + Math.floor(Math.random() * 1000), { cache: 'no-store', credentials: 'omit' })
+      .then(function (r) { if (!r.ok) throw err('Máy chủ trả về HTTP ' + r.status); return r.text(); })
+      .then(function (t) { stats.requests++; stats.bytes += t.length; return t; });
   }
   function normalize(v) {
     if (!v || typeof v !== 'object') return null;
@@ -79,12 +100,18 @@
       title: String(v.title || '').slice(0, 120), message: String(v.message || '').slice(0, 400), minimumVersion: String(v.minimumVersion || ''), reason: String(v.reason || ''),
       releaseNotes: (Array.isArray(v.releaseNotes) ? v.releaseNotes : []).map(function (n) { return String(n).slice(0, 300); }).filter(Boolean).slice(0, 20) };
   }
-  // Đọc version.json + xác nhận bản mới đã SẴN SÀNG phục vụ (index.html trên máy chủ tham chiếu đúng buildId).
+  // MỖI lần kiểm tra chỉ tải version.json (~0,8 KB). index.html (~20 KB) chỉ tải khi có buildId KHÁC bản đang chạy để xác nhận bản mới đã sẵn sàng,
+  // và chỉ tải lại khi nội dung version.json đổi hoặc bản mới còn chưa sẵn sàng. Nội dung giống hệt lần trước → dùng lại kết quả.
   function probe() {
+    var t0 = Date.now();
     return getText('version.json').then(function (t) {
-      var r = normalize(jparse(t, null)); if (!r) throw err('version.json không hợp lệ');
-      return getText('index.html').then(function (html) { r.ready = html.indexOf('?v=' + r.buildId) >= 0; r._html = html; return r; });
-    });
+      var r;
+      if (lastR && t === lastTxt) r = lastR;
+      else { r = normalize(jparse(t, null)); if (!r) throw err('version.json không hợp lệ'); lastTxt = t; lastR = r; r.ready = false; r._html = ''; }
+      if (r.buildId === RUN_ID) { r.ready = true; return r; }
+      if (r.ready && r._html) return r;
+      return getText('index.html').then(function (html) { r.ready = html.indexOf('?v=' + r.buildId) >= 0; r._html = r.ready ? html : ''; return r; });
+    }).then(function (r) { stats.checks++; stats.lastCheckMs = Date.now() - t0; stats.totalMs += stats.lastCheckMs; return r; });
   }
   function decide(r) {
     if (!r || !r.buildId || r.buildId === RUN_ID) return 'none';
@@ -95,32 +122,58 @@
   function slim(r) { return { buildId: r.buildId, version: r.version, releaseDate: r.releaseDate, releaseType: r.releaseType, mandatory: r.mandatory, title: r.title, message: r.message, minimumVersion: r.minimumVersion, releaseNotes: r.releaseNotes }; }
 
   /* ============================== Vòng kiểm tra (một nơi duy nhất) ============================== */
+  // Xử lý kết quả máy chủ (dùng chung cho kiểm tra trực tiếp và kết quả nhận từ tab chính)
+  function handle(r, source) {
+    S.lastCheck = Date.now(); S.lastError = '';
+    var d = decide(r); S.pendingMandatory = d === 'mandatory';
+    log('evaluate', source, RUN_ID, '→', r.buildId, d, 'ready=' + r.ready);
+    if (hintId && r.buildId === hintId) hintId = '';                       // máy chủ đã chuyển sang đúng bản được báo
+    if (d === 'mandatory') {
+      if (!r.ready) { scheduleRapid(r.buildId); return 'not-ready'; }   // chưa phục vụ đủ → KHÔNG khóa (tránh khóa người dùng vào bản dở dang); dò dày tới khi sẵn sàng
+      rapidN = 0; clrT('rapid'); S.remote = r; lockFor(r); return 'locked';
+    }
+    rapidN = 0; clrT('rapid'); S.remote = r;
+    if (hintId && Date.now() - hintAt >= 150000) hintId = '';
+    if (d === 'none' && hintId) setT('rapid', function () { evaluate('rapid'); }, RAPID_MS);   // đã được báo có bản mới nhưng máy chủ chưa phục vụ → dò dày (3 giây/lần, tối đa 150 giây) tới khi có
+    if (S.phase !== 'idle' && S.phase !== 'done') unlock(d === 'none' ? 'verified' : 'not-required');   // 'done' = màn hình hoàn tất đang hiện (tự tắt theo bộ hẹn giờ)
+    return d;
+  }
+  function scheduleRapid(id) {
+    if (rapidFor !== id) { rapidFor = id; rapidN = 0; }
+    if (rapidN >= RAPID_MAX) return;
+    rapidN++; setT('rapid', function () { evaluate('rapid'); }, RAPID_MS);
+  }
   function evaluate(source) {
     if (!enabled) return Promise.resolve('disabled');
     if (running) return Promise.resolve('updating');        // đang cập nhật: không chen ngang
     try { var ost = window.AMG_OTA && window.AMG_OTA.getState && window.AMG_OTA.getState(); if (platform !== 'web' && ost && ost.channel === 'staging') return Promise.resolve('beta-channel'); } catch (e) { /* bỏ qua */ } // EXE/APK kênh Beta chạy bản staging: không ép về bản stable
-    if (evalBusy) { evalAgain = true; return Promise.resolve('busy'); }
+    var gap = Date.now() - lastEval, urgent = source === 'manual' || source === 'login' || source === 'boot';
+    if (evalBusy || (!urgent && gap < MIN_GAP_MS)) {          // gộp các sự kiện đến cùng lúc thành MỘT lần kiểm tra sau đó
+      evalAgain = true; if (!evalBusy) setT('again', function () { if (evalAgain) { evalAgain = false; evaluate('again'); } }, MIN_GAP_MS - gap + 50);
+      return Promise.resolve('busy');
+    }
     evalBusy = true; lastEval = Date.now();
     return probe().then(function (r) {
-      S.lastCheck = Date.now(); S.lastError = '';
-      var d = decide(r); S.pendingMandatory = d === 'mandatory';
-      log('evaluate', source, RUN_ID, '→', r.buildId, d, 'ready=' + r.ready);
-      if (d === 'mandatory') {
-        if (!r.ready) { return 'not-ready'; }                  // chưa phục vụ đủ → không khóa (tránh khóa người dùng vào bản dở dang)
-        S.remote = r; lockFor(r); return 'locked';
-      }
-      S.remote = r;
-      if (S.phase !== 'idle') unlock(d === 'none' ? 'verified' : 'not-required');
-      return d;
+      var res = handle(r, source); share(r); return res;
     }).catch(function (e) {
       S.lastCheck = Date.now(); S.lastError = (e && e.message) || String(e);
       log('evaluate lỗi', S.lastError);
       return 'error';                                           // không biết → không khóa mới; nếu đang khóa thì giữ nguyên
-    }).then(function (res) { evalBusy = false; if (evalAgain) { evalAgain = false; setTimeout(function () { evaluate('again'); }, 800); } notify(); return res; });
+    }).then(function (res) { evalBusy = false; if (evalAgain && !timers.again) { evalAgain = false; setT('again', function () { evaluate('again'); }, MIN_GAP_MS); } notify(); return res; });
   }
-  function schedule() {
-    clearTimeout(pollTimer);
-    pollTimer = setTimeout(function () { evaluate('poll').then(schedule); }, POLL_MS + Math.floor(Math.random() * 6000) - 3000);
+  // Tab chính chia sẻ kết quả cho các tab phụ (tab phụ không tự gọi máy chủ dày đặc)
+  function share(r) { try { if (bc && isLeader) bc.postMessage({ type: 'remote', from: TAB_ID, r: Object.assign(slim(r), { ready: !!r.ready }) }); } catch (e) { /* bỏ qua */ } }
+  function nextDelay() {
+    var base = document.visibilityState === 'hidden' ? HIDDEN_MS : (!isLeader ? FOLLOW_MS : (S.realtime ? SAFE_MS : FAST_MS));
+    return Math.round(base * (0.9 + Math.random() * 0.2));
+  }
+  function schedule() { setT('poll', function () { evaluate('poll').then(schedule); }, nextDelay()); }
+  // Bầu TAB CHÍNH (Web Locks): chỉ một tab mỗi trình duyệt giữ kênh realtime + polling nhanh; tab chính đóng thì tab khác tự lên thay
+  function electLeader() {
+    var L = navigator.locks;
+    if (TEST.noLeader || !L || !L.request) { isLeader = true; S.leader = true; startRealtime(); return; }
+    isLeader = false; S.leader = false;
+    L.request('amg-force-leader', function () { isLeader = true; S.leader = true; startRealtime(); schedule(); evaluate('leader'); return new Promise(function () { }); }).catch(noop);
   }
 
   /* ============================== Khóa / mở khóa ============================== */
@@ -129,11 +182,12 @@
     S.remote = r;
     ls(LOCK_KEY, JSON.stringify({ t: Date.now(), from: RUN_ID, remote: slim(r) }));
     if (was === 'idle') { saveDrafts(); setPhase('locked'); try { bc && bc.postMessage({ type: 'lock', id: r.buildId }); } catch (e) { /* bỏ qua */ } }
+    else if (was === 'done') { clrT('done'); setPhase('locked'); }
     else render();
   }
   function unlock(why) {
-    clearInterval(enforceTimer); clearTimeout(autoTimer); S.countdown = 0;
-    ls(LOCK_KEY, null);
+    clearInterval(enforceTimer); clrT('auto'); clrT('done'); clearInterval(peerTimer); S.countdown = 0; S.peerUpdating = false;
+    ls(LOCK_KEY, null); ls(UPD_KEY, null);
     var just = why === 'verified' && S.remote ? (S.remote.version || S.remote.buildId) : '';
     setPhase('idle');
     try { bc && bc.postMessage({ type: 'unlock' }); } catch (e) { /* bỏ qua */ }
@@ -146,55 +200,137 @@
   }
   function heartbeat() { try { if (window.AMG_OTA && window.AMG_OTA.heartbeat) window.AMG_OTA.heartbeat(); } catch (e) { /* bỏ qua */ } }
 
-  /* ============================== Giao diện lớp phủ ============================== */
-  var CSS = '.amgf-root{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(7,18,38,.76);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:contain;touch-action:none;user-select:none;-webkit-user-select:none}' +
-    '.amgf-card{width:min(580px,100%);max-height:100%;display:flex;flex-direction:column;background:#fff;color:#14233B;border-radius:18px;box-shadow:0 30px 80px rgba(2,12,32,.55),0 2px 8px rgba(2,12,32,.25);overflow:hidden;animation:amgfIn .32s cubic-bezier(.2,.8,.2,1) both}' +
-    '.amgf-top{background:linear-gradient(135deg,#0B2A4A 0%,#123F73 55%,#1D5FBF 100%);color:#fff;padding:16px 22px;display:flex;align-items:center;gap:14px;flex:none}' +
-    '.amgf-logo{height:42px;max-width:150px;border-radius:10px;background:#fff;padding:4px 8px;object-fit:contain;flex:none}' +
-    '.amgf-brand{display:flex;flex-direction:column;min-width:0}.amgf-brand b{font-size:15px;letter-spacing:.04em}.amgf-brand span{font-size:12px;opacity:.85}' +
-    '.amgf-badge{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.06em;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);white-space:nowrap}' +
-    '.amgf-body{padding:22px;overflow:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch}' +
-    '.amgf-hero{display:flex;align-items:center;gap:14px;margin-bottom:6px}' +
-    '.amgf-ic{width:54px;height:54px;border-radius:16px;background:#E8F0FE;color:#1D5FBF;display:flex;align-items:center;justify-content:center;flex:none}' +
-    '.amgf-ic svg{width:28px;height:28px}.amgf-root[data-phase="updating"] .amgf-ic svg{animation:amgfSpin 1.1s linear infinite}' +
-    '.amgf-root[data-phase="error"] .amgf-ic{background:#FDECEC;color:#C8101A}' +
-    '.amgf-h{font-size:22px;line-height:1.2;font-weight:800;color:#0B2A4A;margin:0}.amgf-msg{font-size:14px;line-height:1.5;color:#44546B;margin:4px 0 0}' +
-    '.amgf-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}' +
-    '.amgf-kv{background:#F4F7FC;border:1px solid #DCE5F3;border-radius:12px;padding:10px 12px;min-width:0}' +
-    '.amgf-kv small{display:block;font-size:11px;font-weight:600;color:#6A7B93;text-transform:uppercase;letter-spacing:.04em}' +
-    '.amgf-kv b{display:block;font-size:16px;color:#0B2A4A;margin-top:2px;overflow-wrap:anywhere}.amgf-kv em{display:block;font-style:normal;font-size:11px;color:#6A7B93;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;margin-top:1px}' +
-    '.amgf-kv--new{background:#EAF2FF;border-color:#BBD3F7}' +
-    '.amgf-notes{margin:0 0 14px}.amgf-notes h4{margin:0 0 6px;font-size:12px;letter-spacing:.05em;color:#1D5FBF;text-transform:uppercase}' +
-    '.amgf-notes ul{margin:0;padding:0 0 0 18px;font-size:13.5px;line-height:1.5;color:#2B3B52;max-height:150px;overflow:auto}.amgf-notes li{margin:2px 0}' +
-    '.amgf-prog{margin:4px 0 14px}.amgf-bar{height:8px;background:#E3EAF5;border-radius:99px;overflow:hidden}' +
-    '.amgf-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#1D5FBF,#3B8BFF);border-radius:99px;transition:width .35s ease}' +
-    '.amgf-bar.is-ind i{width:35%;animation:amgfInd 1.4s ease-in-out infinite}' +
-    '.amgf-pl{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:#44546B;margin-top:6px}' +
-    '.amgf-steps{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px;font-size:13px;color:#6A7B93}' +
-    '.amgf-steps li{display:flex;gap:8px;align-items:center}.amgf-steps li span{width:18px;height:18px;border-radius:50%;border:2px solid #C6D3E6;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex:none;color:#fff}' +
-    '.amgf-steps li.is-run{color:#0B2A4A;font-weight:700}.amgf-steps li.is-run span{border-color:#1D5FBF;border-top-color:transparent;animation:amgfSpin .9s linear infinite}' +
-    '.amgf-steps li.is-ok{color:#1B7F4B}.amgf-steps li.is-ok span{background:#1B7F4B;border-color:#1B7F4B}.amgf-steps li.is-err{color:#C8101A;font-weight:700}.amgf-steps li.is-err span{background:#C8101A;border-color:#C8101A}' +
-    '.amgf-alert{display:none;margin:0 0 14px;padding:10px 12px;border-radius:12px;font-size:13.5px;line-height:1.45}' +
-    '.amgf-alert.is-on{display:block}.amgf-err{background:#FDECEC;border:1px solid #F4B8BB;color:#8E0F16}.amgf-info{background:#EAF2FF;border:1px solid #BBD3F7;color:#17406F}' +
-    '.amgf-act{display:flex;gap:10px;flex-wrap:wrap}' +
-    '.amgf-btn{flex:1 1 200px;min-height:50px;border:0;border-radius:12px;font-weight:800;font-size:15px;line-height:1;font-family:inherit;letter-spacing:.04em;cursor:pointer;padding:0 18px;transition:filter .15s,transform .05s;touch-action:manipulation}' +
-    '.amgf-btn:focus-visible{outline:3px solid #8FB8F5;outline-offset:2px}.amgf-btn:active{transform:translateY(1px)}' +
-    '.amgf-go{background:linear-gradient(135deg,#123F73,#1D5FBF);color:#fff;box-shadow:0 8px 20px rgba(29,95,191,.35)}.amgf-go:hover{filter:brightness(1.07)}.amgf-go[disabled]{filter:grayscale(.3) brightness(.9);cursor:progress;box-shadow:none}' +
-    '.amgf-alt{background:#fff;color:#123F73;border:2px solid #BBD3F7}.amgf-alt:hover{background:#F2F7FF}' +
-    '.amgf-foot{margin:14px 0 0;font-size:12px;color:#6A7B93;line-height:1.45}' +
-    '.amgf-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483601;background:#0B2A4A;color:#fff;padding:11px 18px;border-radius:12px;font:600 14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:92vw;animation:amgfIn .3s both}' +
-    '@keyframes amgfIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}@keyframes amgfSpin{to{transform:rotate(360deg)}}@keyframes amgfInd{0%{margin-left:-35%}100%{margin-left:100%}}' +
-    '@media (max-width:520px){.amgf-grid{grid-template-columns:1fr}.amgf-body{padding:16px}.amgf-top{padding:12px 16px}.amgf-h{font-size:19px}.amgf-badge{display:none}.amgf-btn{flex-basis:100%}}' +
-    '@media (max-height:560px){.amgf-notes ul{max-height:70px}.amgf-ic{display:none}}' +
-    '@media (min-width:1500px){.amgf-card{width:min(760px,100%)}.amgf-h{font-size:28px}.amgf-msg{font-size:17px}.amgf-kv b{font-size:20px}.amgf-notes li{font-size:16px}.amgf-btn{min-height:64px;font-size:19px}.amgf-steps{font-size:15px}}' +
-    '@media (prefers-reduced-motion:reduce){.amgf-card,.amgf-toast{animation:none}.amgf-ic svg,.amgf-steps li.is-run span{animation:none!important}}';
-  var SVG_REFRESH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 12A9 9 0 0 1 18.4 5.6L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/></svg>';
-  var SVG_WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
-
+  /* ============================== Giao diện lớp phủ — AOMAGA MES ENTERPRISE UPDATE CENTER ============================== */
+  /* Thiết kế theo đơn vị em (kích thước chữ gốc đổi theo màn hình) → không dùng transform:scale, không đặt chiều cao cố định, không position:absolute cho chữ.
+     Khung thẻ: header cố định + vùng nội dung (chỉ DANH SÁCH CẬP NHẬT cuộn) + chân chứa nút luôn nhìn thấy. Có safe-area cho tai thỏ/thanh điều hướng. */
+  var CSS = [
+    '.amgf-root{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;box-sizing:border-box;',
+    'padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));',
+    'font-size:15px;line-height:1.45;color:#14233B;background:rgba(7,18,38,.8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);-webkit-text-size-adjust:100%;text-size-adjust:100%;',
+    'font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overscroll-behavior:contain;touch-action:none;-webkit-user-select:none;user-select:none}',
+    '.amgf-root *,.amgf-root *::before,.amgf-root *::after{box-sizing:border-box;min-width:0}',
+    '@supports (height:100dvh){.amgf-root{height:100dvh}}',
+    '.amgf-card{width:min(100%,35em);max-height:100%;display:flex;flex-direction:column;background:#fff;border:1px solid #D2DEF0;border-radius:1.4em;overflow:hidden;',
+    'box-shadow:0 2em 5em rgba(2,12,32,.5),0 .15em .7em rgba(2,12,32,.22);animation:amgfIn .28s ease-out both}',
+    /* HEADER */
+    '.amgf-top{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:.6em .9em;padding:.95em 1.3em;color:#fff;background:linear-gradient(135deg,#0B2A4A 0%,#123F73 55%,#1D5FBF 100%)}',
+    '.amgf-id{display:flex;align-items:center;gap:.8em;flex:1 1 12em}',
+    '.amgf-logo{height:2.7em;max-width:9em;width:auto;flex:none;border-radius:.6em;background:#fff;padding:.25em .5em;object-fit:contain}',
+    '.amgf-brand{display:flex;flex-direction:column;line-height:1.2}.amgf-brand b{font-size:1.08em;letter-spacing:.04em}',
+    '.amgf-brand span{font-size:.68em;letter-spacing:.13em;opacity:.88;text-transform:uppercase;overflow-wrap:break-word}',
+    '.amgf-badge{flex:0 0 auto;font-size:.68em;font-weight:800;letter-spacing:.07em;padding:.55em 1em;border-radius:99px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.36);white-space:nowrap;text-transform:uppercase}',
+    /* NỘI DUNG */
+    '.amgf-main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:.85em;padding:1.15em 1.3em .7em;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}',
+    '.amgf-main>*{flex:none}',
+    '.amgf-hero{display:flex;align-items:center;gap:.9em}',
+    '.amgf-ic{width:3.3em;height:3.3em;flex:none;border-radius:1em;background:#E8F0FE;color:#1D5FBF;display:flex;align-items:center;justify-content:center}',
+    '.amgf-ic svg{width:1.7em;height:1.7em}.amgf-root[data-phase="updating"] .amgf-ic svg{animation:amgfSpin 1.1s linear infinite}',
+    '.amgf-root[data-phase="error"] .amgf-ic{background:#FDECEC;color:#C8101A}.amgf-root[data-phase="done"] .amgf-ic{background:#E5F6EC;color:#1B7F4B}',
+    '.amgf-h{margin:0;font-size:1.5em;line-height:1.15;font-weight:800;color:#0B2A4A;letter-spacing:.01em;text-transform:uppercase;overflow-wrap:break-word;text-wrap:balance}',
+    '.amgf-msg{margin:.35em 0 0;font-size:.95em;line-height:1.45;color:#44546B;overflow-wrap:break-word}',
+    '.amgf-ver{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6em}',
+    '.amgf-kv{display:flex;flex-direction:column;gap:.15em;padding:.7em .85em;border-radius:.95em;background:#F4F7FC;border:1px solid #DCE5F3}',
+    '.amgf-kv--new{background:#EAF2FF;border-color:#B7D1F6}',
+    '.amgf-kv small{font-size:.66em;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#5E708A}',
+    '.amgf-kv b{font-size:1.28em;line-height:1.2;color:#0B2A4A;overflow-wrap:break-word}',
+    '.amgf-kv em{font-style:normal;font-size:.7em;line-height:1.3;color:#5E708A;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}',
+    '.amgf-meta{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.2em .8em;padding:.6em .85em;border-radius:.95em;border:1px solid #DCE5F3}',
+    '.amgf-meta small{font-size:.66em;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#5E708A}.amgf-meta b{font-size:.95em;color:#0B2A4A;overflow-wrap:break-word}',
+    /* NỘI DUNG CẬP NHẬT — vùng cuộn riêng */
+    '.amgf-main>.amgf-notes{flex:0 1 auto;display:flex;flex-direction:column;min-height:5.6em;gap:.45em}',
+    '.amgf-notes h4{flex:none;margin:0;font-size:.72em;font-weight:800;letter-spacing:.07em;color:#1D5FBF;text-transform:uppercase}',
+    '.amgf-notes ul{flex:1 1 auto;min-height:3.4em;max-height:13em;margin:0;padding:0 .25em 0 0;list-style:none;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}',
+    '.amgf-notes li{display:flex;align-items:flex-start;gap:.65em;padding:.4em 0;font-size:.92em;line-height:1.4;color:#2B3B52}',
+    '.amgf-notes li+li{border-top:1px solid #EDF2FA}',
+    '.amgf-ni{flex:none;width:1.65em;height:1.65em;border-radius:.5em;background:#E8F0FE;color:#1D5FBF;display:flex;align-items:center;justify-content:center}.amgf-ni svg{width:1em;height:1em}',
+    '.amgf-nt{flex:1 1 0;overflow-wrap:anywhere}',
+    /* TIẾN TRÌNH */
+    '.amgf-prog{display:flex;flex-direction:column;gap:.55em}',
+    '.amgf-seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.3em}',
+    '.amgf-seg i{display:block;height:.5em;border-radius:99px;background:#E1E9F5}.amgf-seg i.is-ok{background:#1D5FBF}.amgf-seg i.is-err{background:#C8101A}',
+    '.amgf-seg i.is-run{background:linear-gradient(90deg,#1D5FBF,#8FB8F5,#1D5FBF);background-size:200% 100%;animation:amgfSlide 1.2s linear infinite}',
+    '.amgf-root[data-phase="done"] .amgf-seg i{background:#1B7F4B}',
+    '.amgf-dl{height:.5em;border-radius:99px;background:#E1E9F5;overflow:hidden}.amgf-dl i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#1D5FBF,#3B8BFF);transition:width .25s ease}',
+    '.amgf-cur{display:flex;justify-content:space-between;gap:.6em;font-size:.88em;line-height:1.35;color:#2B3B52}.amgf-cur span{overflow-wrap:break-word}.amgf-cur b{flex:none;font-weight:700;color:#0B2A4A}',
+    '.amgf-steps{list-style:none;margin:0;padding:0;display:grid;gap:.25em;font-size:.84em;color:#6A7B93}',
+    '.amgf-steps li{display:flex;gap:.55em;align-items:center}',
+    '.amgf-steps li span{width:1.3em;height:1.3em;flex:none;border-radius:50%;border:.14em solid #C6D3E6;display:inline-flex;align-items:center;justify-content:center;font-size:.75em;font-weight:800;color:#fff}',
+    '.amgf-steps li.is-run{color:#0B2A4A;font-weight:700}.amgf-steps li.is-run span{border-color:#1D5FBF;border-top-color:transparent;animation:amgfSpin .9s linear infinite}',
+    '.amgf-steps li.is-ok{color:#1B7F4B}.amgf-steps li.is-ok span{background:#1B7F4B;border-color:#1B7F4B}.amgf-steps li.is-err{color:#C8101A;font-weight:700}.amgf-steps li.is-err span{background:#C8101A;border-color:#C8101A}',
+    '.amgf-alert{display:none;padding:.65em .85em;border-radius:.9em;font-size:.88em;line-height:1.45;overflow-wrap:break-word}.amgf-alert.is-on{display:block}',
+    '.amgf-err{background:#FDECEC;border:1px solid #F4B8BB;color:#8E0F16}.amgf-info{background:#EAF2FF;border:1px solid #B7D1F6;color:#17406F}',
+    /* CHÂN: nút luôn nhìn thấy */
+    '.amgf-foot{flex:none;display:flex;flex-direction:column;gap:.6em;padding:.85em 1.3em 1.1em;background:#fff;border-top:1px solid #E3EAF5}',
+    '.amgf-act{display:flex;flex-wrap:wrap;gap:.6em}',
+    '.amgf-btn{flex:1 1 100%;min-height:3.3em;display:inline-flex;align-items:center;justify-content:center;gap:.6em;border:0;border-radius:.95em;padding:.75em 1.1em;cursor:pointer;',
+    'font-family:inherit;font-weight:800;font-size:1.05em;line-height:1.2;letter-spacing:.04em;text-align:center;overflow-wrap:break-word;touch-action:manipulation;transition:filter .15s}',
+    '.amgf-btn svg{width:1.25em;height:1.25em;flex:none}.amgf-btn:focus-visible{outline:.2em solid #8FB8F5;outline-offset:.15em}',
+    '.amgf-go{color:#fff;background:linear-gradient(135deg,#123F73,#1D5FBF);box-shadow:0 .5em 1.2em rgba(29,95,191,.35)}.amgf-go:hover{filter:brightness(1.07)}',
+    '.amgf-go[disabled]{filter:grayscale(.3) brightness(.92);cursor:progress;box-shadow:none}',
+    '.amgf-alt{color:#123F73;background:#fff;border:.14em solid #B7D1F6}.amgf-alt:hover{background:#F2F7FF}',
+    '.amgf-root[data-phase="error"] .amgf-act .amgf-btn{flex:1 1 9em}',
+    '.amgf-note{margin:0;font-size:.74em;line-height:1.4;color:#5E708A}',
+    '.amgf-toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2147483601;max-width:min(92vw,32em);padding:.75em 1.2em;border-radius:.9em;',
+    'background:#0B2A4A;color:#fff;font:600 14px/1.4 Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);animation:amgfIn .28s both}',
+    '@keyframes amgfIn{from{opacity:0;transform:translateY(.8em)}to{opacity:1;transform:none}}@keyframes amgfSpin{to{transform:rotate(360deg)}}@keyframes amgfSlide{to{background-position:-200% 0}}',
+    /* ĐIỆN THOẠI: bố cục dọc, huy hiệu xuống hàng riêng, nút toàn chiều rộng */
+    '@media (max-width:480px){.amgf-top{padding:.8em 1em}.amgf-badge{flex:1 1 100%;text-align:center;white-space:normal}.amgf-main{padding:1em 1em .5em}.amgf-foot{padding:.75em 1em .95em}',
+    '.amgf-hero{flex-direction:column;align-items:flex-start;gap:.6em}.amgf-ic{width:2.8em;height:2.8em}.amgf-h{font-size:1.4em}}',
+    '@media (max-width:380px){.amgf-root{font-size:13.5px}.amgf-kv{padding:.6em .7em}}',
+    /* khi đang cập nhật/lỗi, danh sách nội dung được phép co nhỏ (trên điện thoại thì ẩn) để vùng nội dung không phải cuộn và nút luôn nhìn thấy */
+    '.amgf-root[data-phase="updating"] .amgf-main>.amgf-notes,.amgf-root[data-phase="error"] .amgf-main>.amgf-notes{min-height:0}',
+    '.amgf-root[data-phase="updating"] .amgf-notes ul,.amgf-root[data-phase="error"] .amgf-notes ul{min-height:2.2em}',
+    /* điện thoại đang cập nhật/lỗi/hoàn tất: ưu tiên tiến trình — chỉ giữ bước hiện tại, ẩn khối phụ */
+    '@media (max-width:520px){.amgf-root[data-phase="updating"] .amgf-notes,.amgf-root[data-phase="error"] .amgf-notes,.amgf-root[data-phase="done"] .amgf-notes{display:none}',
+    '.amgf-root[data-phase="updating"] .amgf-meta,.amgf-root[data-phase="error"] .amgf-meta,.amgf-root[data-phase="updating"] .amgf-ic,.amgf-root[data-phase="error"] .amgf-ic{display:none}',
+    '.amgf-root[data-phase="updating"] .amgf-msg,.amgf-root[data-phase="error"] .amgf-msg,.amgf-root[data-phase="updating"] .amgf-kv em,.amgf-root[data-phase="error"] .amgf-kv em{display:none}',
+    '.amgf-root[data-phase="updating"] .amgf-note,.amgf-root[data-phase="error"] .amgf-note,.amgf-root[data-phase="done"] .amgf-note{display:none}',
+    '.amgf-steps{display:none}}',
+    '@media (max-height:720px){.amgf-ic{display:none}.amgf-note{display:none}.amgf-root[data-phase="updating"] .amgf-notes,.amgf-root[data-phase="done"] .amgf-notes{display:none}',
+    '.amgf-steps li:not(.is-run):not(.is-err){display:none}.amgf-hero{gap:0}}',
+    '@media (max-height:520px){.amgf-top{padding:.5em 1em}.amgf-logo{height:2em}.amgf-main{gap:.55em;padding-top:.7em}.amgf-msg{font-size:.85em;margin-top:.15em}.amgf-h{font-size:1.2em}.amgf-kv{padding:.45em .7em}.amgf-btn{min-height:2.8em;padding:.5em 1em}}',
+    /* ĐIỆN THOẠI NẰM NGANG (thấp): 2 cột — thông tin phiên bản bên trái, nội dung cập nhật (cuộn riêng) bên phải; tiến trình/cảnh báo chiếm cả hàng */
+    '@media (max-height:520px) and (min-width:600px){.amgf-card{width:min(100%,52em)}',
+    '.amgf-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-rows:min-content;column-gap:1em;row-gap:.5em;align-content:start}',
+    '.amgf-hero{grid-column:1;grid-row:1}.amgf-ver{grid-column:1;grid-row:2}.amgf-meta{grid-column:1;grid-row:3}',
+    '.amgf-main>.amgf-notes{grid-column:2;grid-row:1 / span 3;min-height:0}.amgf-notes ul{max-height:9em}',
+    '.amgf-prog,.amgf-err,.amgf-info{grid-column:1 / -1}}',
+    /* MÀN HÌNH LỚN / TV: tăng cỡ chữ gốc để đọc từ xa */
+    '@media (min-width:1500px){.amgf-root{font-size:18px}}@media (min-width:1900px){.amgf-root{font-size:20px}}',
+    '@media (min-width:2400px){.amgf-root{font-size:28px}.amgf-card{width:min(100%,32em)}}@media (min-width:3200px){.amgf-root{font-size:44px}}',
+    '@media (prefers-reduced-motion:reduce){.amgf-card,.amgf-toast{animation:none}.amgf-ic svg,.amgf-steps li.is-run span,.amgf-seg i.is-run{animation:none!important}}'
+  ].join('');
+  function svg(inner) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>'; }
+  var IC = {
+    refresh: svg('<path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 12A9 9 0 0 1 18.4 5.6L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/>'),
+    warn: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+    done: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>'),
+    fix: svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>'),
+    add: svg('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
+    speed: svg('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+    ui: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>'),
+    sec: svg('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'),
+    data: svg('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>'),
+    check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>')
+  };
+  // Mỗi mục trong releaseNotes có biểu tượng riêng theo nội dung
+  function noteKind(t) {
+    t = String(t).toLowerCase();
+    if (/lỗi|sửa|khắc phục|fix|bug/.test(t)) return 'fix';
+    if (/tối ưu|tốc độ|nhanh|hiệu năng|mượt|perf/.test(t)) return 'speed';
+    if (/giao diện|hiển thị|màn hình|popup|bố cục|mobile|điện thoại|ui\b/.test(t)) return 'ui';
+    if (/bảo mật|quyền|an toàn|security/.test(t)) return 'sec';
+    if (/dữ liệu|đồng bộ|sao lưu|sync|data/.test(t)) return 'data';
+    if (/thêm|mới|bổ sung|tính năng|add|new/.test(t)) return 'add';
+    return 'check';
+  }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function logoSrc() { try { return typeof LOGO_DATA_URI === 'string' ? LOGO_DATA_URI : ''; } catch (e) { return ''; } }
-  function fmtDate(v) { try { var d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleString('vi-VN') : '—'; } catch (e) { return '—'; } }
-  function kv(label, big, small, cls) { var d = el('div', 'amgf-kv' + (cls ? ' ' + cls : '')); d.appendChild(el('small', '', label)); var b = el('b', '', big); d.appendChild(b); if (small != null) d.appendChild(el('em', '', small)); return { box: d, b: b, em: d.lastChild }; }
+  function fmtDate(v) {
+    try { var d = v ? new Date(v) : null; if (!d || isNaN(d)) return '—'; return d.toLocaleDateString('vi-VN') + ' · ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return '—'; }
+  }
+  function kv(label, big, small, cls) { var d = el('div', 'amgf-kv' + (cls ? ' ' + cls : '')); d.appendChild(el('small', '', label)); var b = el('b', '', big); d.appendChild(b); var em = el('em', '', small || ''); d.appendChild(em); return { box: d, b: b, em: em }; }
+  function btn(cls, testid, iconHtml, text) { var b = el('button', 'amgf-btn ' + cls); b.type = 'button'; b.setAttribute('data-testid', testid); var i = el('span'); i.style.display = 'inline-flex'; i.innerHTML = iconHtml; var t = el('span', '', text); b.appendChild(i); b.appendChild(t); b._ic = i; b._tx = t; return b; }
 
   function ensureOverlay() {
     if (ovl && ovl.isConnected) return;
@@ -202,32 +338,32 @@
     ovl = el('div', 'amgf-root'); ovl.id = 'amg-force-update'; ovl.setAttribute('role', 'alertdialog'); ovl.setAttribute('aria-modal', 'true');
     ovl.setAttribute('aria-labelledby', 'amgf-title'); ovl.setAttribute('aria-describedby', 'amgf-msg'); ovl.setAttribute('data-testid', 'force-update');
     var card = el('div', 'amgf-card'), top = el('div', 'amgf-top');
-    var img = el('img', 'amgf-logo'); img.alt = 'AOMAGA'; img.setAttribute('data-logo', '1'); var src = logoSrc(); if (src) img.src = src; else img.style.display = 'none';
-    var brand = el('div', 'amgf-brand'); brand.appendChild(el('b', '', 'AOMAGA VIỆT NAM')); brand.appendChild(el('span', '', 'Hệ thống quản lý sản xuất · MES'));
-    els.badge = el('div', 'amgf-badge', 'CẬP NHẬT BẮT BUỘC');
-    top.appendChild(img); top.appendChild(brand); top.appendChild(els.badge);
-    var body = el('div', 'amgf-body'), hero = el('div', 'amgf-hero');
-    els.ic = el('div', 'amgf-ic'); els.ic.innerHTML = SVG_REFRESH;
-    var ht = el('div'); els.title = el('h2', 'amgf-h', 'Đã có phiên bản mới!'); els.title.id = 'amgf-title'; els.msg = el('p', 'amgf-msg'); els.msg.id = 'amgf-msg';
-    ht.appendChild(els.title); ht.appendChild(els.msg); hero.appendChild(els.ic); hero.appendChild(ht);
-    var grid = el('div', 'amgf-grid'); els.cur = kv('Phiên bản hiện tại', '', ''); els.nw = kv('Phiên bản mới', '', '', 'amgf-kv--new'); els.dt = kv('Ngày phát hành', '', null);
-    grid.appendChild(els.cur.box); grid.appendChild(els.nw.box); grid.appendChild(els.dt.box);
+    var idb = el('div', 'amgf-id'), img = el('img', 'amgf-logo'); img.alt = 'AOMAGA'; img.setAttribute('data-logo', '1'); var src = logoSrc(); if (src) img.src = src; else img.style.display = 'none';
+    var brand = el('div', 'amgf-brand'); brand.appendChild(el('b', '', 'AOMAGA MES')); brand.appendChild(el('span', '', 'Enterprise Update Center'));
+    idb.appendChild(img); idb.appendChild(brand); els.badge = el('div', 'amgf-badge', 'Bản cập nhật bắt buộc'); top.appendChild(idb); top.appendChild(els.badge);
+    var main = el('div', 'amgf-main'), hero = el('div', 'amgf-hero');
+    els.ic = el('div', 'amgf-ic'); els.ic.innerHTML = IC.refresh;
+    var ht = el('div'); els.title = el('h2', 'amgf-h', DEFAULT_TITLE); els.title.id = 'amgf-title'; els.msg = el('p', 'amgf-msg'); els.msg.id = 'amgf-msg'; ht.appendChild(els.title); ht.appendChild(els.msg);
+    hero.appendChild(els.ic); hero.appendChild(ht);
+    var ver = el('div', 'amgf-ver'); els.cur = kv('Phiên bản hiện tại', '', ''); els.nw = kv('Phiên bản mới', '', '', 'amgf-kv--new'); ver.appendChild(els.cur.box); ver.appendChild(els.nw.box);
+    var meta = el('div', 'amgf-meta'); meta.appendChild(el('small', '', 'Ngày phát hành')); els.dt = el('b'); meta.appendChild(els.dt);
     els.notes = el('div', 'amgf-notes'); els.notes.appendChild(el('h4', '', 'Nội dung cập nhật')); els.noteList = el('ul'); els.notes.appendChild(els.noteList);
-    els.prog = el('div', 'amgf-prog'); els.bar = el('div', 'amgf-bar'); els.bar.setAttribute('role', 'progressbar'); els.bar.setAttribute('aria-valuemin', '0'); els.bar.setAttribute('aria-valuemax', '100'); els.fill = el('i'); els.bar.appendChild(els.fill);
-    var pl = el('div', 'amgf-pl'); els.pnote = el('span'); els.ppct = el('b'); pl.appendChild(els.pnote); pl.appendChild(els.ppct);
-    els.steps = el('ul', 'amgf-steps'); els.stepLi = STEPS.map(function (t) { var li = el('li'); var sp = el('span'); li.appendChild(sp); li.appendChild(el('div', '', t)); els.steps.appendChild(li); return li; });
-    els.prog.appendChild(els.bar); els.prog.appendChild(pl); els.prog.appendChild(els.steps);
+    els.prog = el('div', 'amgf-prog'); els.seg = el('div', 'amgf-seg'); els.segI = STEPS.map(function () { var i = el('i'); els.seg.appendChild(i); return i; });
+    els.dl = el('div', 'amgf-dl'); els.dl.setAttribute('role', 'progressbar'); els.dl.setAttribute('aria-valuemin', '0'); els.dl.setAttribute('aria-valuemax', '100'); els.dlFill = el('i'); els.dl.appendChild(els.dlFill);
+    var cur = el('div', 'amgf-cur'); els.pnote = el('span'); els.pstep = el('b'); cur.appendChild(els.pnote); cur.appendChild(els.pstep);
+    els.steps = el('ul', 'amgf-steps'); els.stepLi = STEPS.map(function (t) { var li = el('li'); li.appendChild(el('span')); li.appendChild(el('div', '', t)); els.steps.appendChild(li); return li; });
+    els.prog.appendChild(els.seg); els.prog.appendChild(els.dl); els.prog.appendChild(cur); els.prog.appendChild(els.steps);
     els.err = el('div', 'amgf-alert amgf-err'); els.err.setAttribute('role', 'alert'); els.info = el('div', 'amgf-alert amgf-info'); els.info.setAttribute('role', 'status');
-    var act = el('div', 'amgf-act');
-    els.go = el('button', 'amgf-btn amgf-go', 'CẬP NHẬT NGAY'); els.go.type = 'button'; els.go.setAttribute('data-testid', 'force-update-go');
-    els.retry = el('button', 'amgf-btn amgf-go', 'THỬ LẠI'); els.retry.type = 'button'; els.retry.setAttribute('data-testid', 'force-update-retry');
-    els.reload = el('button', 'amgf-btn amgf-alt', 'TẢI LẠI ỨNG DỤNG'); els.reload.type = 'button'; els.reload.setAttribute('data-testid', 'force-update-reload');
+    [hero, ver, meta, els.notes, els.prog, els.err, els.info].forEach(function (n) { main.appendChild(n); });
+    var foot = el('div', 'amgf-foot'), act = el('div', 'amgf-act');
+    els.go = btn('amgf-go', 'force-update-go', IC.refresh, 'CẬP NHẬT NGAY'); els.retry = btn('amgf-go', 'force-update-retry', IC.refresh, 'THỬ LẠI'); els.reload = btn('amgf-alt', 'force-update-reload', '', 'TẢI LẠI ỨNG DỤNG');
+    els.reload._ic.style.display = 'none';
     els.go.addEventListener('click', function () { startUpdate(); }); els.retry.addEventListener('click', function () { startUpdate(); });
     els.reload.addEventListener('click', function () { if (!running) { running = true; hardRefresh().catch(function (e) { running = false; fail(e); }); } });
     act.appendChild(els.go); act.appendChild(els.retry); act.appendChild(els.reload);
-    els.foot = el('p', 'amgf-foot', 'Bạn cần cập nhật để tiếp tục sử dụng. Dữ liệu và thao tác chưa lưu được giữ lại an toàn; phiên đăng nhập được giữ nguyên.');
-    [hero, grid, els.notes, els.err, els.info, els.prog, act, els.foot].forEach(function (n) { body.appendChild(n); });
-    card.appendChild(top); card.appendChild(body); ovl.appendChild(card);
+    els.foot = el('p', 'amgf-note', 'Dữ liệu và thao tác chưa lưu được giữ lại an toàn; phiên đăng nhập được giữ nguyên.');
+    foot.appendChild(act); foot.appendChild(els.foot);
+    card.appendChild(top); card.appendChild(main); card.appendChild(foot); ovl.appendChild(card);
     ['mousedown', 'click', 'dblclick', 'contextmenu', 'touchstart'].forEach(function (ev) { ovl.addEventListener(ev, function (e) { if (e.target === ovl || e.type === 'contextmenu') { e.preventDefault(); e.stopPropagation(); } }); });
     document.body.appendChild(ovl);
     applyInert(); installGuards();
@@ -247,38 +383,48 @@
       n.__amgfAria = n.getAttribute('aria-hidden'); n.setAttribute('inert', ''); n.setAttribute('aria-hidden', 'true'); inertSet.push(n);
     });
   }
+  function setBtn(b, icon, text, show, disabled) { if (!b) return; b.style.display = show ? '' : 'none'; b.disabled = !!disabled; if (icon != null && b._ic._k !== icon) { b._ic.innerHTML = icon; b._ic._k = icon; } if (b._tx.textContent !== text) b._tx.textContent = text; }
   function render() {
     if (!ovl || !els.title) return;
-    var r = S.remote || {}, ph = S.phase;
-    ovl.setAttribute('data-phase', ph);
-    els.ic.innerHTML = ph === 'error' ? SVG_WARN : SVG_REFRESH;
-    var img = ovl.querySelector('img[data-logo]'); if (img && !img.src) { var s = logoSrc(); if (s) { img.src = s; img.style.display = ''; } }
-    els.title.textContent = ph === 'error' ? 'Cập nhật chưa hoàn tất' : (r.title || 'Đã có phiên bản mới!');
-    els.msg.textContent = ph === 'error' ? 'Ứng dụng vẫn bị khóa cho tới khi cập nhật thành công.' : (r.message || 'AOMAGA MES vừa phát hành phiên bản mới. Bạn cần cập nhật để tiếp tục sử dụng.');
-    els.cur.b.textContent = RUN_VERSION && RUN_VERSION !== 'dev' ? 'v' + RUN_VERSION : '—'; els.cur.em.textContent = RUN_ID || '';
-    els.nw.b.textContent = r.version ? 'v' + r.version : '—'; els.nw.em.textContent = r.buildId || '';
-    els.dt.b.textContent = fmtDate(r.releaseDate);
-    var notes = r.releaseNotes || []; els.noteList.textContent = '';
-    notes.slice(0, 8).forEach(function (n) { els.noteList.appendChild(el('li', '', n)); });
-    if (notes.length > 8) els.noteList.appendChild(el('li', '', '… và ' + (notes.length - 8) + ' thay đổi khác'));
-    els.notes.style.display = notes.length ? '' : 'none';
-    var busy = ph === 'updating';
-    els.prog.style.display = ph === 'locked' ? 'none' : '';
-    if (busy || ph === 'error') {
-      var pct = Math.max(0, Math.min(100, Math.round(S.pct)));
-      els.fill.style.width = pct + '%'; els.bar.classList.toggle('is-ind', busy && pct < 4); els.bar.setAttribute('aria-valuenow', String(pct));
-      els.pnote.textContent = S.note || ''; els.ppct.textContent = busy ? pct + '%' : '';
-      els.stepLi.forEach(function (li, i) { var st = S.stepState[i] || 'wait'; li.className = st === 'run' ? 'is-run' : st === 'ok' ? 'is-ok' : st === 'err' ? 'is-err' : ''; li.firstChild.textContent = st === 'ok' ? '✓' : st === 'err' ? '!' : ''; });
+    var r = S.remote || {}, p = S.phase, busy = p === 'updating', done = p === 'done';
+    ovl.setAttribute('data-phase', p);
+    var icon = p === 'error' ? IC.warn : done ? IC.done : IC.refresh; if (els.ic._k !== icon) { els.ic.innerHTML = icon; els.ic._k = icon; }
+    var img = ovl.querySelector('img[data-logo]'); if (img && !img.getAttribute('src')) { var s = logoSrc(); if (s) { img.src = s; img.style.display = ''; } }
+    els.title.textContent = p === 'error' ? 'Cập nhật chưa hoàn tất' : done ? 'Hoàn tất cập nhật' : (r.title || DEFAULT_TITLE);
+    els.msg.textContent = p === 'error' ? 'Ứng dụng vẫn bị khóa cho tới khi cập nhật thành công.' : done ? 'Đang chạy phiên bản v' + (r.version || RUN_VERSION) + '. Ứng dụng sẵn sàng sử dụng.' : (r.message || DEFAULT_MSG);
+    els.badge.textContent = done ? 'Đã xác nhận phiên bản' : 'Bản cập nhật bắt buộc';
+    els.cur.b.textContent = RUN_VERSION && RUN_VERSION !== 'dev' ? 'v' + RUN_VERSION : '—'; els.cur.em.textContent = 'Mã build: ' + (RUN_ID || '—');
+    els.nw.b.textContent = r.version ? 'v' + r.version : '—'; els.nw.em.textContent = 'Mã build: ' + (r.buildId || '—');
+    els.dt.textContent = fmtDate(r.releaseDate);
+    var notes = r.releaseNotes || [], key = notes.join('\u0001');   // chỉ dựng lại danh sách khi nội dung đổi → giữ nguyên vị trí cuộn
+    if (els._notesKey !== key) {
+      els._notesKey = key; els.noteList.textContent = '';
+      notes.forEach(function (n) { var li = el('li'), ic = el('span', 'amgf-ni'); ic.innerHTML = IC[noteKind(n)]; li.appendChild(ic); li.appendChild(el('span', 'amgf-nt', n)); els.noteList.appendChild(li); });
     }
-    els.err.textContent = S.errorText || ''; els.err.classList.toggle('is-on', ph === 'error' && !!S.errorText);
-    var inf = ''; if (S.draftCount > 0 && ph !== 'error') inf = 'Đã lưu nháp ' + S.draftCount + ' ô đang nhập dở — sẽ khôi phục sau khi cập nhật.';
-    if (ph === 'locked' && S.countdown > 0) inf = (inf ? inf + ' ' : '') + 'Màn hình trình chiếu sẽ tự cập nhật sau ' + S.countdown + ' giây.';
-    els.info.textContent = inf; els.info.classList.toggle('is-on', !!inf);
-    els.go.style.display = ph === 'error' ? 'none' : ''; els.go.disabled = busy; els.go.textContent = busy ? 'ĐANG CẬP NHẬT…' : 'CẬP NHẬT NGAY';
-    els.retry.style.display = ph === 'error' ? '' : 'none'; els.reload.style.display = ph === 'error' ? '' : 'none';
-    if (ph === 'locked' || ph === 'error') focusPrimary();
+    els.notes.style.display = notes.length && !done ? '' : 'none';
+    els.prog.style.display = p === 'locked' ? 'none' : '';
+    if (p !== 'locked') {
+      var st = done ? [1, 1, 1, 1, 1].map(function () { return 'ok'; }) : S.stepState, cur = done ? 4 : Math.max(0, S.stepIdx), real = busy && S.dl && S.dl.total > 0;
+      els.segI.forEach(function (i, k) { var v = st[k] || 'wait'; i.className = v === 'ok' ? 'is-ok' : v === 'run' ? 'is-run' : v === 'err' ? 'is-err' : ''; });
+      els.stepLi.forEach(function (li, k) { var v = st[k] || 'wait'; li.className = v === 'run' ? 'is-run' : v === 'ok' ? 'is-ok' : v === 'err' ? 'is-err' : ''; li.firstChild.textContent = v === 'ok' ? '✓' : v === 'err' ? '!' : ''; });
+      // KHÔNG giả lập phần trăm: thanh % chỉ hiện khi có số tệp tải thực tế; còn lại hiển thị theo từng bước
+      els.dl.style.display = real ? '' : 'none';
+      if (real) { var pc = Math.round(S.dl.done / S.dl.total * 100); els.dlFill.style.width = pc + '%'; els.dl.setAttribute('aria-valuenow', String(pc)); }
+      els.pnote.textContent = done ? STEPS[4] : (S.note || STEPS[cur] || '');
+      els.pstep.textContent = real ? S.dl.done + '/' + S.dl.total + ' tệp' : done ? '5/5' : (cur + 1) + '/' + STEPS.length;
+    }
+    els.err.textContent = S.errorText || ''; els.err.classList.toggle('is-on', p === 'error' && !!S.errorText);
+    var inf = []; if (S.draftCount > 0 && p !== 'error' && !done) inf.push('Đã lưu nháp ' + S.draftCount + ' ô đang nhập dở — sẽ khôi phục sau khi cập nhật.');
+    if (S.peerUpdating && p !== 'error' && !done) inf.push('Một cửa sổ/tab khác của AOMAGA MES đang cập nhật. Tab này sẽ tự tải lại khi hoàn tất.');
+    if (p === 'locked' && S.countdown > 0) inf.push('Màn hình trình chiếu sẽ tự cập nhật sau ' + S.countdown + ' giây.');
+    els.info.textContent = inf.join(' '); els.info.classList.toggle('is-on', inf.length > 0);
+    setBtn(els.go, IC.refresh, busy ? 'ĐANG CẬP NHẬT…' : S.peerUpdating ? 'ĐANG CHỜ TAB KHÁC CẬP NHẬT…' : 'CẬP NHẬT NGAY', p !== 'error' && !done, busy || S.peerUpdating);
+    setBtn(els.retry, IC.refresh, 'THỬ LẠI', p === 'error', false);
+    setBtn(els.reload, '', 'TẢI LẠI ỨNG DỤNG', p === 'error', false);
+    els.foot.style.display = done ? 'none' : '';
+    if (p === 'locked' || p === 'error') focusPrimary();
   }
-  function focusPrimary() { try { var b = ph() === 'error' ? els.retry : els.go; if (b && ovl && !ovl.contains(document.activeElement)) b.focus({ preventScroll: true }); } catch (e) { /* bỏ qua */ } }
+  function focusPrimary() { try { var b = ph() === 'error' ? els.retry : els.go; if (b && !b.disabled && ovl && !ovl.contains(document.activeElement)) b.focus({ preventScroll: true }); } catch (e) { /* bỏ qua */ } }
   function ph() { return S.phase; }
   function toast(text) {
     try { var t = el('div', 'amgf-toast', text); t.setAttribute('role', 'status'); if (!document.getElementById('amg-force-css')) { var st = el('style'); st.id = 'amg-force-css'; st.textContent = CSS; document.head.appendChild(st); } document.body.appendChild(t); setTimeout(function () { try { t.remove(); } catch (e) { /* bỏ qua */ } }, 6500); } catch (e) { /* bỏ qua */ }
@@ -390,7 +536,7 @@
   }
 
   /* ============================== Quy trình cập nhật ============================== */
-  function setStep(i, st, note) { S.stepIdx = i; S.stepState[i] = st; if (note != null) S.note = note; S.pct = Math.max(S.pct, i * 20 + (st === 'ok' ? 20 : st === 'run' ? 2 : 0)); render(); }
+  function setStep(i, st, note) { S.stepIdx = i; S.stepState[i] = st; if (note != null) S.note = note; render(); }
   function runStep(i, note, fn) {
     setStep(i, 'run', note);
     return Promise.resolve().then(fn).then(function (v) { setStep(i, 'ok'); return v; }, function (e) { setStep(i, 'err'); throw e; });
@@ -400,31 +546,37 @@
     var m = e && e.user ? e.message
       : net ? 'Không kết nối được tới máy chủ. Hãy kiểm tra mạng (Wi-Fi/dây mạng) rồi bấm Thử lại — ứng dụng vẫn được giữ nguyên, dữ liệu của bạn không bị mất.'
       : 'Chưa cập nhật được' + (raw ? ' (' + raw.slice(0, 120) + ')' : '') + '. Bấm Thử lại; nếu vẫn lỗi hãy bấm Tải lại ứng dụng.';
-    S.errorText = m; S.lastError = m; log('fail', m); setPhase('error');
+    S.errorText = m; S.lastError = m; log('fail', m); ls(UPD_KEY, null); try { bc && bc.postMessage({ type: 'updating-end', from: TAB_ID }); } catch (x) { /* bỏ qua */ } setPhase('error');
     if (S.kiosk) startCountdown(60, true);
   }
+  // Chỉ MỘT tab trong trình duyệt được tải/cập nhật tại một thời điểm; các tab khác chờ rồi tự tải lại khi tab đó xong (không tải trùng)
+  function peerBusy() { var u = jparse(ls(UPD_KEY), null); return !!(u && u.tab !== TAB_ID && Date.now() - u.t < 120000 && !TEST.ignorePeer); }
+  function armPeerWatch() {
+    clearInterval(peerTimer);
+    peerTimer = setInterval(function () { if (!peerBusy()) { clearInterval(peerTimer); S.peerUpdating = false; render(); } }, 2000);
+  }
   function startUpdate() {
-    if (running || S.phase === 'idle') return Promise.resolve();
-    running = true; clearTimeout(autoTimer); S.countdown = 0; S.errorText = ''; S.pct = 0; S.stepState = []; S.note = ''; setPhase('updating');
+    if (running || S.phase === 'idle' || S.phase === 'done') return Promise.resolve();
+    if (peerBusy()) { S.peerUpdating = true; render(); armPeerWatch(); return Promise.resolve(); }
+    ls(UPD_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now() })); try { bc && bc.postMessage({ type: 'updating', from: TAB_ID }); } catch (x) { /* bỏ qua */ }
+    running = true; clrT('auto'); S.countdown = 0; S.errorText = ''; S.dl = null; S.stepState = []; S.stepIdx = -1; S.note = ''; S.peerUpdating = false; setPhase('updating');
     var target = '', tries = jparse(ls(TRY_KEY), {});
-    return runStep(0, 'Đang lưu dữ liệu đang nhập…', function () {
+    return runStep(0, 'Đang kết nối máy chủ…', function () {
       try { var a = document.activeElement; saveDrafts(); if (a && a !== document.body && !(ovl && ovl.contains(a))) a.blur(); } catch (e) { /* bỏ qua */ }
       return waitPending(platform === 'web' ? 15000 : 60000).then(function (p) {
         if (p > 0 && platform !== 'web') throw err('Còn ' + p + ' thay đổi chưa gửi lên máy chủ. Hãy giữ kết nối mạng — ứng dụng sẽ không đổi phiên bản khi dữ liệu chưa an toàn. Bấm Thử lại sau ít giây.');
+        return probe();
+      }).then(function (r) {
+        if (!r.ready) throw err('Máy chủ chưa phục vụ đủ tệp của bản mới. Vui lòng thử lại sau ít giây.');
+        S.remote = r; target = r.buildId; render();
+        tries = tries.t === target && Date.now() - (tries.at || 0) < 600000 ? { t: target, n: (tries.n || 0) + 1, at: Date.now() } : { t: target, n: 1, at: Date.now() }; ls(TRY_KEY, JSON.stringify(tries));
       });
     }).then(function () {
-      return runStep(1, 'Đang kết nối máy chủ và tải bản cập nhật…', function () {
-        return probe().then(function (r) {
-          if (!r.ready) throw err('Máy chủ chưa phục vụ đủ tệp của bản mới. Vui lòng thử lại sau ít giây.');
-          S.remote = r; target = r.buildId; S.pct = Math.max(S.pct, 22); render();
-          tries = tries.t === target && Date.now() - (tries.at || 0) < 600000 ? { t: target, n: (tries.n || 0) + 1, at: Date.now() } : { t: target, n: 1, at: Date.now() }; ls(TRY_KEY, JSON.stringify(tries));
-          return platform === 'web' ? webDownload(target, r) : nativeDownload(target);
-        });
-      });
+      return runStep(1, 'Đang tải phiên bản mới…', function () { return platform === 'web' ? webDownload(target, S.remote) : nativeDownload(target); });
     }).then(function (mode) {
-      return runStep(2, 'Đang làm mới bộ nhớ đệm mã ứng dụng…', function () { return mode === 'hard' ? null : verifyCache(target, S.remote); }).then(function () { return mode; });
+      return runStep(2, 'Đang cập nhật tài nguyên…', function () { return mode === 'hard' ? null : verifyCache(target, S.remote); }).then(function () { return mode; });
     }).then(function (mode) {
-      return runStep(3, 'Đang khởi động lại bằng phiên bản mới…', function () { return restart(target, mode); });
+      return runStep(3, 'Đang kiểm tra phiên bản…', function () { return restart(target, mode); });
     }).catch(function (e) {
       running = false;
       if (e && e.fallbackHard) { S.stepState = S.stepState.map(function (x) { return x === 'err' ? 'ok' : x; }); running = true; return hardRefresh().catch(function (x) { running = false; fail(x); }); }
@@ -440,7 +592,7 @@
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);
     return navigator.serviceWorker.getRegistration().then(function (r) { return r || null; }, function () { return null; });
   }
-  function onProgressMsg(e) { var d = e && e.data; if (d && d.type === 'SW_PROGRESS' && d.total) { S.pct = Math.max(S.pct, 22 + (d.done / d.total) * 38); S.note = 'Đang tải bản cập nhật… (' + d.done + '/' + d.total + ' tệp)'; render(); } }
+  function onProgressMsg(e) { var d = e && e.data; if (d && d.type === 'SW_PROGRESS' && d.total) { S.dl = { done: d.done, total: d.total }; S.note = 'Đang tải phiên bản mới… (' + d.done + '/' + d.total + ' tệp)'; render(); } }
   function webDownload(target) {
     return getReg().then(function (reg) {
       if (!reg || !navigator.serviceWorker.controller) { var e0 = err('no-sw'); e0.fallbackHard = true; throw e0; }
@@ -486,7 +638,7 @@
   // Đường dự phòng cứng: gỡ Service Worker + xóa cache MÃ (mes-*), làm mới index.html trong bộ đệm HTTP rồi tải lại.
   // KHÔNG đụng localStorage/IndexedDB (dữ liệu nghiệp vụ, hàng đợi ghi, phiên đăng nhập).
   function hardRefresh() {
-    if (S.phase !== 'updating') { S.pct = 0; S.stepState = []; setPhase('updating'); }
+    if (S.phase !== 'updating') { S.dl = null; S.stepState = []; S.stepIdx = -1; setPhase('updating'); }
     setStep(2, 'run', 'Đang xóa bộ nhớ đệm mã cũ và tải lại từ máy chủ…');
     var regs = ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) ? navigator.serviceWorker.getRegistrations().catch(function () { return []; }) : Promise.resolve([]);
     return regs.then(function (rs) {
@@ -508,7 +660,7 @@
     return (function loop() {
       return OTA.check().catch(noop).then(function () {
         var p = OTA.getProgress ? OTA.getProgress() : null;
-        if (p && p.total) { S.pct = Math.max(S.pct, 22 + (p.done / p.total) * 38); S.note = 'Đang tải bản cập nhật… (' + p.done + '/' + p.total + ' tệp)'; render(); }
+        if (p && p.total) { S.dl = { done: p.done, total: p.total }; S.note = 'Đang tải phiên bản mới… (' + p.done + '/' + p.total + ' tệp)'; render(); }
         if (stagedOk()) return 'native';
         if (Date.now() - t0 > 180000) throw err('Chưa tải được bản cập nhật từ máy chủ phát hành. Kiểm tra kết nối mạng rồi bấm Thử lại.');
         return sleep(4000).then(loop);
@@ -531,82 +683,115 @@
 
   /* ============================== TV / trình chiếu ============================== */
   function startCountdown(sec, afterError) {
-    clearTimeout(autoTimer); S.countdown = sec || KIOSK_AUTO_S; render();
+    clrT('auto'); S.countdown = sec || KIOSK_AUTO_S; render();
     (function tick() {
       if (S.phase !== 'locked' && !(afterError && S.phase === 'error')) { S.countdown = 0; return; }
       if (!S.kiosk) { S.countdown = 0; render(); return; }
       if (S.countdown <= 0) { startUpdate(); return; }
-      render(); autoTimer = setTimeout(function () { S.countdown--; tick(); }, 1000);
+      render(); setT('auto', function () { S.countdown--; tick(); }, 1000);
     })();
   }
 
   /* ============================== Nhiều tab / thiết bị ============================== */
+  function closeEs() { try { es && es.close(); } catch (e) { /* bỏ qua */ } es = null; }
+  // Kênh REALTIME: tái sử dụng Firebase Realtime Database sẵn có (không thêm dịch vụ/thư viện). Chỉ TAB CHÍNH giữ một luồng.
   function startRealtime() {
-    if (TEST.noRealtime || typeof EventSource !== 'function' || typeof AMG_RTDB_URL !== 'string') return;
-    var url = AMG_RTDB_URL.replace(/\/+$/, '') + '/amg/ota_control.json', es = null, retry = 0, timer = null, deb = null;
-    function hit() { retry = 0; clearTimeout(deb); deb = setTimeout(function () { evaluate('realtime'); }, 300 + Math.floor(Math.random() * 2500)); }  // nhiễu: không dồn cả đội máy cùng lúc
-    function later() { clearTimeout(timer); retry = Math.min(retry + 1, 6); timer = setTimeout(open, Math.min(15000, 2000 * retry)); }   // luồng Firebase đóng theo chu kỳ là bình thường → nối lại nhanh; lỗi liên tiếp thì giãn dần (tối đa 15 giây)
+    if (TEST.noRealtime || es || !isLeader || typeof EventSource !== 'function' || typeof AMG_RTDB_URL !== 'string') return;
+    var url = AMG_RTDB_URL.replace(/\/+$/, '') + '/amg/ota_control.json';
+    function hit(ev) {
+      esRetry = 0; stats.signals++; S.lastSignal = Date.now();
+      try {   // tín hiệu mang buildId + thời điểm phát; tín hiệu cũ quá 5 phút hoặc trùng bản đang chạy thì bỏ qua
+        var d = JSON.parse(ev.data), p = (d && d.data) || {}, rel = p.release || p, id = rel && rel.buildId, ts = +(rel && rel.ts);
+        if (id && id !== RUN_ID && (!ts || Math.abs(Date.now() - ts) < 300000)) { hintId = String(id); hintAt = Date.now(); }
+      } catch (e) { /* bỏ qua */ }
+      setT('hit', function () { evaluate('realtime'); }, 60 + Math.floor(Math.random() * 540));
+    }  // nhiễu ngắn: không dồn cả đội máy cùng một mili giây
+    function later() { esRetry = Math.min(esRetry + 1, 6); setT('esretry', open, Math.min(15000, 2000 * esRetry)); }   // luồng Firebase đóng theo chu kỳ là bình thường → nối lại nhanh; lỗi liên tiếp thì giãn dần
     function open() {
+      if (es || !isLeader) return;
       try { es = new EventSource(url); } catch (e) { return later(); }
-      es.addEventListener('open', function () { retry = 0; S.realtime = true; notify(); });
+      var mine = es;
+      es.addEventListener('open', function () { esRetry = 0; S.realtime = true; notify(); });
       es.addEventListener('put', hit); es.addEventListener('patch', hit);
-      es.onerror = function () { S.realtime = false; try { es.close(); } catch (e) { /* bỏ qua */ } notify(); later(); };
+      es.onerror = function () { S.realtime = false; if (es === mine) closeEs(); notify(); later(); };
     }
     open();
   }
+  function reloadOnce() { var last = +ls('amg_force_peer_reload') || 0; if (Date.now() - last > 20000) { ls('amg_force_peer_reload', String(Date.now())); doReload(); return true; } return false; }  // chốt chống lặp: tối đa 1 lần/20 giây
   function startChannels() {
     try {
       if (typeof BroadcastChannel === 'function') {
         bc = new BroadcastChannel('amg-force-update');
         bc.onmessage = function (e) {
-          var m = (e && e.data) || {};
-          // Một tab khác VỪA cập nhật xong (đang chạy bản m.id): tab này đang khóa với mã cũ thì tự nạp lại (không phụ thuộc controllerchange — SW cũ có thể còn phục vụ tab này).
-          // Chốt chống lặp: tối đa 1 lần/20 giây.
-          if (m.type === 'updated' && S.phase !== 'idle' && !running && m.id && m.id !== RUN_ID) {
-            var last = +ls('amg_force_peer_reload') || 0;
-            if (Date.now() - last > 20000) { ls('amg_force_peer_reload', String(Date.now())); doReload(); return; }
+          var m = (e && e.data) || {}; if (m.from === TAB_ID) return; stats.peerMsgs++;
+          // Tab khác VỪA cập nhật xong (đang chạy bản m.id): tab này đang khóa với mã cũ thì tự nạp lại (không phụ thuộc controllerchange — SW cũ có thể còn phục vụ tab này)
+          if (m.type === 'updated' && S.phase !== 'idle' && !running && m.id && m.id !== RUN_ID) { if (reloadOnce()) return; }
+          if (m.type === 'updating') { if (S.phase !== 'idle' && !running) { S.peerUpdating = true; render(); armPeerWatch(); } return; }
+          if (m.type === 'updating-end') { S.peerUpdating = false; clearInterval(peerTimer); render(); return; }
+          if (m.type === 'remote' && m.r && m.r.buildId) {                       // kết quả kiểm tra từ tab chính: tab phụ dùng luôn, không gọi máy chủ
+            if (!isLeader && !running && enabled) { var r = Object.assign({}, m.r); r._html = ''; try { handle(r, 'peer'); notify(); } catch (x) { /* bỏ qua */ } }
+            return;
           }
-          evaluate('tab');
+          if (m.type === 'lock' || m.type === 'unlock') evaluate('tab');
         };
       }
     } catch (e) { /* bỏ qua */ }
-    window.addEventListener('storage', function (e) { if (e.key === LOCK_KEY) evaluate('storage'); });
+    listen(window, 'storage', function (e) { if (e.key === LOCK_KEY) evaluate('storage'); });
     // Tab khác vừa kích hoạt Service Worker mới: tab này (đang khóa) phải nạp lại để chạy đúng bản mới
-    try { if ('serviceWorker' in navigator && platform === 'web') navigator.serviceWorker.addEventListener('controllerchange', function () { if (S.phase !== 'idle' && !running) { doReload(); } }); } catch (e) { /* bỏ qua */ }
-    function soon(src) { return function () { if (document.visibilityState === 'hidden' && src === 'visible') return; if (Date.now() - lastEval > 4000) evaluate(src); }; }
-    document.addEventListener('visibilitychange', soon('visible')); window.addEventListener('focus', soon('focus')); window.addEventListener('online', function () { evaluate('online'); });
-    window.addEventListener('pageshow', function (e) { if (e.persisted) evaluate('pageshow'); });
+    try {
+      if ('serviceWorker' in navigator && platform === 'web') {
+        var hadCtl = !!navigator.serviceWorker.controller;   // lần đầu SW tiếp quản (chưa có controller) KHÔNG phải thay bản → không nạp lại
+        listen(navigator.serviceWorker, 'controllerchange', function () { if (!hadCtl) { hadCtl = true; return; } if (S.phase !== 'idle' && S.phase !== 'done' && !running) { doReload(); } });
+      }
+    } catch (e) { /* bỏ qua */ }
+    // Kiểm tra NGAY khi: tab hiện lại, cửa sổ được focus, có mạng lại, trang trở về từ bộ nhớ đệm trình duyệt
+    listen(document, 'visibilitychange', function () { if (document.visibilityState === 'visible') evaluate('visible'); });
+    listen(window, 'focus', function () { evaluate('focus'); });
+    listen(window, 'online', function () { evaluate('online'); });
+    listen(window, 'pagehide', function (e) { closeEs(); clrT('poll'); clrT('rapid'); clrT('hit'); clrT('esretry'); S.realtime = false; });
+    listen(window, 'pageshow', function (e) { if (e.persisted) { startRealtime(); schedule(); evaluate('pageshow'); } });
+  }
+  function destroy() {
+    Object.keys(timers).forEach(clrT); clearInterval(enforceTimer); clearInterval(restoreTimer); clearInterval(peerTimer); closeEs(); unlistenAll();
+    try { bc && bc.close(); } catch (e) { /* bỏ qua */ } bc = null; if (ovl) { S.phase = 'idle'; removeOverlay(); }
   }
 
   /* ============================== API công khai ============================== */
   var api = {
-    enabled: enabled, build: BUILD,
+    enabled: enabled, build: BUILD, runningId: RUN_ID,
     isActive: function () { return S.phase !== 'idle'; },
     isMandatoryPending: function () { return S.phase !== 'idle' || S.pendingMandatory; },
-    getState: function () { return { enabled: enabled, phase: S.phase, current: { id: RUN_ID, version: RUN_VERSION }, remote: S.remote ? slim(S.remote) : null, lastCheck: S.lastCheck, lastError: S.lastError, realtime: S.realtime, kiosk: S.kiosk, pct: S.pct, errorText: S.errorText }; },
+    getState: function () { return { enabled: enabled, phase: S.phase, current: { id: RUN_ID, version: RUN_VERSION }, remote: S.remote ? slim(S.remote) : null, lastCheck: S.lastCheck, lastError: S.lastError, realtime: S.realtime, leader: isLeader, kiosk: S.kiosk, peerUpdating: S.peerUpdating, pct: S.dl && S.dl.total ? Math.round(S.dl.done / S.dl.total * 100) : null, errorText: S.errorText }; },
+    // Số liệu hiệu năng/độ ổn định: số bộ hẹn giờ & listener đang hoạt động, số yêu cầu mạng, dung lượng, thời gian kiểm tra
+    stats: function () { return { timers: Object.keys(timers).length + (enforceTimer ? 1 : 0) + (restoreTimer ? 1 : 0) + (peerTimer ? 1 : 0), timerNames: Object.keys(timers), eventSource: !!es, listeners: listeners.length, leader: isLeader, realtime: S.realtime, requests: stats.requests, bytes: stats.bytes, checks: stats.checks, lastCheckMs: stats.lastCheckMs, avgCheckMs: stats.checks ? Math.round(stats.totalMs / stats.checks) : 0, signals: stats.signals, peerMsgs: stats.peerMsgs, nextPollMs: nextDelay() }; },
     subscribe: function (f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; },
     check: function () { return evaluate('manual'); },
-    startUpdate: startUpdate,
+    // Gọi từ appinner.js khi người dùng chuyển tab trong ứng dụng: kiểm tra lại (đã gộp/chặn dồn dập)
+    touch: function () { return enabled ? evaluate('tab-switch') : Promise.resolve('disabled'); },
+    startUpdate: startUpdate, destroy: destroy,
     // Gọi từ appinner.js khi có/đổi người dùng đăng nhập: kiểm tra phiên bản NGAY khi đăng nhập + khôi phục ô nhập nháp
     onSession: function (user) { if (!enabled) return; if (user) { evaluate('login'); restoreDrafts(user); } },
-    setKiosk: function (on) { S.kiosk = !!on; if (!on) { clearTimeout(autoTimer); S.countdown = 0; render(); } else if (S.phase === 'locked') startCountdown(); }
+    setKiosk: function (on) { S.kiosk = !!on; if (!on) { clrT('auto'); S.countdown = 0; render(); } else if (S.phase === 'locked') startCountdown(); }
   };
   window.AMG_FORCE = api;
 
   /* ============================== Khởi động ============================== */
   function start() {
     if (!enabled) return;
-    var lk = jparse(ls(LOCK_KEY), null);
+    var lk = jparse(ls(LOCK_KEY), null), justDone = false;
     if (lk && lk.remote && lk.remote.buildId) {
       if (lk.remote.buildId === RUN_ID) {               // vừa cập nhật xong: đang chạy ĐÚNG buildId máy chủ đã công bố → xác nhận tại chỗ, mở khóa
-        ls(LOCK_KEY, null); S.remote = lk.remote; S.justUpdated = lk.remote.version || lk.remote.buildId; ls(TRY_KEY, null);
-        toast('Đã cập nhật lên phiên bản v' + S.justUpdated + ' thành công.'); heartbeat();
+        ls(LOCK_KEY, null); ls(UPD_KEY, null); ls(TRY_KEY, null); S.remote = lk.remote; S.justUpdated = lk.remote.version || lk.remote.buildId; justDone = true;
       } else {                                            // F5/mở lại khi chưa cập nhật được: khóa NGAY, rồi xác minh lại với máy chủ
         S.remote = lk.remote; S.pendingMandatory = true; setPhase('locked');
       }
     }
-    startChannels(); startRealtime();
-    if (S.justUpdated) { try { bc && bc.postMessage({ type: 'updated', id: RUN_ID }); } catch (e) { /* bỏ qua */ } }   // báo các tab khác đang khóa: bản mới đã chạy
+    startChannels(); electLeader();
+    if (justDone) {                                       // màn hình ngắn "Hoàn tất cập nhật" rồi mở khóa; báo các tab khác đang khóa
+      S.stepState = ['ok', 'ok', 'ok', 'ok', 'ok']; S.stepIdx = 4; setPhase('done'); heartbeat();
+      try { bc && bc.postMessage({ type: 'updated', id: RUN_ID, from: TAB_ID }); } catch (e) { /* bỏ qua */ }
+      setT('done', function () { if (S.phase === 'done') unlock('done'); }, DONE_MS);
+    }
     evaluate('boot').then(schedule);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

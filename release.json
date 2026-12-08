@@ -1,22 +1,22 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.79-cc2a2e9",
-  "version": "1.1.79",
-  "build": 50,
-  "commit": "cc2a2e9",
-  "builtAt": "2026-12-06T11:17:51.591Z",
+  "id": "1.1.81-b85c370",
+  "version": "1.1.81",
+  "build": 52,
+  "commit": "b85c370",
+  "builtAt": "2026-12-08T01:24:42.113Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (48 tệp)",
+    "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật tài liệu",
     "Cập nhật Quy trình phát hành (2 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)",
     "Cập nhật Khung ứng dụng (1 tệp)",
     "Cập nhật Tổng quan, Giao diện chung (2 tệp)",
-    "Cập nhật Tổng quan, Giao diện chung (4 tệp)",
-    "Cập nhật Tài liệu, Nghiệp vụ, Khung ứng dụng và 2 mục khác (11 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Quản trị hệ thống và 2 mục khác (7 tệp)"
+    "Cập nhật Tổng quan, Giao diện chung (4 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -62,8 +62,8 @@
     },
     {
       "p": "core/forceupdate.js",
-      "h": "fffa7d8667f1a2bf2ee8a379f31c4def247d46ca5050fdc96ac30ea16f17c948",
-      "s": 53882
+      "h": "81b62a7c85335b84eaebcc583482b853019104b6b9f3059f52fe7f2f61eae1f9",
+      "s": 73680
     },
     {
       "p": "core/format.js",
@@ -202,7 +202,7 @@
     },
     {
       "p": "index.html",
-      "h": "1634d3930d9a268c2705a386cf6d7061742d8b13c99e11ee22d6e97f406b4084",
+      "h": "9611133ede74511decdacb1e8bab17c8c21a97b69e54b393af451dda642c277e",
       "s": 36266
     },
     {
@@ -242,8 +242,8 @@
     },
     {
       "p": "modules/app/appinner.js",
-      "h": "b3fc11179500155903471f940e6d21926794b0a2641763f6974f0a4a7f269842",
-      "s": 45109
+      "h": "1ac08a7fd6c1ebe51e9b74421bc7c135625fc9901b2f8d1a62ef8f1a1ab2fd4d",
+      "s": 45295
     },
     {
       "p": "modules/auth/login.js",
@@ -412,7 +412,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "617b1db2abb7fdbe2a6292d1680b1bea828cf17ff55da66c6ce7494f1fd8c0bd",
+      "h": "9d696a3474d24db7ab63a707ec1828fb432c974cbef53a9f9bf721a46687841a",
       "s": 5584
     },
     {
@@ -422,7 +422,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "979ec51611730e60ddd4c822ce7aba001eaf91f49aa798ca6ab799b1c285ebbf",
+      "h": "df755e9b09e629035a8dec6d149f0cfbfea1a290009f453289f12478edb13ec4",
       "s": 507
     },
     {
@@ -432,7 +432,7 @@
     },
     {
       "p": "sw.js",
-      "h": "268688c70e9ccc0f4f700cb3bb94c3733ef86cfa96171e6377e3d3843fbba11b",
+      "h": "9bbf036b5d1bda3d2c46cc826774b909936f614d84d05d9c4d675de8a3290632",
       "s": 7980
     },
     {
@@ -507,8 +507,8 @@
     },
     {
       "p": "version.json",
-      "h": "d124a9af5625ea6dab55f9907fabcc6401aca3854f6609ee6f4e703f73a309df",
-      "s": 1279
+      "h": "28594b96dc2b95ffc353081a3d178ded3f023ab592a4255f655a895f515518c6",
+      "s": 1247
     }
   ]
 }
