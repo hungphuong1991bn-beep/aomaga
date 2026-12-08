@@ -51,6 +51,7 @@ with sync_playwright() as p:
     os.path.exists('/tmp/amg-fu-e2e/slow_index') and os.remove('/tmp/amg-fu-e2e/slow_index')
     pg.click('[data-testid=force-update-go]')
     pg.wait_for_function("window.AMG_FORCE && AMG_FORCE.getState().current.id==='1.1.2-bbbbbbb'",timeout=90000)
+    pg.wait_for_function("window.AMG_FORCE && AMG_FORCE.getState().phase==='idle'",timeout=30000)   # sau màn hình "Hoàn tất cập nhật"
     pg.wait_for_function("document.getElementById('splash')===null",timeout=30000)
     time.sleep(2)
     print('DBG14', pg.evaluate('[AMG_BUILD.id, AMG_FORCE.getState().current.id, AMG_FORCE.getState().phase]'))

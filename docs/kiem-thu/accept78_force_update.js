@@ -43,7 +43,7 @@ ok('B9. Mọi tệp tiền nạp có thật trong bản dựng (không 404 khi c
 
 /* ---------- 3. Workflow ---------- */
 const wf = src('.github/workflows/ota-deploy.yml'), rb = src('.github/workflows/ota-rollback.yml');
-ok('W1. Chỉ phát tín hiệu realtime SAU verify-live + verify-root (cùng job promote, đúng thứ tự)', wf.indexOf('verify-live.js') < wf.indexOf('verify-root.js') && wf.indexOf('verify-root.js') < wf.indexOf('signal-realtime.js') && wf.lastIndexOf('promote:') < wf.indexOf('signal-realtime.js'));
+ok('W1. Chỉ phát tín hiệu realtime SAU verify-live + verify-root (cùng job promote, đúng thứ tự)', wf.indexOf('verify-live.js') < wf.indexOf('verify-root.js') && wf.indexOf('verify-root.js') < wf.lastIndexOf('signal-realtime.js') && wf.lastIndexOf('promote:') < wf.indexOf('signal-realtime.js') && /--stage early/.test(wf) && wf.indexOf('--stage early') < wf.indexOf('verify-live.js "$AMG_OTA_BASE_URL" stable'));
 ok('W2. version.json gốc chỉ đổi trong job promote (staging chỉ đẩy ota/releases/<id>)', /needs: \[publish\]|needs: publish/.test(wf) && !/channel stable[^\n]*\n[^\n]*publish\.js add-release[^\n]*--channel stable/.test(wf.slice(0, wf.indexOf('promote:'))));
 ok('W3. Có đầu vào release_type/min_version/title/message qua biến môi trường (không nhúng thẳng vào shell)', /AMG_RELEASE_TYPE: \$\{\{ inputs\.release_type/.test(wf) && !/--title "\$\{\{ inputs/.test(wf));
 ok('W4. Rollback luôn bắt buộc (publish.js) và có xác minh + tín hiệu', /reason === 'rollback'/.test(src('scripts/ota/publish.js')) && /signal-realtime\.js/.test(rb));
@@ -108,11 +108,36 @@ const state = m => m.w.AMG_FORCE.getState();
   ok('M19. F5/mở lại khi chưa cập nhật (cả khi chưa có mạng) → khóa ngay trước khi gọi máy chủ', pw.AMG_FORCE.getState().phase === 'locked' && !!pw.document.getElementById('amg-force-update'));
   const pw2 = new JSDOM('<!doctype html><body><div id="root"></div></body>', { runScripts: 'outside-only', url: 'https://mes.example.com/app/' }).window;
   pw2.localStorage.setItem('amg_force_lock_v1', JSON.stringify({ t: Date.now(), remote: { buildId: '1.1.0-bbbbbbb', version: '1.1.0', releaseNotes: [] } }));
-  pw2.AMG_BUILD = { id: '1.1.0-bbbbbbb', version: '1.1.0' }; pw2.__AMG_FORCE_TEST = { enable: true, noRealtime: true, pollMs: 60000 }; pw2.fetch = () => Promise.reject(new Error('x')); pw2.eval(fs.readFileSync(path.join(ROOT, 'core', 'forceupdate.js'), 'utf8'));
-  await sleep(80);
+  pw2.AMG_BUILD = { id: '1.1.0-bbbbbbb', version: '1.1.0' }; pw2.__AMG_FORCE_TEST = { enable: true, noRealtime: true, pollMs: 60000, doneMs: 0 }; pw2.fetch = () => Promise.reject(new Error('x')); pw2.eval(fs.readFileSync(path.join(ROOT, 'core', 'forceupdate.js'), 'utf8'));
+  await sleep(150);
   ok('M20. Khởi động lại đang chạy ĐÚNG buildId đã khóa → xác nhận tại chỗ, mở khóa, xóa dấu khóa', pw2.AMG_FORCE.getState().phase === 'idle' && !pw2.localStorage.getItem('amg_force_lock_v1'));
   const dev = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', url: 'https://mes.example.com/' }).window; dev.eval(fs.readFileSync(path.join(ROOT, 'core', 'forceupdate.js'), 'utf8'));
   ok('M21. Bản chạy thử/dev (không có AMG_BUILD) → tắt, không bao giờ khóa', dev.AMG_FORCE.enabled === false);
+
+  /* ---------- 4b. Smart Force Update: tốc độ, chi phí mạng, màn hình hoàn tất, ràng buộc giao diện ---------- */
+  ok('N1. Polling dự phòng nhanh 12 giây (10–15s); có realtime thì kiểm tra an toàn thưa hơn', /FAST_MS = TEST\.pollMs \|\| 12000/.test(fu) && /SAFE_MS = TEST\.pollSafeMs \|\| TEST\.pollMs \|\| 20000/.test(fu));
+  m = mount({ server: mk('1.0.0-aaaaaaa') }); await m.w.AMG_FORCE.check(); await sleep(1300); await m.w.AMG_FORCE.check();
+  const rq = m.w.__AMG_REQ.map(String);
+  ok('N2. Khi chưa có bản mới: mỗi lần kiểm tra CHỈ tải version.json, không tải index.html', rq.length >= 2 && rq.every(u => /version\.json\?_fu=/.test(u)), rq.join(','));
+  ok('N3. Mỗi yêu cầu có URL mới (_fu khác nhau) → CDN/Service Worker không giữ metadata cũ', new Set(rq.map(u => u.split('_fu=')[1])).size === rq.length);
+  m = mount({ server: mk('1.1.0-bbbbbbb') }); await m.w.AMG_FORCE.check();
+  const r1 = m.w.__AMG_REQ.length; await m.w.AMG_FORCE.check(); await sleep(50);
+  ok('N4. Bản mới đã xác nhận sẵn sàng: các lần kiểm tra sau không tải lại index.html (nội dung version.json giống hệt)', m.w.__AMG_REQ.length - r1 === 1 && m.w.AMG_FORCE.getState().phase === 'locked', m.w.__AMG_REQ.slice(r1).join(','));
+  m = mount({ server: mk('1.0.0-aaaaaaa') }); await m.w.AMG_FORCE.check(); for (let i = 0; i < 6; i++) m.w.AMG_FORCE.touch(); await sleep(2600);
+  ok('N5. Sự kiện dồn dập (chuyển tab liên tục) được gộp: 7 lệnh kiểm tra chỉ tải version.json ≤ 3 lần', m.w.__AMG_REQ.length <= 3, m.w.__AMG_REQ.length);
+  const st0 = m.w.AMG_FORCE.stats(); ok('N6. stats(): timers/listeners/EventSource/yêu cầu/byte có số liệu', typeof st0.timers === 'number' && st0.listeners > 0 && st0.requests >= 1 && st0.bytes > 0 && st0.eventSource === false);
+  const pd = new JSDOM('<!doctype html><body><div id="root"></div></body>', { runScripts: 'outside-only', url: 'https://mes.example.com/app/' }).window;
+  pd.localStorage.setItem('amg_force_lock_v1', JSON.stringify({ t: Date.now(), remote: { buildId: '1.1.0-bbbbbbb', version: '1.1.0', releaseNotes: [] } }));
+  pd.AMG_BUILD = { id: '1.1.0-bbbbbbb', version: '1.1.0' }; pd.__AMG_FORCE_TEST = { enable: true, noRealtime: true, pollMs: 60000, doneMs: 150 }; pd.fetch = () => Promise.reject(new Error('x')); pd.eval(fs.readFileSync(path.join(ROOT, 'core', 'forceupdate.js'), 'utf8'));
+  await sleep(60);
+  ok('N7. Vừa cập nhật xong: hiện màn hình "Hoàn tất cập nhật" (đủ 5 bước) rồi tự mở khóa', pd.AMG_FORCE.getState().phase === 'done' && /Hoàn tất cập nhật/i.test(pd.document.getElementById('amg-force-update').textContent) && pd.document.querySelectorAll('.amgf-seg i.is-ok').length === 5);
+  await sleep(300);
+  ok('N8. Sau màn hình hoàn tất: phase=idle, hết khóa', pd.AMG_FORCE.getState().phase === 'idle' && !pd.document.getElementById('amg-force-update'));
+  const css = (/var CSS = \[([\s\S]*?)\]\.join\(''\);/.exec(fu) || ['', ''])[1];
+  ok('N9. CSS popup: không position:absolute cho chữ, không transform:scale, không word-break:break-all, không chiều cao cố định', css.length > 2000 && !/position:absolute/.test(css) && !/transform:[^;}]*scale/.test(css) && !/break-all/.test(css) && !/[^-]height:\d+px/.test(css.replace(/(max|min)-height/g, '')), (css.match(/[^-]height:\d+px/g) || []).join(','));
+  ok('N10. CSS popup: safe-area 4 phía, 100dvh, min-width:0, overflow-wrap, flex/grid, max-height theo khung', /safe-area-inset-top/.test(css) && /safe-area-inset-bottom/.test(css) && /safe-area-inset-left/.test(css) && /safe-area-inset-right/.test(css) && /100dvh/.test(css) && /min-width:0/.test(css) && /overflow-wrap/.test(css) && /display:grid/.test(css) && /max-height:100%/.test(css) && /box-sizing:border-box/.test(css));
+  ok('N11. Mỗi mục releaseNotes có biểu tượng riêng; không giả lập phần trăm (chỉ hiện % khi có số tệp tải thật)', /function noteKind/.test(fu) && /KHÔNG giả lập phần trăm/.test(fu) && !/S\.pct/.test(fu));
+  ok('N12. Realtime: chỉ tab chính (Web Locks) giữ kênh; có dọn timer/listener (destroy) và đóng kênh khi rời trang', /amg-force-leader/.test(fu) && /function destroy/.test(fu) && /'pagehide'/.test(fu) && /function unlistenAll/.test(fu));
 
   /* ---------- 5. Trung tâm cập nhật (Admin) render thật cùng bộ quản lý ---------- */
   try {

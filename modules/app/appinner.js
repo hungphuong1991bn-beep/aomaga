@@ -167,6 +167,7 @@ function AppInner() {
   // Kiểm tra phiên bản NGAY khi đăng nhập (+ khôi phục ô nhập nháp đã lưu trước lần cập nhật); chế độ TV/trình chiếu (không ai bấm) được báo để tự cập nhật.
   useEffect(() => { if (window.AMG_FORCE) window.AMG_FORCE.onSession(currentUser); }, [currentUser && currentUser.username]); // eslint-disable-line
   useEffect(() => { if (window.AMG_FORCE) window.AMG_FORCE.setKiosk(kioskMode); }, [kioskMode]);
+  useEffect(() => { if (window.AMG_FORCE) window.AMG_FORCE.touch(); }, [activeTab]); // chuyển tab trong ứng dụng → kiểm tra lại phiên bản (đã gộp/chặn dồn dập)
   if (!data.ready || (restoring && !currentUser)) return /*#__PURE__*/React.createElement(LoadingScreen, null);
   if (!currentUser) return /*#__PURE__*/React.createElement(LoginScreen, {
     users: data.users,

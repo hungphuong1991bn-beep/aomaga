@@ -115,14 +115,14 @@
        Trước đây tải từ cdn.jsdelivr.net bằng thẻ script ĐỒNG BỘ: CDN chậm/bị chặn là cả trang đứng ở màn hình khởi động.
        Nay: cùng kết nối với trang, defer (không chặn vẽ), Service Worker giữ lại → lần sau không cần mạng cho thư viện.
        xlsx (880 KB) chỉ dùng khi bấm Xuất Excel nên tải song song (async), không nằm trên đường khởi động. -->
-  <script defer src="vendor/react.production.min.js?v=78.0"
+  <script defer src="vendor/react.production.min.js?v=79.0"
     onload="setStatus('React ✓')" onerror="setStatus('❌ Không tải được vendor/react.production.min.js')"></script>
-  <script defer src="vendor/react-dom.production.min.js?v=78.0"></script>
+  <script defer src="vendor/react-dom.production.min.js?v=79.0"></script>
   <!-- Recharts (UMD) cần PropTypes làm external global — thiếu dòng này sẽ crash
        ngay khi vẽ biểu đồ với lỗi "Cannot read properties of undefined (reading 'oneOfType')" -->
-  <script defer src="vendor/prop-types.min.js?v=78.0" onerror="window.PropTypes={}"></script>
-  <script defer src="vendor/Recharts.js?v=78.0" onerror="window.Recharts={}"></script>
-  <script async src="vendor/xlsx.full.min.js?v=78.0" onerror="window.XLSX={}"></script>
+  <script defer src="vendor/prop-types.min.js?v=79.0" onerror="window.PropTypes={}"></script>
+  <script defer src="vendor/Recharts.js?v=79.0" onerror="window.Recharts={}"></script>
+  <script async src="vendor/xlsx.full.min.js?v=79.0" onerror="window.XLSX={}"></script>
 
   <script>
     window.XLSX = window.XLSX || {};
@@ -139,88 +139,88 @@
 
   <!-- App đã được pre-compile → không cần Babel runtime → NHANH -->
   <!-- Mã ứng dụng đã tách module (v45). Thứ tự tải là bắt buộc: tệp sau dùng khai báo của tệp trước. -->
-  <script src="assets/images.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được assets/images.js'"></script>
-  <script src="core/runtime.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/runtime.js'"></script>
-  <script src="ui/icons.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/icons.js'"></script>
-  <script src="ui/icons_extra.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/icons_extra.js'"></script>
-  <script src="ui/tokens.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/tokens.js'"></script>
-  <script src="domain/constants.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/constants.js'"></script>
-  <script src="data/seed.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/seed.js'"></script>
-  <script src="core/security.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/security.js'"></script>
-  <script src="core/collections.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/collections.js'"></script>
-  <script src="core/policy.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/policy.js'"></script>
-  <script src="core/guard.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/guard.js'"></script>
-  <script src="core/concurrency.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/concurrency.js'"></script>
-  <script src="core/validate.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/validate.js'"></script>
-  <script src="core/backup.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/backup.js'"></script>
-  <script src="data/defaults.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/defaults.js'"></script>
-  <script src="core/format.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/format.js'"></script>
-  <script src="domain/stages.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/stages.js'"></script>
-  <script src="domain/alerts.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/alerts.js'"></script>
-  <script src="domain/kpi.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/kpi.js'"></script>
-  <script src="domain/flow.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/flow.js'"></script>
-  <script src="domain/executive.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/executive.js'"></script>
-  <script src="domain/overview.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/overview.js'"></script>
-  <script src="domain/search.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/search.js'"></script>
-  <script src="domain/opslive.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/opslive.js'"></script>
-  <script src="domain/downtime.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/downtime.js'"></script>
-  <script src="domain/transfers.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/transfers.js'"></script>
-  <script src="domain/pipeline.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/pipeline.js'"></script>
-  <script src="data/useAppData.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/useAppData.js'"></script>
-  <script src="data/useExtraData.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/useExtraData.js'"></script>
-  <script src="data/flowdata.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/flowdata.js'"></script>
-  <script src="data/transferdata.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/transferdata.js'"></script>
-  <script src="data/handoverdata.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/handoverdata.js'"></script>
-  <script src="data/downtimedata.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/downtimedata.js'"></script>
-  <script src="modules/auth/login.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/auth/login.js'"></script>
-  <script src="ui/layout.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/layout.js'"></script>
-  <script src="modules/dashboard/roleoverview.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/dashboard/roleoverview.js'"></script>
-  <script src="modules/dashboard/overview.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/dashboard/overview.js'"></script>
-  <script src="modules/dashboard/dashboard.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/dashboard/dashboard.js'"></script>
-  <script src="modules/orders/orders.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/orders/orders.js'"></script>
-  <script src="modules/orders/orderdetail.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/orders/orderdetail.js'"></script>
-  <script src="modules/orders/ordersboard.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/orders/ordersboard.js'"></script>
-  <script src="modules/orders/completed.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/orders/completed.js'"></script>
-  <script src="modules/machines/machines.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/machines/machines.js'"></script>
-  <script src="modules/plan/plan_modals.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/plan/plan_modals.js'"></script>
-  <script src="modules/plan/command_center.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/plan/command_center.js'"></script>
-  <script src="modules/plan/pipeline.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/plan/pipeline.js'"></script>
-  <script src="modules/plan/plan.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/plan/plan.js'"></script>
-  <script src="modules/downtime/downtime.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/downtime/downtime.js'"></script>
-  <script src="modules/downtime/downtime_mes.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/downtime/downtime_mes.js'"></script>
-  <script src="modules/quality/quality.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/quality/quality.js'"></script>
-  <script src="modules/hr/hr.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr.js'"></script>
-  <script src="modules/hr/hr_people.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_people.js'"></script>
-  <script src="modules/hr/hr_attendance.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_attendance.js'"></script>
-  <script src="modules/hr/hr_shifts.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_shifts.js'"></script>
-  <script src="modules/hr/hr_schedule.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_schedule.js'"></script>
-  <script src="modules/reports/reports.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/reports/reports.js'"></script>
-  <script src="modules/reports/reports_plus.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/reports/reports_plus.js'"></script>
-  <script src="modules/keotrung/keotrung.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/keotrung/keotrung.js'"></script>
-  <script src="modules/admin/userform.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/userform.js'"></script>
-  <script src="modules/admin/backupcard.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/backupcard.js'"></script>
-  <script src="modules/admin/updatecenter.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/updatecenter.js'"></script>
-  <script src="modules/admin/accounts.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/accounts.js'"></script>
-  <script src="modules/admin/admin.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/admin.js'"></script>
-  <script src="modules/admin/permissions.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/permissions.js'"></script>
-  <script src="modules/app/appinner.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/app/appinner.js'"></script>
-  <script src="ui/grid.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/grid.js'"></script>
-  <script src="ui/globalstyle.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/globalstyle.js'"></script>
-  <script src="ui/components.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/components.js'"></script>
-  <script src="ui/recordkit.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/recordkit.js'"></script>
-  <script src="modules/records/section.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/section.js'"></script>
-  <script src="modules/records/pages_kho_qc.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/pages_kho_qc.js'"></script>
-  <script src="modules/records/pages_transfer.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/pages_transfer.js'"></script>
-  <script src="modules/records/pages_ops_maint.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/pages_ops_maint.js'"></script>
-  <script src="modules/ops/opsboard.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/ops/opsboard.js'"></script>
-  <script src="modules/records/pages_hr_training.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/pages_hr_training.js'"></script>
-  <script src="modules/records/trace.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/trace.js'"></script>
-  <script src="ui/dialog.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/dialog.js'"></script>
-  <script src="core/errorboundary.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/errorboundary.js'"></script>
-  <script src="core/ota.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/ota.js'"></script>
-  <script src="core/forceupdate.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/forceupdate.js'"></script>
-  <script src="core/autorefresh.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/autorefresh.js'"></script>
-  <script src="core/boot.js?v=78.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/boot.js'"></script>
+  <script src="assets/images.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được assets/images.js'"></script>
+  <script src="core/runtime.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/runtime.js'"></script>
+  <script src="ui/icons.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/icons.js'"></script>
+  <script src="ui/icons_extra.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/icons_extra.js'"></script>
+  <script src="ui/tokens.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/tokens.js'"></script>
+  <script src="domain/constants.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/constants.js'"></script>
+  <script src="data/seed.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/seed.js'"></script>
+  <script src="core/security.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/security.js'"></script>
+  <script src="core/collections.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/collections.js'"></script>
+  <script src="core/policy.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/policy.js'"></script>
+  <script src="core/guard.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/guard.js'"></script>
+  <script src="core/concurrency.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/concurrency.js'"></script>
+  <script src="core/validate.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/validate.js'"></script>
+  <script src="core/backup.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/backup.js'"></script>
+  <script src="data/defaults.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/defaults.js'"></script>
+  <script src="core/format.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/format.js'"></script>
+  <script src="domain/stages.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/stages.js'"></script>
+  <script src="domain/alerts.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/alerts.js'"></script>
+  <script src="domain/kpi.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/kpi.js'"></script>
+  <script src="domain/flow.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/flow.js'"></script>
+  <script src="domain/executive.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/executive.js'"></script>
+  <script src="domain/overview.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/overview.js'"></script>
+  <script src="domain/search.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/search.js'"></script>
+  <script src="domain/opslive.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/opslive.js'"></script>
+  <script src="domain/downtime.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/downtime.js'"></script>
+  <script src="domain/transfers.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/transfers.js'"></script>
+  <script src="domain/pipeline.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được domain/pipeline.js'"></script>
+  <script src="data/useAppData.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/useAppData.js'"></script>
+  <script src="data/useExtraData.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/useExtraData.js'"></script>
+  <script src="data/flowdata.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/flowdata.js'"></script>
+  <script src="data/transferdata.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/transferdata.js'"></script>
+  <script src="data/handoverdata.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/handoverdata.js'"></script>
+  <script src="data/downtimedata.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được data/downtimedata.js'"></script>
+  <script src="modules/auth/login.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/auth/login.js'"></script>
+  <script src="ui/layout.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/layout.js'"></script>
+  <script src="modules/dashboard/roleoverview.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/dashboard/roleoverview.js'"></script>
+  <script src="modules/dashboard/overview.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/dashboard/overview.js'"></script>
+  <script src="modules/dashboard/dashboard.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/dashboard/dashboard.js'"></script>
+  <script src="modules/orders/orders.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/orders/orders.js'"></script>
+  <script src="modules/orders/orderdetail.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/orders/orderdetail.js'"></script>
+  <script src="modules/orders/ordersboard.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/orders/ordersboard.js'"></script>
+  <script src="modules/orders/completed.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/orders/completed.js'"></script>
+  <script src="modules/machines/machines.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/machines/machines.js'"></script>
+  <script src="modules/plan/plan_modals.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/plan/plan_modals.js'"></script>
+  <script src="modules/plan/command_center.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/plan/command_center.js'"></script>
+  <script src="modules/plan/pipeline.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/plan/pipeline.js'"></script>
+  <script src="modules/plan/plan.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/plan/plan.js'"></script>
+  <script src="modules/downtime/downtime.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/downtime/downtime.js'"></script>
+  <script src="modules/downtime/downtime_mes.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/downtime/downtime_mes.js'"></script>
+  <script src="modules/quality/quality.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/quality/quality.js'"></script>
+  <script src="modules/hr/hr.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr.js'"></script>
+  <script src="modules/hr/hr_people.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_people.js'"></script>
+  <script src="modules/hr/hr_attendance.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_attendance.js'"></script>
+  <script src="modules/hr/hr_shifts.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_shifts.js'"></script>
+  <script src="modules/hr/hr_schedule.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/hr/hr_schedule.js'"></script>
+  <script src="modules/reports/reports.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/reports/reports.js'"></script>
+  <script src="modules/reports/reports_plus.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/reports/reports_plus.js'"></script>
+  <script src="modules/keotrung/keotrung.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/keotrung/keotrung.js'"></script>
+  <script src="modules/admin/userform.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/userform.js'"></script>
+  <script src="modules/admin/backupcard.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/backupcard.js'"></script>
+  <script src="modules/admin/updatecenter.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/updatecenter.js'"></script>
+  <script src="modules/admin/accounts.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/accounts.js'"></script>
+  <script src="modules/admin/admin.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/admin.js'"></script>
+  <script src="modules/admin/permissions.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/admin/permissions.js'"></script>
+  <script src="modules/app/appinner.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/app/appinner.js'"></script>
+  <script src="ui/grid.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/grid.js'"></script>
+  <script src="ui/globalstyle.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/globalstyle.js'"></script>
+  <script src="ui/components.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/components.js'"></script>
+  <script src="ui/recordkit.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/recordkit.js'"></script>
+  <script src="modules/records/section.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/section.js'"></script>
+  <script src="modules/records/pages_kho_qc.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/pages_kho_qc.js'"></script>
+  <script src="modules/records/pages_transfer.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/pages_transfer.js'"></script>
+  <script src="modules/records/pages_ops_maint.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/pages_ops_maint.js'"></script>
+  <script src="modules/ops/opsboard.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/ops/opsboard.js'"></script>
+  <script src="modules/records/pages_hr_training.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/pages_hr_training.js'"></script>
+  <script src="modules/records/trace.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được modules/records/trace.js'"></script>
+  <script src="ui/dialog.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được ui/dialog.js'"></script>
+  <script src="core/errorboundary.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/errorboundary.js'"></script>
+  <script src="core/ota.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/ota.js'"></script>
+  <script src="core/forceupdate.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/forceupdate.js'"></script>
+  <script src="core/autorefresh.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/autorefresh.js'"></script>
+  <script src="core/boot.js?v=79.0" defer onerror="document.getElementById('sp-status').textContent='❌ Không tải được core/boot.js'"></script>
 
   <!-- Service Worker -->
   <script>

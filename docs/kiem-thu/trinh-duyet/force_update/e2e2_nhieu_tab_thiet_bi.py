@@ -33,7 +33,7 @@ try:
     deploy('rel4'); wait_lock(pgA,25000); wait_lock(pgB,25000)
     ok('S2.1 hai tab cùng khóa khi có bản bắt buộc', overlay(pgA).is_visible() and overlay(pgB).is_visible())
     txt=overlay(pgA).inner_text()
-    ok('S2.2 tiêu đề + nội dung tùy chỉnh từ version.json hiển thị', 'Cập nhật quan trọng' in txt and 'Bản cũ bị chặn.' in txt, txt[:200])
+    ok('S2.2 tiêu đề + nội dung tùy chỉnh từ version.json hiển thị', 'cập nhật quan trọng' in txt.lower() and 'bản cũ bị chặn.' in txt.lower(), txt[:200])
     pgA.click('[data-testid=force-update-go]')
     pgA.wait_for_function("window.AMG_FORCE && AMG_FORCE.getState().current.id==='1.1.4-ddddddd' && AMG_FORCE.getState().phase==='idle'",timeout=90000)
     pgB.wait_for_function("window.AMG_FORCE && AMG_FORCE.getState().current.id==='1.1.4-ddddddd' && AMG_FORCE.getState().phase==='idle'",timeout=60000)

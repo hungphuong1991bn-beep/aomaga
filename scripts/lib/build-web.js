@@ -61,7 +61,7 @@ function readReleasePolicy(SRC, version, opts) {
   const clip = (v, n) => String(v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
   return { releaseType: type, mandatory: type === 'mandatory', minimumVersion: min,
     title: clip(pick(opts.title, env.AMG_RELEASE_TITLE, pol.title, 'Đã có phiên bản mới!'), 120),
-    message: clip(pick(opts.message, env.AMG_RELEASE_MESSAGE, pol.message, 'AOMAGA MES vừa phát hành phiên bản mới. Bạn cần cập nhật để tiếp tục sử dụng.'), 400) };
+    message: clip(pick(opts.message, env.AMG_RELEASE_MESSAGE, pol.message, 'Hệ thống vừa phát hành phiên bản mới. Vui lòng cập nhật để tiếp tục sử dụng AOMAGA MES.'), 400) };
 }
 
 /* opts: { outDir, version, commit, build, builtAt, notes[], otaBaseUrl, channelHint, minShell:{electron,android}, dataSchema, requireOta, releaseType, minimumVersion, title, message } */

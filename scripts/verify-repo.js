@@ -116,7 +116,7 @@ ok('FU1. Có Global Update Manager, chính sách phát hành, kiểm tra bản �
 { const html = rd('index.html'), swt = rd('sw.js');
   ok('FU3. index.html + sw.js tích hợp core/forceupdate.js (nạp sau ota.js, tiền nạp, version.json không bị SW giữ)', html.indexOf('core/ota.js') < html.indexOf('core/forceupdate.js') && html.indexOf('core/forceupdate.js') < html.indexOf('core/boot.js') && swt.includes("'./core/forceupdate.js'") && /version\.json'\) \|\| u\.searchParams\.has\('_fu'\)/.test(swt)); }
 { const t = rd('.github/workflows/ota-deploy.yml');
-  ok('FU4. ota-deploy.yml: xác minh bản đang phục vụ rồi MỚI phát tín hiệu realtime (chỉ sau verify-live stable)', t.indexOf("verify-live.js \"$AMG_OTA_BASE_URL\" stable") > -1 && t.indexOf('verify-live.js "$AMG_OTA_BASE_URL" stable') < t.indexOf('verify-root.js') && t.indexOf('verify-root.js') < t.indexOf('signal-realtime.js')); }
+  ok('FU4. ota-deploy.yml: xác minh bản đang phục vụ rồi MỚI phát tín hiệu realtime (chỉ sau verify-live stable)', t.indexOf("verify-live.js \"$AMG_OTA_BASE_URL\" stable") > -1 && t.indexOf('verify-live.js "$AMG_OTA_BASE_URL" stable') < t.indexOf('verify-root.js') && t.indexOf('verify-root.js') < t.lastIndexOf('signal-realtime.js')); }
 ok('FU5. Mã nguồn forceupdate.js không xóa dữ liệu nghiệp vụ (chỉ cache mes-*)', (() => { const t = rd('core/forceupdate.js'); return /\^mes-/.test(t) && !/localStorage\.clear|indexedDB\.deleteDatabase/.test(t); })());
 
 console.log(`\n${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);

@@ -10,6 +10,7 @@ def done():
 def deploy(rel,*extra):
     subprocess.check_call([os.path.join(os.environ.get('WORK','/tmp/amg-fu-e2e'),'deploy.sh'),'/tmp/amg-fu-e2e/'+rel])
 def reset_site(rel='rel1'):
+    if os.path.islink('/tmp/amg-fu-e2e/site'): os.remove('/tmp/amg-fu-e2e/site')
     shutil.rmtree('/tmp/amg-fu-e2e/site',ignore_errors=True); os.makedirs('/tmp/amg-fu-e2e/site'); deploy(rel)
 def start_server():
     subprocess.call(['pkill','-f','server[.]js /tmp/amg-fu-e2e/sit[e]']); time.sleep(.5)
@@ -28,3 +29,16 @@ def boot(ctx,wait_sw=True):
         pg.wait_for_function("navigator.serviceWorker.getRegistration().then(r=>!!(r&&r.active))",timeout=30000)
         pg.reload(); pg.wait_for_function("!!navigator.serviceWorker.controller",timeout=30000)
     return pg,logs
+
+# ---- Mô phỏng "phát hành" tức thời: đổi liên kết thư mục phục vụ (nguyên tử) giữa hai site dựng sẵn ----
+def prepare_swap():
+    """Dựng site_v1 (chỉ bản 1.1.1) và site_v2 (đã thêm bản 1.1.2), rồi trỏ `site` → site_v1."""
+    W = os.environ.get('WORK', '/tmp/amg-fu-e2e'); import shutil
+    reset_site('rel1'); shutil.rmtree(W + '/site_v1', ignore_errors=True); shutil.copytree(W + '/site', W + '/site_v1')
+    deploy('rel2'); shutil.rmtree(W + '/site_v2', ignore_errors=True); shutil.copytree(W + '/site', W + '/site_v2')
+    shutil.rmtree(W + '/site'); os.symlink(W + '/site_v1', W + '/site')
+def swap(to):
+    W = os.environ.get('WORK', '/tmp/amg-fu-e2e'); tmp = W + '/site.lnk'
+    try: os.remove(tmp)
+    except OSError: pass
+    os.symlink(W + '/' + to, tmp); os.replace(tmp, W + '/site'); return time.time()
