@@ -272,13 +272,13 @@ const NAV_ITEMS = [{
   group: "dieuhanh",
   label: "Tổng quan",
   icon: LayoutDashboard,
-  roles: ["admin", "manager", "employee"]
+  roles: ["admin", "manager", "leader", "employee"]
 }, {
   key: "orders",
   group: "kinhdoanh",
   label: "Đơn hàng & BOM",
   icon: ClipboardList,
-  roles: ["admin", "manager", "employee"]
+  roles: ["admin", "manager", "leader", "employee"]
 }, {
   key: "machines",
   group: "sanxuat",
@@ -290,13 +290,13 @@ const NAV_ITEMS = [{
   group: "kinhdoanh",
   label: "Đơn hàng hoàn thành",
   icon: CheckCircle2,
-  roles: ["admin", "manager", "employee"]
+  roles: ["admin", "manager", "leader", "employee"]
 }, {
   key: "downtime",
   group: "sanxuat",
   label: "Theo dõi thời gian dừng máy",
   icon: History,
-  roles: ["admin", "manager", "employee"]
+  roles: ["admin", "manager", "leader", "employee"]
 }, {
   key: "qc",
   group: "chatluong",
@@ -314,48 +314,48 @@ const NAV_ITEMS = [{
   group: "baocao",
   label: "Báo cáo & Biểu đồ",
   icon: BarChart3,
-  roles: ["admin", "manager", "employee"]
+  roles: ["admin", "manager", "leader", "employee"]
 }, {
   key: "ops",
   group: "sanxuat",
   label: "Điều hành sản xuất",
   icon: CalendarIcon,
-  roles: ["admin", "manager", "employee"],
+  roles: ["admin", "manager", "leader", "employee"],
   mod: "dieuhanh"
 }, {
   key: "warehouse",
   group: "kho",
   label: "Nhập liệu & Xuất TP",
   icon: Package,
-  roles: ["admin", "manager", "employee"],
+  roles: ["admin", "manager", "leader", "employee"],
   mod: "kho"
 }, {
   key: "maintenance",
   group: "baocao",
   label: "Bảo trì & sửa chữa",
   icon: Wrench,
-  roles: ["admin", "manager", "employee"],
+  roles: ["admin", "manager", "leader", "employee"],
   mod: "dung"
 }, {
   key: "training",
   group: "nhansu",
   label: "Đào tạo & tăng ca",
   icon: Users,
-  roles: ["admin", "manager", "employee"],
+  roles: ["admin", "manager", "leader", "employee"],
   mod: "nhansu"
 }, {
   key: "reports2",
   group: "baocao",
   label: "Báo cáo nâng cao",
   icon: BarChart3,
-  roles: ["admin", "manager", "employee"],
+  roles: ["admin", "manager", "leader", "employee"],
   mod: "baocao"
 }, {
   key: "trace",
   group: "chatluong",
   label: "Truy xuất & toàn vẹn",
   icon: Search,
-  roles: ["admin", "manager", "employee"],
+  roles: ["admin", "manager", "leader", "employee"],
   mod: "qc"
 }, {
   key: "perms",

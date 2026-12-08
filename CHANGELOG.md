@@ -1,3 +1,9 @@
+# v80 · Sửa phân quyền Tổ trưởng theo đúng Ma trận quyền
+- **Lỗi:** tài khoản Tổ trưởng chỉ thấy 3 tab (Kế hoạch sản xuất, Chất lượng & phế liệu, Nhân sự) — ít hơn cả Nhân viên — dù Ma trận quyền cho Tổ trưởng xem hầu hết phân hệ.
+- **Nguyên nhân:** `NAV_ITEMS[].roles` (domain/constants.js) chỉ có `leader` ở 3 mục; các mục còn lại không có `leader` nên menu ẩn hết.
+- **Sửa:** thêm `leader` cho mọi mục trừ "Phân quyền & giám sát" và "Quản trị hệ thống" (chỉ Admin); `amgTabAllowed` (core/policy.js) nay tra theo Ma trận quyền (`AMG_TAB_MODULE` + `amgCan(...,"v",...)`); menu (ui/layout.js) cũng lọc theo `amgTabAllowed`. Quyền GHI không đổi (vẫn do ma trận + quy tắc ghi Tổ trưởng).
+- Kiểm thử: `docs/kiem-thu/accept80_leader_tabs.js` (7). Nâng `?v=80.0`, cache `mes-v80-leader-permission-matrix`.
+
 # v79 · Smart Force Update Enterprise
 - **Nhanh hơn:** polling dự phòng 45s → 12s (20s khi đang nghe realtime, 60s khi tab ẩn); mỗi lần kiểm tra chỉ tải `version.json` (~0,6 KB) thay vì thêm `index.html` (~36 KB); URL metadata luôn mới (CDN/Service Worker không giữ bản cũ); kiểm tra ngay khi mở app, tab hiện lại, focus, có mạng lại, chuyển tab trong ứng dụng (gộp sự kiện dồn dập).
 - **Realtime một kênh:** chỉ tab chính (Web Locks) giữ luồng Firebase; tab phụ nhận kết quả qua BroadcastChannel; tab chính đóng thì tab khác lên thay. Thêm **báo sớm** từ CI (`signal-realtime.js --stage early`): thiết bị đọc `buildId` trong tín hiệu, dò dày 3s/lần và chỉ khóa khi máy chủ đã phục vụ đủ tệp.

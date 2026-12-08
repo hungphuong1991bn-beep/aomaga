@@ -18,6 +18,7 @@
 - Phê duyệt: đóng phiếu NG, duyệt lô đạt, duyệt tăng ca.
 
 ## Tổ trưởng
+- Menu hiển thị đúng theo “Ma trận quyền”: xem mọi tab trừ “Quản trị hệ thống” và “Phân quyền & giám sát” (chỉ Admin).
 - Nhập sản lượng ở “Tổng quan” như cũ.
 - Điều hành sản xuất: xem kế hoạch, lập bàn giao ca cuối ca, “Xác nhận đã nhận ca” đầu ca.
 - Đào tạo & tăng ca: đăng ký tăng ca cho tổ.

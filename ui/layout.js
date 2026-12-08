@@ -5,7 +5,7 @@
    vùng nội dung (.mes-content-scroll) là một khối anh em riêng nên lăn chuột trên Sidebar không thể làm nội dung cuộn theo. */
 const AMG_NAV_ORDER = ["dashboard", "orders", "completed", "machines", "ops", "downtime", "qc", "trace", "warehouse", "staff", "training", "reports", "reports2", "maintenance", "perms", "admin"];
 function amgNavVisible(currentUser, role) {
-  return NAV_ITEMS.filter(n => n.roles.includes(role) && (!n.mod || amgIsPower(currentUser) || amgCan(currentUser, "v", n.mod)));
+  return NAV_ITEMS.filter(n => n.roles.includes(role) && (!n.mod || amgIsPower(currentUser) || amgCan(currentUser, "v", n.mod)) && amgTabAllowed(currentUser, n.key)); // v75.2: menu bám đúng ma trận quyền (Tổ trưởng xem được mọi tab trừ Quản trị)
 }
 // Danh sách nhóm đã lọc quyền, theo thứ tự cố định (dùng cho Sidebar và kiểm thử)
 function amgNavGroups(currentUser, role) {

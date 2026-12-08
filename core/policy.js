@@ -36,8 +36,9 @@ function amgRoleOf(user) {
 }
 
 /* ---------- v75: TỔ TRƯỞNG — phạm vi tab, phạm vi công đoạn/tổ ---------- */
-// Tổ trưởng: đúng 3 tab. Vai trò khác: null = không giới hạn thêm (các tab khác vẫn do NAV_ITEMS.roles / ma trận quyết định).
-const AMG_LEADER_TABS = ["machines", "qc", "staff"];
+// v75.2: Tổ trưởng KHÔNG còn bị giới hạn 3 tab — quyền xem từng tab lấy đúng từ MA TRẬN QUYỀN (AMG_MATRIX, cột "v" của vai trò Tổ trưởng).
+// AMG_TAB_MODULE: tab trên menu → phân hệ trong ma trận. Tab quản trị (perms/admin) → "quantri" (Tổ trưởng không có quyền).
+const AMG_TAB_MODULE = { dashboard: "tong", orders: "don", completed: "don", machines: "dieuhanh", ops: "dieuhanh", downtime: "dung", maintenance: "dung", qc: "qc", trace: "qc", warehouse: "kho", staff: "nhansu", training: "nhansu", reports: "baocao", reports2: "baocao", perms: "quantri", admin: "quantri" };
 function amgIsLeader(user) { return !!user && user.role === "leader"; }
 // Các công đoạn (STAGES.key) mà Tổ trưởng được thao tác. Mảng rỗng = chưa được giao phạm vi → chỉ xem.
 function amgLeaderStages(user) {
@@ -53,7 +54,7 @@ function amgInStageScope(user, stageKey) {
 function amgLeaderTeam(user) { return null; } // v75.1: không giới hạn theo tổ
 function amgTabAllowed(user, tab) {
   if (!user) return false;
-  if (amgIsLeader(user)) return tab !== "admin"; // v75.1: Tổ trưởng thấy mọi tab trừ Quản trị hệ thống
+  if (amgIsLeader(user)) { const m = AMG_TAB_MODULE[tab]; return !!m && amgCan(user, "v", m); } // v75.2: theo ma trận quyền (Tổ trưởng: mọi tab trừ Quản trị)
   return true;
 }
 function amgDefaultTab(user) { return "dashboard"; }
