@@ -7,7 +7,7 @@
    4) Android: ẩn màn hình khởi động ngay khi giao diện đã vẽ. */
 (function () {
   'use strict';
-  var VERSION = '1.1.86';
+  var VERSION = '1.1.87';
   var cap = window.Capacitor;
   var isAndroid = !!(cap && typeof cap.isNativePlatform === 'function' && cap.isNativePlatform() && cap.getPlatform && cap.getPlatform() === 'android');
   var isElectron = !!window.amgElectron;

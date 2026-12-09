@@ -334,7 +334,6 @@ function MachineCard({ machine, runs, orders, can, openModal, act, tv }) {
       run && can.plan && run.productionStatus === "paused" && !down && rkh(Button, { size: "sm", onClick: () => act(() => amgFlowResume(run.id), `Đã tiếp tục chạy máy ${machine.id}`) }, "Tiếp tục"),
       run && can.plan && rkh(Button, { size: "sm", onClick: () => openModal({ kind: "finish", runId: run.id }) }, "Kết thúc lệnh"),
       run && rkh(Button, { size: "sm", variant: "ghost", onClick: () => openModal({ kind: "rundetail", runId: run.id }) }, "Chi tiết lệnh"),
-      multi && openRuns.length > 0 && rkh(Button, { size: "sm", variant: "primary", "data-testid": "mc-manage-" + machine.id, onClick: () => openModal({ kind: "anneal-open", machineId: machine.id }) }, `Quản lý ${openRuns.length} đơn`),
       !run && can.plan && !down && rkh(Button, { size: "sm", variant: multi && openRuns.length > 0 ? undefined : "primary", disabled: !amgMachineStage(machine), "data-testid": "mc-add-" + machine.id, onClick: () => openModal({ kind: "assign", machineId: machine.id, stageKey: multi ? AMG_ANNEAL_STAGE : undefined }) }, multi ? "+ Thêm đơn" : "Phân lệnh"),
       rkh(Button, { size: "sm", variant: "ghost", onClick: () => openModal({ kind: "history", machineId: machine.id }) }, "Lịch sử"),
       can.editMachines && rkh(Button, { size: "sm", variant: "ghost", onClick: () => openModal({ kind: "status", machineId: machine.id }) }, "Trạng thái máy")));
@@ -400,7 +399,7 @@ function MonitorScreen({ machines, runs, orders, entries, can, openModal, act, c
 function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff, currentUser, isAdmin, canEdit, onUpdateOrder, onNavigate, onUpdateMachine, onAddMachine, onDeleteMachine, onRestoreSeed }) {
   const { showAlert } = useDialog();
   const focus0 = useState(() => amgTakeFocus("machines"))[0]; // từ tìm kiếm toàn hệ thống (máy / lệnh sản xuất)
-  const [screen, setScreen] = useState(focus0 && focus0.screen ? focus0.screen : "plan");
+  const [screen, setScreen] = useState(focus0 && focus0.screen ? (focus0.screen === "anneal" ? "monitor" : focus0.screen) : "plan");
   // Điều hướng từ Điều hành / Đơn hàng / tìm kiếm: mở sẵn đúng hộp thoại cho đúng đối tượng (quyền vẫn được kiểm tra lại ở tầng nghiệp vụ)
   const [modal, setModal] = useState(() => {
     const f = focus0; if (!f) return null;
@@ -412,7 +411,6 @@ function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff,
     return null;
   });
   const [toast, setToast] = useState(null);
-  const [annFocus, setAnnFocus] = useState(focus0 && focus0.screen === "anneal" && focus0.q ? String(focus0.q) : "");
   const busyComplete = React.useRef({});
   const can = { plan: amgFlowCan(currentUser, "plan"), output: amgFlowCan(currentUser, "output"), manager: amgFlowCan(currentUser, "manager"), editMachines: canEdit };
   const toastTimer = React.useRef(null);
@@ -450,12 +448,12 @@ function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff,
     rkh(SectionHeading, { eyebrow: `${orders.filter(o => amgIsActiveOrder(o) && amgIsFlowOrder(o)).length} đơn trong kế hoạch · ${machines.filter(m => amgMachineStage(m)).length} máy`, title: "Kế hoạch sản xuất & phân công máy", icon: Cog, iconColor: COLORS.blue,
       action: can.plan && rkh(Button, { variant: "primary", onClick: () => setModal({ kind: "assign" }) }, "+ Phân lệnh (Công đoạn → Máy → Đơn)") }),
     screen === "plan" && rkh(GuideBox, { steps: guide }),
+    screen === "monitor" && rkh(AnnLegacyBanner, { currentUser, onDone: m => notify && notify(m) }), // Admin: chuyển mẻ ủ cũ (nếu còn)
     flowError && rkh(AmgNotice, { tone: "err" }, "⛔ " + flowError),
     can.plan && !amgIsLeader(amgTrustedUser(currentUser)) && rkh(IntegrityPanel, { issues, runs, can, openModal: setModal, act }),
     toast && rkh("div", { className: "mes-fade-in", style: { position: "fixed", top: 70, right: 24, zIndex: 4000, maxWidth: 420, padding: "12px 16px", borderRadius: 10, fontSize: FZ(14), fontWeight: 600, color: "#fff", background: toast.tone === "ok" ? COLORS.green : COLORS.red, boxShadow: "0 6px 20px rgba(0,0,0,.3)" } }, toast.msg, toast.openOrderId && onNavigate && rkh("div", { style: { marginTop: 8 } }, rkh(Button, { size: "sm", onClick: () => openCompleted(toast.openOrderId) }, "Mở chi tiết đơn đã hoàn thành"))),
     rkh("div", { style: { display: "flex", gap: 8, marginBottom: 14 } },
-      [["plan", "Kế hoạch & phân công sản xuất"], ["anneal", "Máy ủ nhiệt"], ["monitor", "Giám sát máy móc"]].map(([k, l]) => rkh("button", { key: k, "data-testid": "plan-tab-" + k, onClick: () => setScreen(k), className: "mes-btn", style: { padding: "10px 18px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: FZ(14), border: `2px solid ${screen === k ? COLORS.copper : COLORS.border}`, background: screen === k ? `${COLORS.copper}16` : COLORS.bgPanel, color: screen === k ? COLORS.copper : COLORS.textDim } }, l))),
-    screen === "anneal" ? rkh(AnnealMachinesScreen, { key: annFocus, orders, machines, runs, can, openModal: setModal, act, notify, currentUser, initialQ: annFocus }) :
+      [["plan", "Kế hoạch & phân công sản xuất"], ["monitor", "Giám sát máy móc"]].map(([k, l]) => rkh("button", { key: k, "data-testid": "plan-tab-" + k, onClick: () => setScreen(k), className: "mes-btn", style: { padding: "10px 18px", borderRadius: 10, cursor: "pointer", fontWeight: 800, fontSize: FZ(14), border: `2px solid ${screen === k ? COLORS.copper : COLORS.border}`, background: screen === k ? `${COLORS.copper}16` : COLORS.bgPanel, color: screen === k ? COLORS.copper : COLORS.textDim } }, l))),
     screen === "plan" ? rkh(PlanBoard, { orders, machines, runs, can, openModal: setModal, isAdmin, initialQ: focus0 && focus0.q ? focus0.q : "", initialOrderId: focus0 && focus0.orderId ? focus0.orderId : "" }) :
       rkh(MonitorScreen, { initialQ: focus0 && focus0.q ? focus0.q : "", focusMachineId: focus0 && focus0.machineId ? focus0.machineId : null, initialStatus: focus0 && focus0.status ? focus0.status : "", machines, runs, orders, entries, can, openModal: setModal, act, catalogProps: { machines, isAdmin, canEdit, onUpdateMachine, onAddMachine, onDeleteMachine, onRestoreSeed } }),
     modal && modal.kind === "detail" && ordObj && rkh(OrderPlanDetail, { order: ordObj, runs, machines, orders, auditLog, can, openModal: setModal, onClose: close, act }),
@@ -463,7 +461,6 @@ function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff,
     modal && modal.kind === "assign-multi" && ordObj && rkh(MultiAssignModal, { order: ordObj, stageKey: modal.stageKey, orders, machines, runs, staff, onClose: close, onDone: m => notify(m) }),
     modal && modal.kind === "stage-machines" && ordObj && rkh(StageMachinesModal, { order: ordObj, stageKey: modal.stageKey, runs, machines, can, act, openModal: setModal, onClose: close }),
     modal && modal.kind === "adjust-run" && run && rkh(AdjustRunModal, { run, onClose: close, onDone: m => notify(m) }),
-    modal && modal.kind === "anneal-open" && (() => { setTimeout(() => { setAnnFocus(modal.machineId || ""); setScreen("anneal"); setModal(null); }, 0); return null; })(),
     modal && modal.kind === "start" && run && rkh(StartConfirmModal, { run, orders, onClose: close, onDone: m => notify(m) }),
     modal && modal.kind === "rundetail" && run && rkh(RunDetailModal, { run, orders, entries, can, onClose: close }),
     modal && modal.kind === "routing" && ordObj && rkh(OrderEditor, { mode: "edit", order: ordObj, orders, runs, machines, onSave: async ({ f, routing, base0 }) => { await onUpdateOrder(Object.assign({ id: ordObj.id }, amgOrderBaseFromEditor(f, routing, currentUser)), base0 ? { baseEditor: amgOrderBaseFromEditor(base0.f, base0.routing, currentUser) } : undefined); notify(`Đã xác nhận quy trình đơn ${ordObj.id} — đơn đã vào kế hoạch`); }, onClose: close }),

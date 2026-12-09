@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.86-20934b1",
-  "version": "1.1.86",
-  "build": 57,
-  "commit": "20934b1",
-  "builtAt": "2026-12-09T08:20:00.171Z",
+  "id": "1.1.87-ac490e4",
+  "version": "1.1.87",
+  "build": 58,
+  "commit": "ac490e4",
+  "builtAt": "2026-12-09T08:45:07.882Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Tài liệu, Điều hành sản xuất, Kế hoạch sản xuất và 1 mục khác (6 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 10 mục khác (35 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 5 mục khác (18 tệp)",
     "Cập nhật Tài liệu (1 tệp)",
@@ -17,8 +18,7 @@
     "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật Quy trình phát hành (2 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)",
-    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)",
-    "Cập nhật Khung ứng dụng (1 tệp)"
+    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -219,7 +219,7 @@
     },
     {
       "p": "index.html",
-      "h": "664f143490d8dd0a85f477cf239e7cdb7b8cfe52789b8f4e9536c4d1a99035e4",
+      "h": "e9e51b200db5dd6ff5bc920c650c1358f1536829a079d3498568b90fb1f9da81",
       "s": 36490
     },
     {
@@ -334,8 +334,8 @@
     },
     {
       "p": "modules/ops/opsboard.js",
-      "h": "d3b26082c966134e9c2d19840778c15194d03f14e486a14d694423f928a78806",
-      "s": 38895
+      "h": "605494ee7bce88b59def156b6c1f1925ee6269bc65952b32368d8c328af1eddd",
+      "s": 38907
     },
     {
       "p": "modules/orders/completed.js",
@@ -359,13 +359,13 @@
     },
     {
       "p": "modules/plan/anneal_machines.js",
-      "h": "fa1ec02dcc87530e96fca33763d043ace5f90fc7c7537e0eec19ff43593eeacf",
-      "s": 21315
+      "h": "9db6df6b1364320775efc038320b7be34de824d7bcc08afd15d8310555322c90",
+      "s": 13571
     },
     {
       "p": "modules/plan/command_center.js",
-      "h": "943386816a5eb2069115114136a3458c6a4a1acacdaaf6b2ad350c01a458e14e",
-      "s": 52230
+      "h": "6a3ccfea1e1f8febb82127b6bea30bc400a233c8d323e1d7264e8ada4e715994",
+      "s": 52388
     },
     {
       "p": "modules/plan/multimachine_ui.js",
@@ -379,8 +379,8 @@
     },
     {
       "p": "modules/plan/plan.js",
-      "h": "3271ea13f517e1c0627cf13d342ae398d88987371975f6b02f344762d42310d1",
-      "s": 61294
+      "h": "c227c17fb30db577d5d83ee4db93c1c2dbb0990149293b9f36501128aa2641c0",
+      "s": 60750
     },
     {
       "p": "modules/plan/plan_modals.js",
@@ -439,7 +439,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "12c6ceba85be8c8d5e52302c284d5079a3acd1338ea4766410e0023883bf374f",
+      "h": "15175a8e2fbd2a32553cffbf37486046afdb637dd1134452a2a71610837fdd39",
       "s": 5584
     },
     {
@@ -449,7 +449,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "1f768346c5e67ba7c8aad93293abdefb138da0b39a10ebfbebc264688028d304",
+      "h": "30dcba207963268d93528ee4505556f9bb0fbfee739067d8d17a61c9ffff301b",
       "s": 507
     },
     {
@@ -459,7 +459,7 @@
     },
     {
       "p": "sw.js",
-      "h": "a09258b799e7786de9f61387d4b2249a25277af1f22fc679c9e6dcf0b9ee831f",
+      "h": "d7f5f0de5bdead41be51543aa0481e6b582686db8bed99ae365e8d160093480c",
       "s": 8143
     },
     {
@@ -534,8 +534,8 @@
     },
     {
       "p": "version.json",
-      "h": "4ada19fb85ca2f5a4826a69f61eead25dd3cdef4a63cb497310e23d594d60c8c",
-      "s": 1449
+      "h": "f72c593947591ba713055d3fc85e62f3642c314728ebc602ea6fcdcd51c5a11a",
+      "s": 1515
     }
   ]
 }
