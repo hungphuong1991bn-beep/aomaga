@@ -13,13 +13,13 @@
 ## 2. Dữ liệu & chuyển đổi
 - KHÔNG xóa dữ liệu nào trong cơ sở dữ liệu. Các collection cũ `annealBatches`, `stageHandovers`, `handovers`, `productionFinishedTransfers` vẫn nằm nguyên (không còn hiển thị; vẫn được sao lưu — `core/backup.js`; luật Firestore giữ nguyên).
 - Trường mới: `machines/{id}.openRunIds` (mảng ID lệnh mở của máy Ủ nhiệt). Không cần migration bắt buộc; lệnh Ủ nhiệt tạo trước v82 tự được thêm vào danh sách khi bắt đầu/đồng bộ.
-- **Chuyển mẻ ủ cũ (tùy chọn, chỉ Admin):** màn *Kế hoạch → Máy ủ nhiệt* hiện nút "Chuyển dữ liệu cũ" nếu còn mẻ cũ. Mẻ chờ/đang chạy/hoàn thành → lệnh theo máy (ID `RUN-ANN-{mẻ}-{dòng}`, chạy lại không trùng); mẻ nháp/đã hủy không chuyển; tài liệu mẻ cũ chỉ được đánh dấu `migratedToRuns`.
+- **Chuyển mẻ ủ cũ (tùy chọn, chỉ Admin):** màn *Kế hoạch sản xuất → Giám sát máy móc* (Admin) hiện nút "Chuyển dữ liệu cũ" nếu còn mẻ cũ. Mẻ chờ/đang chạy/hoàn thành → lệnh theo máy (ID `RUN-ANN-{mẻ}-{dòng}`, chạy lại không trùng); mẻ nháp/đã hủy không chuyển; tài liệu mẻ cũ chỉ được đánh dấu `migratedToRuns`.
 - Không cần thay đổi `firestore.rules`.
 
 ## 3. File MỚI
 | File | Nội dung |
 |---|---|
-| `modules/plan/anneal_machines.js` | Giao diện Máy ủ nhiệt: thẻ từng máy, danh sách nhiều đơn (Đang chạy / Chờ xử lý / Tạm dừng / Đã hoàn thành), thêm đơn, ghi sản lượng, tạm dừng/tiếp tục, điều chỉnh, hoàn thành, bỏ đơn, lịch sử; `AnnealRunLines` dùng chung cho thẻ máy / Trung tâm điều hành / TV |
+| `modules/plan/anneal_machines.js` | Danh sách nhiều đơn của một máy Ủ nhiệt NGAY TRONG thẻ máy ở "Giám sát máy móc" (không có tab riêng): mỗi đơn một dòng với trạng thái, sản lượng, thanh tiến độ và nút Bắt đầu / Ghi sản lượng / Tạm dừng / Tiếp tục / Điều chỉnh / Hoàn thành đơn / Bỏ đơn / Lịch sử; `AnnealRunLines` (chỉ đọc) dùng cho TV |
 | `data/annealmigrate.js` | Quét + chuyển mẻ ủ cũ sang lệnh theo máy (Admin) |
 | `docs/kiem-thu/accept82_anneal_multi_order.js` | Bộ nghiệm thu mới (16 nhóm kiểm tra) |
 | `PATCH_CHANGELOG.md`, `XOA_FILE_CU.sh` | Tài liệu patch + lệnh xóa file cũ |
@@ -31,10 +31,10 @@
 | `data/flowdata.js` | `amgMachineClaim` / `amgMachineRelease` (giữ chỗ máy trong giao dịch); phân/bắt đầu/kết thúc/hủy/xóa đơn/đồng bộ khóa máy cho máy nhiều đơn; bỏ mẻ cũ + kiểm soát bàn giao khỏi `useFlowData` |
 | `domain/multimachine.js` | Bỏ phần mẻ; thêm `amgAnnealMachineRuns/Totals`, `amgRunProgressPct`, `amgAnnealEligibleOrders` |
 | `domain/opslive.js` | Thẻ máy có `multi` + `openRuns` (đủ mọi đơn) |
-| `modules/plan/plan.js` | Tab "Máy ủ nhiệt" thay "Mẻ ủ nhiệt"; bỏ "Gối đầu & bàn giao"; thẻ máy hiển thị nhiều đơn |
+| `modules/plan/plan.js` | Bỏ tab "Mẻ ủ nhiệt" và "Gối đầu & bàn giao" (không thêm tab mới); thẻ máy hiển thị nhiều đơn |
 | `modules/plan/plan_modals.js` | Thêm đơn vào máy (ẩn đơn đã có), cảnh báo song song, thông báo hoàn thành/bỏ đơn theo máy nhiều đơn |
 | `modules/plan/multimachine_ui.js` | Bỏ giao diện mẻ ủ cũ (giữ Kéo tinh/siêu tinh nhiều máy) |
-| `modules/plan/command_center.js` | Thẻ/hàng máy Ủ nhiệt liệt kê mọi đơn, số liệu tổng, tìm kiếm theo từng đơn |
+| `modules/plan/command_center.js` | Thẻ/hàng máy Ủ nhiệt (Giám sát máy móc) liệt kê mọi đơn kèm nút thao tác từng đơn, tìm kiếm theo từng đơn |
 | `modules/ops/opsboard.js` | TV Mode: thẻ máy ủ cao theo số đơn, lưới xếp theo cột, không mất/trùng đơn, tự co theo màn hình |
 | `modules/app/appinner.js` | Bỏ dữ liệu mẻ/bàn giao; đổi nhãn tab kho |
 | `core/policy.js` | `openRunIds` cho Tổ trưởng; collection cũ chỉ-đọc (trừ Admin/Quản đốc) |
@@ -65,4 +65,4 @@ git add -A
 git commit -m "v82: Ủ nhiệt một máy nhiều đơn; gỡ Gối đầu, Mẻ ủ cũ, Bàn giao"
 git push
 ```
-Sau khi deploy: vào *Kế hoạch sản xuất → Máy ủ nhiệt* bằng tài khoản Admin; nếu thấy thông báo "Còn N mẻ ủ nhiệt cũ", bấm "Chuyển dữ liệu cũ". Người dùng đang mở app sẽ nhận bản mới theo cơ chế cập nhật sẵn có.
+Sau khi deploy: vào *Kế hoạch sản xuất → Giám sát máy móc* bằng tài khoản Admin; nếu thấy thông báo "Còn N mẻ ủ nhiệt cũ", bấm "Chuyển dữ liệu cũ". Người dùng đang mở app sẽ nhận bản mới theo cơ chế cập nhật sẵn có.

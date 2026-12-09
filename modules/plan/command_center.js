@@ -275,9 +275,8 @@ function amgCcActions(v, can, openModal, act) {
   const m = v.machine, run = v.run, down = m.status === "broken" || m.status === "maintenance";
   const out = [];
   const B = (label, props) => rkh(Button, Object.assign({ key: label, size: "sm" }, props), label);
-  if (v.multi) { // máy nhiều đơn: thao tác từng đơn nằm ở màn hình Máy ủ nhiệt
+  if (v.multi) { // máy nhiều đơn: thao tác từng đơn nằm ngay trong thẻ máy (AnnealRunCards)
     if (can.plan && !down) out.push(B("+ Thêm đơn", { variant: "primary", onClick: () => openModal({ kind: "assign", machineId: m.id, stageKey: AMG_ANNEAL_STAGE }) }));
-    if (v.openRuns.length > 0) out.push(B(`Quản lý ${v.openRuns.length} đơn`, { variant: can.plan && !down ? undefined : "primary", onClick: () => openModal({ kind: "anneal-open", machineId: m.id }) }));
     out.push(B("Lịch sử", { variant: "ghost", onClick: () => openModal({ kind: "history", machineId: m.id }) }));
     if (can.editMachines) out.push(B("Trạng thái máy", { variant: "ghost", onClick: () => openModal({ kind: "status", machineId: m.id }) }));
     return out;
@@ -325,9 +324,10 @@ function CcTile({ v, runs, can, openModal, act, hit, onJourney }) {
       rkh("div", { style: { minWidth: 0 } }, rkh("div", { className: "cc-tile-id mes-mono" }, m.id), rkh("div", { className: "cc-tile-type", title: m.typeLabel }, m.typeLabel || "")),
       rkh("div", { className: "cc-tile-st" + (v.state === "running" ? " pulse-dot" : "") }, meta.band)),
     rkh("div", { className: "cc-tile-body" },
+      v.multi && v.openRuns.length > 0 ? rkh(AnnealRunCards, { runs: v.openRuns, orders: v.orders, can, openModal, act, down }) :
       !run ? rkh("div", { className: "cc-tile-empty" }, down ? (v.state === "broken" ? "Máy hỏng — không nhận lệnh mới" : "Đang bảo trì — không nhận lệnh mới") : (amgMachineStage(m) ? "Chưa phân lệnh" : "Chưa gắn công đoạn trong hệ thống")) :
         rkh(React.Fragment, null,
-          v.multi ? rkh(AnnealRunLines, { runs: v.openRuns, orders: v.orders }) : rkh(React.Fragment, null,
+          rkh(React.Fragment, null,
           rkh("div", { className: "cc-tile-top" },
             rkh("button", { type: "button", className: "cc-link cc-tile-cust", title: v.orderLabel + " — bấm xem hành trình đơn", onClick: () => v.order && onJourney(v.order.id) }, v.customer || "—"),
             rkh("span", { className: "cc-chip", style: { color: stageC, borderColor: stageC, background: stageC + "1f" } }, amgStageLabel(run.stageKey))),
@@ -355,7 +355,7 @@ function CcRow({ v, runs, can, openModal, act, hit, onJourney }) {
   return rkh("div", { className: "cc-row" + (hit ? " cc-hit" : ""), "data-machine": m.id, "data-state": v.state, style: { "--cc-c": meta.color } },
     rkh("div", { className: "cc-r-id" }, rkh("b", { className: "mes-mono" }, m.id), rkh("div", { className: "cc-r-sub" }, m.typeLabel)),
     rkh("div", null, rkh("span", { className: "amg-pill", style: { background: meta.color + "1f", color: meta.color } }, meta.label)),
-    rkh("div", { className: "cc-r-order" }, v.multi && v.openRuns.length > 0 ? rkh(AnnealRunLines, { runs: v.openRuns, orders: v.orders }) : run ? rkh(React.Fragment, null,
+    rkh("div", { className: "cc-r-order" }, v.multi && v.openRuns.length > 0 ? rkh("span", { className: "cc-r-sub" }, `${v.openRuns.length} đơn đang xử lý trên máy (chi tiết bên dưới)`) : run ? rkh(React.Fragment, null,
       rkh("button", { type: "button", className: "cc-link", title: v.orderLabel, onClick: () => v.order && onJourney(v.order.id) }, v.customer || "—"),
       rkh("div", { className: "cc-r-sub mes-mono", title: v.spec }, (v.spec || "—") + " · " + v.product),
       warns.length > 0 && rkh("div", { className: "cc-r-warn", title: warns.join("\n") }, "⚠ " + warns[0])) : rkh("span", { className: "cc-r-sub" }, warns[0] || (v.state === "idle" ? "Chưa phân lệnh" : meta.label))),
@@ -363,7 +363,8 @@ function CcRow({ v, runs, can, openModal, act, hit, onJourney }) {
     num(fmtNum(v.planned)), num(fmtNum(v.produced), true), num(fmtNum(v.remain)),
     rkh("div", { className: "cc-r-prog" }, run ? rkh(React.Fragment, null, rkh("div", { className: "cc-bar" }, rkh("div", { style: { width: Math.min(100, v.pct || 0) + "%", background: v.pct !== null && v.pct >= 100 ? COLORS.green : meta.color } })), rkh("span", { className: "mes-mono" }, v.pct === null ? "—" : Math.round(v.pct) + "%")) : "—"),
     rkh("div", { className: "cc-r-who" }, run ? rkh(React.Fragment, null, v.operator || "—", rkh("div", { className: "cc-r-sub" }, v.shift || "—")) : "—"),
-    rkh("div", { className: "cc-r-acts mes-no-print" }, acts));
+    rkh("div", { className: "cc-r-acts mes-no-print" }, acts),
+    v.multi && v.openRuns.length > 0 && rkh("div", { style: { gridColumn: "1 / -1", minWidth: 0 } }, rkh(AnnealRunCards, { runs: v.openRuns, orders: v.orders, can, openModal, act, down: v.state === "broken" || v.state === "maintenance" })));
 }
 
 // Một đơn hàng tìm thấy / đang sản xuất: máy đang phụ trách + nút mở hành trình

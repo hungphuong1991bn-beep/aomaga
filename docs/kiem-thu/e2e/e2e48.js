@@ -87,9 +87,9 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
 
   // 11-12. Công đoạn cuối (Ủ nhiệt) qua giao diện → hộp HOÀN THÀNH ĐƠN
   await wizardRun('Ủ nhiệt',UN,'DP001','Lê C',1000); await click(findBtn(/Xác nhận bắt đầu chạy máy/,modal())); await sleep(600);
-  // v82: máy Ủ nhiệt giữ nhiều đơn — thao tác từng đơn ở màn "Máy ủ nhiệt" (mỗi đơn một dòng)
-  await go(/^Máy ủ nhiệt$/);
-  const anCard=()=>doc.querySelector('[data-testid="an-card-'+UN+'"]');
+  // v82: máy Ủ nhiệt giữ nhiều đơn — thao tác từng đơn ngay trong thẻ máy ở "Giám sát máy móc" (mỗi đơn một dòng)
+  await go(/Giám sát máy móc/);
+  const anCard=()=>cardOf(UN);
   await output(UN,1000,anCard());
   await clickText(/^Hoàn thành đơn$/,anCard()); await sleep(300); m=modal(); const cb2=[...m.querySelectorAll('input[type=checkbox]')][0]; if(cb2&&!cb2.checked) await click(cb2); await sleep(100);
   await click(findBtn(/^Xác nhận|^Kết thúc/,m)); await sleep(1200);

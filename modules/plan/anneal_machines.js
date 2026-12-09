@@ -4,7 +4,7 @@
    Nghiệp vụ nằm ở domain/flow.js + domain/multimachine.js + data/flowdata.js; file này chỉ hiển thị và gọi các hàm đó.
    Thành phần:
      1) AnnealRunLines          : danh sách đơn đang xử lý của một máy (dùng trong thẻ máy, Trung tâm điều hành, TV).
-     2) AnnealMachinesScreen    : màn hình quản lý — từng máy là một thẻ, bên trong là danh sách nhiều đơn hàng.
+     2) AnnealRunCards          : danh sách nhiều đơn có đủ thao tác, hiển thị NGAY TRONG thẻ máy ở "Giám sát máy móc" (không có tab riêng).
      3) AnnLegacyBanner         : (chỉ Admin) chuyển dữ liệu "mẻ ủ" cũ sang bản ghi phân công theo máy — an toàn, chạy lại không tạo trùng. */
 
 const AMG_ANN_UI_CSS = `
@@ -100,42 +100,12 @@ function AnnRunItem({ run, orders, can, openModal, act, down }) {
       rkh(Button, { size: "sm", variant: "ghost", "data-testid": "an-history-" + run.id, onClick: () => openModal({ kind: "rundetail", runId: run.id }) }, "Lịch sử")));
 }
 
-/* ---------- 3) Thẻ một máy ủ nhiệt ---------- */
-function AnnMachineCard({ machine, runs, orders, can, openModal, act, filter }) {
-  const [showDone, setShowDone] = useState(false);
-  const state = amgMachineCardState(machine, runs), meta = amgCardStatusMeta(state);
-  const g = amgAnnealMachineRuns(runs, machine.id, 20), tot = amgAnnealMachineTotals(runs, machine.id);
-  const down = machine.status === "broken" || machine.status === "maintenance";
-  const keep = r => filter(r);
-  const openList = g.open.filter(keep), doneList = g.completed.filter(keep);
-  return rkh("div", { className: "an-card", "data-machine": machine.id, "data-state": state, "data-testid": "an-card-" + machine.id, style: { "--an-c": meta.color, "--an-bd": COLORS.border, "--an-bg": COLORS.bgPanel } },
-    rkh("div", { className: "an-head" },
-      rkh("div", null, rkh("div", { className: "an-head-id mes-mono" }, machine.id), rkh("div", { style: { fontSize: 12, opacity: 0.92 } }, machine.typeLabel || "Máy ủ nhiệt")),
-      rkh("div", { className: state === "running" ? "pulse-dot" : undefined, style: { fontWeight: 800, fontSize: 13, letterSpacing: ".03em" } }, meta.label)),
-    rkh("div", { className: "an-sum", style: { color: COLORS.textDim } },
-      rkh("span", null, rkh("b", { "data-testid": "an-open-count" }, tot.openCount), " đơn đang xử lý"),
-      rkh("span", { style: { color: COLORS.green } }, rkh("b", null, tot.runningCount), " đang chạy"),
-      tot.pausedCount > 0 && rkh("span", { style: { color: COLORS.amber } }, rkh("b", null, tot.pausedCount), " tạm dừng"),
-      rkh("span", { style: { color: COLORS.blue } }, rkh("b", null, tot.waitingCount), " chờ xử lý"),
-      rkh("span", { className: "mes-mono" }, `KH ${fmtNum(tot.planned)} kg · TT ${fmtNum(tot.produced)} kg`)),
-    down && rkh("div", { style: { margin: "8px 14px 0", padding: 9, borderRadius: 8, background: meta.color, color: "#fff", fontWeight: 800, fontSize: 13, textAlign: "center" } }, machine.status === "broken" ? "⛔ MÁY HỎNG — KHÔNG NHẬN ĐƠN MỚI" : "🔧 ĐANG BẢO TRÌ — KHÔNG NHẬN ĐƠN MỚI"),
-    openList.length === 0
-      ? rkh("div", { className: "an-empty" }, g.open.length === 0 ? "MÁY TRỐNG — CHƯA CÓ ĐƠN" : "Không có đơn khớp bộ lọc")
-      : openList.map(r => rkh(AnnRunItem, { key: r.id, run: r, orders, can, openModal, act, down })),
-    rkh("div", { className: "an-foot mes-no-print" },
-      can.plan && !down && rkh(Button, { size: "sm", variant: "primary", "data-testid": "an-add-" + machine.id, onClick: () => openModal({ kind: "assign", machineId: machine.id, stageKey: AMG_ANNEAL_STAGE }) }, "+ Thêm đơn vào máy"),
-      rkh(Button, { size: "sm", variant: "ghost", onClick: () => openModal({ kind: "history", machineId: machine.id }) }, "Lịch sử phân công"),
-      g.completedTotal > 0 && rkh(Button, { size: "sm", variant: "ghost", "data-testid": "an-toggle-done-" + machine.id, onClick: () => setShowDone(v => !v) }, `${showDone ? "Ẩn" : "Xem"} đã hoàn thành (${g.completedTotal})`),
-      can.editMachines && rkh(Button, { size: "sm", variant: "ghost", onClick: () => openModal({ kind: "status", machineId: machine.id }) }, "Trạng thái máy")),
-    showDone && rkh("div", { className: "an-done", "data-testid": "an-done-" + machine.id },
-      doneList.length === 0 ? rkh("div", { style: { fontSize: 12, color: COLORS.textFaint } }, "Không có đơn hoàn thành khớp bộ lọc") : doneList.map(r => {
-        const oi = amgRunOrderInfo(r, orders);
-        return rkh("div", { key: r.id, className: "an-done-row", "data-run": r.id },
-          rkh("span", { style: { fontWeight: 700 } }, amgAnnCode(oi.order) + (oi.customer || "—") + " · " + (oi.spec || "—")),
-          rkh("span", { className: "mes-mono" }, `${fmtNum(r.producedQuantity || 0)} / ${fmtNum(r.plannedQuantity || 0)} ${r.unit || "kg"}`),
-          rkh("span", { style: { color: COLORS.textFaint } }, (r.endedAt ? amgFmtDateTime(r.endedAt) : "—")),
-          rkh(Button, { size: "sm", variant: "ghost", onClick: () => openModal({ kind: "rundetail", runId: r.id }) }, "Chi tiết"));
-      })));
+/* ---------- 3) Danh sách đơn có thao tác của một máy (nằm trong thẻ máy ở "Giám sát máy móc") ---------- */
+function AnnealRunCards({ runs, orders, can, openModal, act, down }) {
+  amgAnnEnsureCss();
+  const list = amgSortOpenRuns(runs || []);
+  return rkh("div", { className: "an-cards", "data-testid": "anneal-cards", style: { display: "flex", flexDirection: "column", minWidth: 0, margin: "0 -4px", "--an-bd": COLORS.border } },
+    list.map(r => rkh(AnnRunItem, { key: r.id, run: r, orders, can, openModal, act, down })));
 }
 
 /* ---------- 4) Chuyển dữ liệu mẻ ủ cũ (chỉ Admin) ---------- */
@@ -158,44 +128,4 @@ function AnnLegacyBanner({ currentUser, onDone }) {
     rkh("div", { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", justifyContent: "space-between" } },
       rkh("span", null, `Còn ${scan.pending} mẻ ủ nhiệt cũ (v81) chưa chuyển sang cách quản lý mới "một máy – nhiều đơn hàng". Dữ liệu cũ không bị xóa.`),
       rkh(Button, { size: "sm", variant: "primary", "data-testid": "an-migrate", disabled: busy, onClick: go }, busy ? "Đang chuyển..." : "Chuyển dữ liệu cũ")));
-}
-
-/* ---------- 5) Màn hình quản lý máy ủ nhiệt ---------- */
-const AMG_ANN_FILTERS = [{ key: "all", label: "Tất cả" }, { key: "running", label: "Đang chạy" }, { key: "assigned", label: "Chờ xử lý" }, { key: "paused", label: "Tạm dừng" }, { key: "completed", label: "Đã hoàn thành" }];
-function AnnealMachinesScreen({ orders, machines, runs, can, openModal, act, notify, currentUser, initialQ }) {
-  amgAnnEnsureCss();
-  const [q, setQ] = useState(initialQ || "");
-  const [f, setF] = useState("all");
-  const list = useMemo(() => amgMachinesForStage(machines, AMG_ANNEAL_STAGE), [machines]);
-  const nq = amgSearchNorm(q);
-  const orderMap = useMemo(() => { const m = {}; (orders || []).forEach(o => { m[o.id] = o; }); return m; }, [orders]);
-  const runMatch = r => {
-    if (f !== "all" && r.productionStatus !== f) return false;
-    if (!nq) return true;
-    const oi = amgRunOrderInfo(r, orders), o = orderMap[r.orderId];
-    return amgSearchNorm([r.machineId, oi.customer, oi.spec, oi.materialCode, o && o.orderCode, r.operator].join(" ")).indexOf(nq) > -1;
-  };
-  const machineMatch = m => (!nq && f === "all") || amgSearchNorm(m.id).indexOf(nq) > -1 && f === "all" || amgAnnealMachineRuns(runs, m.id, 20).open.concat(amgAnnealMachineRuns(runs, m.id, 20).completed).some(runMatch);
-  const shown = list.filter(machineMatch);
-  const all = list.map(m => amgAnnealMachineTotals(runs, m.id));
-  const sum = k => Math.round(all.reduce((s, t) => s + t[k], 0) * 100) / 100;
-  const kpi = (label, value, color, sub) => rkh("div", { key: label, className: "mm-kpi", style: { "--mm-c": color, "--mm-bd": COLORS.border, "--mm-bg": COLORS.bgPanel } },
-    rkh("div", { className: "mm-kpi-l", style: { color: COLORS.textDim } }, label), rkh("div", { className: "mm-kpi-v mes-mono", style: { color: COLORS.text } }, value), sub && rkh("div", { className: "mm-kpi-s", style: { color: COLORS.textFaint } }, sub));
-  amgMmEnsureCss();
-  return rkh("div", { className: "an-wrap", "data-testid": "anneal-screen" },
-    rkh(AmgNotice, { tone: "info" }, "Một máy ủ nhiệt có thể chạy NHIỀU đơn hàng cùng lúc. Mỗi đơn là một dòng độc lập: có trạng thái, thời gian bắt đầu/kết thúc, sản lượng kế hoạch và thực tế riêng — hoàn thành hay tạm dừng một đơn không ảnh hưởng các đơn còn lại của máy."),
-    rkh(AnnLegacyBanner, { currentUser, onDone: m => notify && notify(m) }),
-    rkh("div", { className: "mm-kpis" },
-      kpi("Máy ủ nhiệt", list.length, COLORS.blue, `${all.filter(t => t.openCount > 0).length} máy đang có đơn`),
-      kpi("Đơn đang chạy", all.reduce((s, t) => s + t.runningCount, 0), COLORS.green),
-      kpi("Chờ xử lý / tạm dừng", all.reduce((s, t) => s + t.waitingCount + t.pausedCount, 0), COLORS.amber),
-      kpi("Kế hoạch đơn mở", `${fmtNum(sum("planned"))} kg`, COLORS.violet),
-      kpi("Thực tế đơn mở", `${fmtNum(sum("produced"))} kg`, COLORS.copper)),
-    rkh("div", { className: "an-tools mes-no-print" },
-      rkh("input", { className: "mes-input", "data-testid": "an-search", placeholder: "Tìm máy, khách hàng, quy cách, mã đơn...", value: q, onChange: e => setQ(e.target.value), style: { maxWidth: 360, flex: "1 1 220px" } }),
-      rkh("div", { className: "an-chips", role: "group", "aria-label": "Lọc theo trạng thái đơn", style: { "--an-bd": COLORS.border, "--an-c": COLORS.copper, "--an-cbg": `${COLORS.copper}16` } },
-        AMG_ANN_FILTERS.map(x => rkh("button", { key: x.key, type: "button", className: "an-chip", "data-testid": "an-filter-" + x.key, "aria-pressed": f === x.key, onClick: () => setF(x.key), style: { color: f === x.key ? COLORS.copper : COLORS.textDim } }, x.label)))),
-    list.length === 0 ? rkh(EmptyState, { title: "Chưa có máy ủ nhiệt trong danh mục máy" }) :
-      shown.length === 0 ? rkh(EmptyState, { title: "Không có máy/đơn nào khớp bộ lọc" }) :
-        rkh("div", { className: "an-grid" }, shown.map(m => rkh(AnnMachineCard, { key: m.id, machine: m, runs, orders, can, openModal, act, filter: runMatch }))));
 }

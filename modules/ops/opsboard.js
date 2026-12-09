@@ -135,7 +135,7 @@ const OpsTile = React.memo(function OpsTile({ c, orders, runs, can, go, tv, plai
     { label: "Chi tiết đơn", onClick: () => go("orders", { orderId: o.id }), hidden: !o },
     { label: "Xem lệnh đang chạy", onClick: () => go("machines", { screen: "monitor", q: c.id }), hidden: !run },
     { label: "Mở kế hoạch", onClick: () => go("machines", { screen: "plan", orderId: run.orderId }), hidden: !(run && o && can.plan) },
-    { label: c.multi ? "Quản lý các đơn" : "Phân máy", onClick: () => go("machines", c.multi ? { screen: "anneal", q: c.id } : { screen: "monitor", assign: { machineId: c.id } }), hidden: !((!run || c.multi) && can.plan && !down) },
+    { label: c.multi ? "Thêm / quản lý đơn" : "Phân máy", onClick: () => go("machines", c.multi ? { screen: "monitor", machineId: c.id } : { screen: "monitor", assign: { machineId: c.id } }), hidden: !((!run || c.multi) && can.plan && !down) },
     { label: "Ghi sản lượng", onClick: () => go("machines", { screen: "monitor", output: run.id }), hidden: !(run && can.output && run.productionStatus === "running") },
     { label: "Lịch sử máy", onClick: () => go("machines", { screen: "monitor", history: c.id }) }] : null;
   const open = () => { if (!tv && !plain) go("machines", { screen: "monitor", q: c.id }); };

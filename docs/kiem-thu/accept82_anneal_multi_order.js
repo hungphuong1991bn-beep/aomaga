@@ -133,17 +133,19 @@ const runs = async () => list('productionRuns');
     const grp = JSON.parse(R(`JSON.stringify((()=>{const cards=[${[M1, M2].map(m => `{id:"${m}",multi:true,openRuns:new Array(${m === M1 ? 6 : 2}).fill(0).map((_, i)=>({id:"x"+i}))}`).join(',')},{id:"Z1"},{id:"Z2"},{id:"Z3"}];const g=[{key:"u",cards}];const w=c=>amgOpsWeight(c,130,10,1);const pages=amgOpsPack(g,3,420,130,34,10,w);return {n:pages.length,total:pages.reduce((a,p)=>a+p.segs.reduce((b,s)=>b+s.cards.length,0),0),w:w(cards[0]),rows:pages.map(p=>p.segs.map(s=>s.rows))}})())`));
     eq(grp.total, 5, 'mọi thẻ máy đều được xếp (không mất): ' + JSON.stringify(grp)); ok(grp.w >= 2, 'thẻ nhiều đơn cao hơn thẻ thường');
   });
-  await T('12. Giao diện: màn Máy ủ nhiệt, thẻ máy, danh sách đơn dựng được; hiện đủ các đơn của máy; không còn nút Mẻ ủ/Gối đầu', async () => {
+  await T('12. Giao diện: thẻ máy giám sát, danh sách đơn có thao tác dựng được; hiện đủ các đơn của máy; không còn nút Mẻ ủ/Gối đầu', async () => {
     const e0 = errs.length;
     const orders = await list('orders'), machines = await list('machines'), rs = await runs();
     R(`window.__AMG_USER=${JSON.stringify(ADMIN)};window.__t={orders:${JSON.stringify(orders)},machines:${JSON.stringify(machines)},runs:${JSON.stringify(rs)}};`);
     const html = c => R(`(()=>{const d=document.createElement("div");document.body.appendChild(d);const root=ReactDOM.createRoot(d);window.__rootX=root;return new Promise(res=>{ReactDOM.flushSync(()=>root.render(React.createElement(DialogProvider,null,${c})));setTimeout(()=>{const h=d.innerHTML;root.unmount();d.remove();res(h)},30)})})()`);
     const can = '{plan:true,output:true,manager:true,cancel:true,editMachines:true}';
-    const h1 = await html(`React.createElement(AnnealMachinesScreen,{orders:__t.orders,machines:__t.machines,runs:__t.runs,can:${can},openModal(){},act(){},notify(){},currentUser:${JSON.stringify(ADMIN)}})`);
-    ok(/data-testid="anneal-screen"/.test(h1) && h1.includes('data-machine="' + M1 + '"'), 'màn hình + thẻ máy');
+    const m1 = `__t.machines.find(m=>m.id==="${M1}")`;
+    const h1 = await html(`React.createElement(CcTile,{v:amgCcMachineView(${m1},__t.runs.filter(amgIsOpenRun),__t.orders),runs:__t.runs,can:${can},openModal(){},act(){},hit:false,onJourney(){}})`);
+    ok(h1.includes('data-machine="' + M1 + '"') && /data-testid="anneal-cards"/.test(h1), 'thẻ máy giám sát hiện danh sách đơn');
     ['R-B', 'R-C', 'R-D'].forEach(id => ok(h1.includes('data-run="' + id + '"'), 'thiếu đơn ' + id));
-    ok(/Thêm đơn vào máy/.test(h1) && /Hoàn thành đơn/.test(h1) && /Ghi sản lượng/.test(h1) && /Chờ xử lý/.test(h1) && /Đang chạy/.test(h1), 'nút/nhãn chức năng');
-    ok(!/Mẻ ủ nhiệt|Lập mẻ|Gối đầu/.test(h1), 'không còn mẻ ủ / gối đầu');
+    ok(/Thêm đơn/.test(h1) && /Hoàn thành đơn/.test(h1) && /Ghi sản lượng/.test(h1) && /Đang chạy/.test(h1), 'nút/nhãn chức năng ngay trong thẻ máy: ' + ['Thêm đơn','Hoàn thành đơn','Ghi sản lượng','Đang chạy'].filter(k => !h1.includes(k)).join(','));
+    ok(!/Mẻ ủ nhiệt|Lập mẻ|Gối đầu|Quản lý \d+ đơn/.test(h1), 'không còn mẻ ủ / gối đầu / màn riêng');
+    eq(R('typeof AnnealMachinesScreen'), 'undefined', 'không còn màn Máy ủ nhiệt riêng');
     const h2 = await html(`React.createElement(MachineCard,{machine:__t.machines.find(m=>m.id==="${M1}"),runs:__t.runs,orders:__t.orders,can:${can},openModal(){},act(){},tv:true})`);
     ['R-B', 'R-C', 'R-D'].forEach(id => ok(h2.includes('data-run="' + id + '"'), 'thẻ máy thiếu ' + id));
     const h3 = await html(`React.createElement(CcTile,{v:amgCcMachineView(__t.machines.find(m=>m.id==="${M1}"),__t.runs.filter(amgIsOpenRun),__t.orders),runs:__t.runs,can:${can},openModal(){},act(){},hit:false,onJourney(){}})`);
