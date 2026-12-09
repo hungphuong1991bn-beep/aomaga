@@ -2,13 +2,13 @@
   "schema": 1,
   "app": "aomaga-mes",
   "channel": "staging",
-  "seq": 1796805909,
-  "version": "1.1.87",
-  "id": "1.1.87-ac490e4",
-  "build": 58,
-  "release": "releases/1.1.87-ac490e4",
-  "manifestSha256": "2bd9f3aa874b8d4ec44bdd90b1a980f094f197b175615c3fa436c1560c78559a",
-  "issuedAt": "2026-12-09T08:45:09.052Z",
+  "seq": 1796806490,
+  "version": "1.1.88",
+  "id": "1.1.88-507ee7f",
+  "build": 59,
+  "release": "releases/1.1.88-507ee7f",
+  "manifestSha256": "07f241eb220f83aaa174a466ffcdc29614405c74ebd930c0640db491666ffb54",
+  "issuedAt": "2026-12-09T08:54:50.379Z",
   "reason": "deploy",
   "minShell": {
     "electron": "1.1.0",
@@ -17,6 +17,7 @@
   "dataSchema": 1,
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Quản trị hệ thống và 1 mục khác (9 tệp)",
     "Cập nhật Tài liệu, Điều hành sản xuất, Kế hoạch sản xuất và 1 mục khác (6 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 10 mục khác (35 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 5 mục khác (18 tệp)",
@@ -26,7 +27,6 @@
     "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (48 tệp)",
     "Cập nhật Quy trình phát hành (1 tệp)",
     "Cập nhật Quy trình phát hành (2 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)",
-    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 1 mục khác (14 tệp)"
+    "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)"
   ]
 }
