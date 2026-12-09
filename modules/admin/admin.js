@@ -18,7 +18,7 @@ function useDeletedOrderCount() {
 function AdStat({ icon: Icon, color, label, value, sub, onClick }) {
   return rkh(onClick ? "button" : "div", { type: onClick ? "button" : undefined, onClick, className: "mes-card ad-stat" + (onClick ? " ad-stat--btn" : "") },
     rkh("div", { className: "ad-ico", style: { background: color + "18", color } }, rkh(Icon, { size: 18 })),
-    rkh("div", { className: "ad-stat-t" }, rkh("div", { className: "ad-stat-l" }, label), rkh("div", { className: "ad-stat-v", style: { color } }, value), sub ? rkh("div", { className: "od-sub" }, sub) : null));
+    rkh("div", { className: "ad-stat-t" }, rkh("div", { className: "ad-stat-l" }, label), rkh("div", { className: "ad-stat-v", style: { color } }, value), sub ? rkh("div", { className: "ad-stat-s" }, sub) : null));
 }
 
 /* ---------- Kết nối máy chủ ---------- */
@@ -54,27 +54,44 @@ function AdminSeedPanel({ onResetSeedData }) {
     action: rkh(Button, { variant: "danger", onClick: async () => { if (await askConfirm("Nhập dữ liệu mẫu vào các mục đang trống? Mục nào đã có dữ liệu sẽ được giữ nguyên.", { danger: false, confirmLabel: "Nhập dữ liệu" })) onResetSeedData(); } }, rkh(RefreshCw, { size: 14 }), " Nhập dữ liệu mẫu") });
 }
 
-/* ---------- Tài khoản & phân quyền ---------- */
+/* ---------- Tài khoản & phân quyền (v82.1: danh sách thẻ, lọc theo vai trò, tối ưu điện thoại) ---------- */
+function amgRoleTone(r) { return r === "admin" ? COLORS.copper : r === "manager" ? COLORS.violet : r === "leader" ? COLORS.blue : COLORS.green; }
+function amgInitials(u) {
+  const parts = String(u.fullName || u.username || "?").trim().split(/\s+/).filter(Boolean);
+  const ch = w => (w ? Array.from(w)[0] : "");
+  return ((parts.length > 1 ? ch(parts[0]) + ch(parts[parts.length - 1]) : Array.from(parts[0] || "?").slice(0, 2).join("")) || "?").toUpperCase();
+}
+const AMG_ACCOUNT_FILTERS = [["all", "Tất cả"], ["admin", "Admin"], ["manager", "Quản đốc"], ["leader", "Tổ trưởng"], ["employee", "Nhân viên"], ["disabled", "Đã khóa"]];
 function AdminAccountsPanel({ users, currentUser, onNew, onEdit, onDelete }) {
-  const [q, setQ] = React.useState("");
+  const [q, setQ] = React.useState(""), [flt, setFlt] = React.useState("all");
   const t = q.trim().toLowerCase();
-  const list = users.filter(u => !t || [u.username, u.fullName, u.team, amgRoleValueLabel(u.role)].some(v => String(v || "").toLowerCase().includes(t)));
-  const roleColor = r => (r === "admin" ? COLORS.copper : r === "manager" ? COLORS.violet : COLORS.blue);
+  const countOf = k => (k === "all" ? users.length : k === "disabled" ? users.filter(u => u.disabled).length : users.filter(u => u.role === k).length);
+  const list = users.filter(u => (flt === "all" || (flt === "disabled" ? !!u.disabled : u.role === flt)) && (!t || [u.username, u.fullName, u.team, amgRoleValueLabel(u.role)].some(v => String(v || "").toLowerCase().includes(t))));
+  const chips = AMG_ACCOUNT_FILTERS.filter(([k]) => k === "all" || k === flt || countOf(k) > 0);
+  const row = u => {
+    const c = amgRoleTone(u.role);
+    return rkh("div", { key: u.username, className: "ac-row" + (u.disabled ? " is-off" : ""), "data-user": u.username },
+      rkh("div", { className: "ac-id" },
+        rkh("div", { className: "ac-av", style: { background: c + "1a", color: c } }, amgInitials(u)),
+        rkh("div", { className: "ac-who" },
+          rkh("div", { className: "ac-name" }, u.fullName || u.username),
+          rkh("div", { className: "ac-user" },
+            rkh("span", { className: "mes-mono" }, u.username),
+            u.username === currentUser.username && rkh("span", { className: "ac-me" }, "bạn"),
+            u.username.includes(" ") && rkh("span", { title: "Tên đăng nhập có khoảng trắng — cần gõ chính xác khi đăng nhập", style: { color: COLORS.amber } }, "⚠️")))),
+      rkh("div", { className: "ac-role" }, rkh(Badge, { color: c }, amgRoleValueLabel(u.role)), u.disabled && rkh(Badge, { color: COLORS.red }, "Đã khóa")),
+      rkh("div", { className: "ac-team" + (u.team ? "" : " is-empty") }, rkh("span", { className: "ac-lbl" }, "Tổ:"), u.team || "—"),
+      rkh("div", { className: "ac-act" }, rkh(IconButton, { icon: Pencil, onClick: () => onEdit(u), title: "Sửa" }), rkh(IconButton, { icon: Trash2, danger: true, onClick: () => onDelete(u), title: "Xóa" })));
+  };
   return rkh("div", { className: "ad-stack" },
-    rkh(AdPanel, { icon: Users, color: COLORS.violet, title: "Tài khoản & phân quyền", desc: `${users.length} tài khoản · Admin, Quản đốc, Nhân viên`, flush: true,
+    rkh(AdPanel, { icon: Users, color: COLORS.violet, title: "Tài khoản & phân quyền", desc: `${users.length} tài khoản · Admin, Quản đốc, Tổ trưởng, Nhân viên`, flush: true,
       action: rkh(Button, { variant: "primary", onClick: onNew }, rkh(Plus, { size: 14 }), " Tạo tài khoản") },
-      rkh("div", { className: "ad-search ad-search--pad" }, rkh(Search, { size: 14 }), rkh("input", { className: "mes-input", placeholder: "Tìm tài khoản, họ tên, tổ, vai trò...", value: q, onChange: e => setQ(e.target.value) })),
-      rkh("div", { className: "mes-scroll-x" }, rkh("table", { className: "mes-table ad-table" },
-        rkh("thead", null, rkh("tr", null, ["Tài khoản đăng nhập", "Họ và tên", "Vai trò", "Tổ", ""].map((h, i) => rkh("th", { key: i }, h)))),
-        rkh("tbody", null, list.length === 0 ? rkh("tr", null, rkh("td", { colSpan: 5, style: { textAlign: "center", color: COLORS.textFaint, padding: 22 } }, "Không tìm thấy tài khoản")) : list.map(u => rkh("tr", { key: u.username },
-          rkh("td", null, rkh("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" } },
-            rkh("span", { className: "mes-mono", style: { fontWeight: 700, color: COLORS.copperBright } }, u.username),
-            u.username === currentUser.username && rkh("span", { className: "od-chip" }, "bạn"),
-            u.username.includes(" ") && rkh("span", { title: "Tên đăng nhập có khoảng trắng — cần gõ chính xác khi đăng nhập", style: { color: COLORS.amber } }, "⚠️"))),
-          rkh("td", { style: { fontWeight: 600 } }, u.fullName),
-          rkh("td", null, rkh("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } }, rkh(Badge, { color: roleColor(u.role) }, amgRoleValueLabel(u.role)), u.disabled && rkh(Badge, { color: COLORS.red }, "Đã khóa"))),
-          rkh("td", null, u.team || "—"),
-          rkh("td", { style: { width: 84 } }, rkh("div", { style: { display: "flex", gap: 4, justifyContent: "flex-end" } }, rkh(IconButton, { icon: Pencil, onClick: () => onEdit(u), title: "Sửa" }), rkh(IconButton, { icon: Trash2, danger: true, onClick: () => onDelete(u), title: "Xóa" }))))))))),
+      rkh("div", { className: "ad-toolbar" },
+        rkh("div", { className: "ad-search" }, rkh(Search, { size: 14 }), rkh("input", { className: "mes-input", placeholder: "Tìm tài khoản, họ tên, tổ, vai trò...", value: q, onChange: e => setQ(e.target.value) })),
+        rkh("div", { className: "ad-chips", role: "tablist" }, chips.map(([k, l]) => rkh("button", { key: k, type: "button", className: "ad-chip" + (flt === k ? " is-on" : ""), onClick: () => setFlt(k) }, l, rkh("b", null, countOf(k)))))),
+      list.length === 0 ? rkh(EmptyState, { icon: Users, title: "Không tìm thấy tài khoản", hint: "Thử đổi từ khóa hoặc bộ lọc vai trò." }) : rkh("div", { className: "ac-list" },
+        rkh("div", { className: "ac-head" }, rkh("div", null, "Tài khoản"), rkh("div", null, "Vai trò"), rkh("div", null, "Tổ"), rkh("div", null, "")),
+        list.map(row))),
     rkh(LegacyAccountsPanel, { users, onRemoved: () => {} }));
 }
 
@@ -89,16 +106,16 @@ function AdminAuditPanel({ auditLog }) {
   const tone = ty => (/delete|purge|blocked/.test(ty || "") ? COLORS.red : /restore/.test(ty || "") ? COLORS.green : /conflict/.test(ty || "") ? COLORS.amber : COLORS.blue);
   const tlabel = ty => (AMG_AUDIT_TYPES.find(x => x[0] === ty) || [0, ty || "—"])[1];
   return rkh(AdPanel, { icon: History, color: COLORS.blue, title: "Nhật ký theo dõi chỉnh sửa", desc: `${auditLog.length} bản ghi`, flush: true,
-    action: rkh("select", { className: "mes-input", style: { width: 230 }, value: type, onChange: e => { setType(e.target.value); setLimit(100); } },
+    action: rkh("select", { className: "mes-input ad-filter", value: type, onChange: e => { setType(e.target.value); setLimit(100); } },
       rkh("option", { value: "all" }, "Tất cả hoạt động"), AMG_AUDIT_TYPES.map(([v, l]) => rkh("option", { key: v, value: v }, l)), extra.map(v => rkh("option", { key: v, value: v }, v))) },
-    rkh("div", { className: "ad-search ad-search--pad" }, rkh(Search, { size: 14 }), rkh("input", { className: "mes-input", placeholder: "Tìm theo người thực hiện hoặc nội dung...", value: q, onChange: e => { setQ(e.target.value); setLimit(100); } })),
-    rows.length === 0 ? rkh(EmptyState, { icon: History, title: "Chưa có hoạt động nào" }) : rkh("div", { className: "mes-scroll-x" }, rkh("table", { className: "mes-table ad-table" },
-      rkh("thead", null, rkh("tr", null, ["Thời gian", "Người thực hiện", "Loại", "Nội dung"].map(h => rkh("th", { key: h }, h)))),
-      rkh("tbody", null, rows.slice(0, limit).map(a => rkh("tr", { key: a.id },
-        rkh("td", { className: "mes-mono", style: { whiteSpace: "nowrap", color: COLORS.textFaint, fontSize: FZ(12) } }, fmtDateTime(a.ts)),
-        rkh("td", { style: { fontWeight: 600, whiteSpace: "nowrap" } }, a.user),
-        rkh("td", null, rkh(Badge, { color: tone(a.type) }, tlabel(a.type))),
-        rkh("td", { style: { color: COLORS.textDim } }, a.detail)))))),
+    rkh("div", { className: "ad-toolbar" }, rkh("div", { className: "ad-search" }, rkh(Search, { size: 14 }), rkh("input", { className: "mes-input", placeholder: "Tìm theo người thực hiện hoặc nội dung...", value: q, onChange: e => { setQ(e.target.value); setLimit(100); } }))),
+    rows.length === 0 ? rkh(EmptyState, { icon: History, title: "Chưa có hoạt động nào" }) : rkh("div", { className: "au-list" },
+      rkh("div", { className: "au-head" }, ["Thời gian", "Người thực hiện", "Loại", "Nội dung"].map(h => rkh("div", { key: h }, h))),
+      rows.slice(0, limit).map(a => rkh("div", { key: a.id, className: "au-row" },
+        rkh("div", { className: "au-time" }, fmtDateTime(a.ts)),
+        rkh("div", { className: "au-user" }, a.user),
+        rkh("div", null, rkh(Badge, { color: tone(a.type) }, tlabel(a.type))),
+        rkh("div", { className: "au-detail" }, a.detail)))),
     rows.length > limit && rkh("div", { className: "ad-more" }, rkh(Button, { size: "sm", onClick: () => setLimit(l => l + 200) }, `Xem thêm (${rows.length - limit} bản ghi nữa)`)));
 }
 
@@ -108,6 +125,7 @@ function AdminPage({ users, auditLog, currentUser, onAddUser, onUpdateUser, onDe
   const [tab, setTabState] = React.useState(() => window.__amgAdminTab || "accounts");
   const setTab = k => { window.__amgAdminTab = k; setTabState(k); };
   const st = useRtdbStatus(), deleted = useDeletedOrderCount();
+  React.useEffect(() => { try { const el = document.querySelector(".ad-tabs:not(.ad-tabs--inner) .ad-tab.is-on"); if (el && el.scrollIntoView) el.scrollIntoView({ inline: "center", block: "nearest" }); } catch (e) { /* bỏ qua */ } }, [tab]);
   const adminCount = users.filter(u => u.role === "admin").length;
   async function handleDelete(u) {
     if (u.username === currentUser.username) { showAlert("Bạn không thể xóa tài khoản đang đăng nhập."); return; }

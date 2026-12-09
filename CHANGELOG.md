@@ -1,3 +1,10 @@
+# v82.1 · Quản trị: giao diện mới, tối ưu điện thoại
+- Tài khoản & phân quyền: bỏ bảng (bị ép cột trên điện thoại làm tên rớt từng chữ), thay bằng danh sách thẻ có ảnh đại diện chữ cái, vai trò màu, nút sửa/xóa 42px; bộ lọc theo vai trò (Admin / Quản đốc / Tổ trưởng / Nhân viên / Đã khóa) kèm số lượng.
+- Nhật ký: dạng thẻ trên điện thoại, lưới trên máy tính. Thẻ trạng thái 2×2 trên điện thoại. Thanh tab dính đầu trang, tự cuộn tới tab đang chọn.
+- Biểu mẫu tài khoản: chọn vai trò bằng thẻ có mô tả, nút hiện/ẩn mật khẩu, ô nhập 16px (iOS không tự phóng to), nút Hủy/Lưu cùng hàng.
+- Đơn đã xóa, Dữ liệu & đồng bộ: nút bấm rộng đủ ngón tay, bố cục dọc trên điện thoại.
+- Không đổi nghiệp vụ, dữ liệu, quyền. Nâng `?v=82.1` và cache `mes-v82-1-admin-mobile-ui`.
+
 # v81 · Nhiều máy / nhiều mã hàng: Kéo tinh · Kéo siêu tinh · Ủ nhiệt
 - **Kéo tinh & Kéo siêu tinh — một mã hàng → nhiều máy chạy song song.** Hộp thoại "Phân máy" chọn nhiều máy cùng lúc, chia đều (`amgSplitEven`, tổng luôn khớp tuyệt đối) hoặc nhập tay từng máy; một giao dịch `amgFlowAssignMulti` tạo mỗi máy một lệnh `productionRuns` ID riêng (mã hàng/đơn KHÔNG phải khóa), không báo trùng mã, không tạo đơn mới. Bảng máy của công đoạn (`StageMachinesModal`): phân công · thực tế · còn lại theo KH máy · trạng thái · giờ bắt đầu/kết thúc · người vận hành · ô nhập sản lượng riêng từng máy; thêm máy, bỏ máy chưa chạy (hủy lệnh chưa có sản lượng), điều chỉnh sản lượng chưa thực hiện (`amgFlowUpdateRun`: lý do + lịch sử trước/sau + chống ghi đè theo phiên bản).
 - **Sản lượng thực tế ĐƯỢC PHÉP vượt số lượng đặt hàng.** Bỏ trần cứng 150% (`AMG_OVER_HARD`) trong `amgValidateOutput`; vượt đơn chỉ là cảnh báo màu cam kèm số kg vượt (cần xác nhận, không chặn, không cắt, không đánh NG). Lượt ghi lưu `orderQtyAtEntry` + `overOrderAfter`. Công thức: thực tế = order.stages[công đoạn].done (nguồn duy nhất, không cộng lại từ lệnh → không nhân đôi); vượt đơn = MAX(0, thực tế − đặt); còn lại KH máy = MAX(0, phân công − thực tế). Vẫn giữ: số âm/không hợp lệ bị chặn; quy tắc công đoạn sau không vượt công đoạn trước >1%; kiểm soát bàn giao gối đầu (v75) — đây là ràng buộc giữa hai công đoạn, không phải theo số lượng đặt.
@@ -45,6 +52,7 @@
 - Tổng quan thiết kế lại (banner logo/đồng bộ/làm mới, KPI, bảng công đoạn ⇄ thẻ, dashboard máy móc có biểu đồ, đơn hàng cần chú ý ⇄ thẻ) bằng container query.
 - Design System chung trong ui/globalstyle.js; Sidebar tự thu gọn 861–1279px; bảng → thẻ có nhãn trên điện thoại; hộp thoại toàn màn hình trên điện thoại.
 - Bộ kiểm thử trình duyệt thật: docs/kiem-thu/responsive/.
+
 
 ## Chưa phát hành — Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)
 - Bỏ tab "Kiểm tra QA/QC & NG" khỏi menu/tìm kiếm/phân quyền; liên kết cũ tự chuyển sang "Chất lượng & phế liệu". Dữ liệu chất lượng/NG/kiểm tra giữ nguyên, không xóa.
