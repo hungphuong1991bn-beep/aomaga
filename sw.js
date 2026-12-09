@@ -1,9 +1,9 @@
-/* Service Worker v80 (nền v67).
+/* Service Worker v82 (nền v67).
    - Mã/thư viện có tham số phiên bản (?v=...): CACHE TRƯỚC (đổi phiên bản là đổi URL nên không bao giờ dùng nhầm bản cũ) → lần mở thứ hai trở đi gần như không cần mạng để khởi động.
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
    LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
-const V = 'mes-1.1.85-30f99d6';
+const V = 'mes-1.1.86-20934b1';
 const NAV_TIMEOUT_MS = 3500;
 const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/ // v64: thư viện đã host cùng site trong vendor/ (xem APP)
 const APP = [
@@ -24,6 +24,7 @@ const APP = [
   './core/security.js',
   './core/validate.js',
   './data/annealdata.js',
+  './data/annealmigrate.js',
   './data/defaults.js',
   './data/downtimedata.js',
   './data/flowdata.js',
@@ -73,6 +74,7 @@ const APP = [
   './modules/orders/orderdetail.js',
   './modules/orders/orders.js',
   './modules/orders/ordersboard.js',
+  './modules/plan/anneal_machines.js',
   './modules/plan/command_center.js',
   './modules/plan/multimachine_ui.js',
   './modules/plan/pipeline.js',
@@ -88,10 +90,10 @@ const APP = [
   './modules/records/trace.js',
   './modules/reports/reports.js',
   './modules/reports/reports_plus.js',
-  './native/native-bridge.js?v=1.1.85-30f99d6',
-  './native/ota-android.js?v=1.1.85-30f99d6',
-  './native/ota-config.js?v=1.1.85-30f99d6',
-  './native/ota-core.js?v=1.1.85-30f99d6',
+  './native/native-bridge.js?v=1.1.86-20934b1',
+  './native/ota-android.js?v=1.1.86-20934b1',
+  './native/ota-config.js?v=1.1.86-20934b1',
+  './native/ota-core.js?v=1.1.86-20934b1',
   './ui/components.js',
   './ui/dialog.js',
   './ui/globalstyle.js',
