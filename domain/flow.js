@@ -7,6 +7,11 @@
    Tên khách hàng, quy cách, mã liệu... luôn được đọc lại từ orders tại thời điểm hiển thị. */
 
 const AMG_RUN_OPEN = ["assigned", "running", "paused"];
+// v82: công đoạn mà MỘT MÁY được giữ NHIỀU lệnh mở cùng lúc (mỗi lệnh = một đơn hàng, trạng thái/thời gian/sản lượng độc lập).
+// Hiện là Ủ nhiệt. Các công đoạn khác giữ nguyên quy tắc "một máy – một lệnh mở".
+const AMG_MULTI_RUN_STAGES = ["u_nhiet"];
+const AMG_ANNEAL_STAGE = "u_nhiet";
+function amgIsMultiRunStage(stageKey) { return AMG_MULTI_RUN_STAGES.indexOf(stageKey) > -1; }
 const AMG_PRIORITY_KEYS = ["urgent", "high", "normal", "low"];
 const AMG_DUE_SOON_DAYS = 3;       // "Sắp giao": còn từ 0 đến 3 ngày
 const AMG_STAGE_SHORT_TOL = 0.995; // dưới 99,5% số lượng đặt → hoàn thành công đoạn phải ghi lý do
@@ -161,30 +166,26 @@ function amgSortRunsDesc(list) {
 
 /* ---------- Khả năng nhận lệnh của máy ---------- */
 // Trả về { ok, reason, warn } — chỉ chặn máy hỏng/bảo trì, máy không đúng công đoạn, máy đã có lệnh mở.
+// v82: máy thuộc công đoạn nhiều lệnh (Ủ nhiệt) KHÔNG bị chặn bởi lệnh đang mở — nhận thêm đơn bất kỳ lúc nào, openCount cho biết số lệnh đang giữ.
 function amgMachineAssignable(machine, stageKey, runs) {
   if (!machine) return { ok: false, reason: "Không tìm thấy máy" };
   if (amgMachineStage(machine) !== stageKey) return { ok: false, reason: `Máy ${machine.id} không thuộc công đoạn ${amgStageLabel(stageKey)}` };
   if (machine.status === "broken") return { ok: false, reason: `Máy ${machine.id} đang HỎNG/DỪNG — không nhận lệnh mới` };
   if (machine.status === "maintenance") return { ok: false, reason: `Máy ${machine.id} đang BẢO TRÌ — không nhận lệnh mới` };
+  if (amgIsMultiRunStage(stageKey)) {
+    const n = amgOpenRunsOfMachine(runs, machine.id).length;
+    return { ok: true, multi: true, openCount: n, warn: machine.status === "unknown" ? "Máy chưa được xác nhận trạng thái" : "" };
+  }
   const open = amgOpenRunOfMachine(runs, machine.id);
   if (open) return { ok: false, reason: `Máy ${machine.id} đang giữ lệnh ${open.id} (${amgRunStatusMeta(open.productionStatus).label}). Kết thúc lệnh này trước khi phân lệnh mới`, run: open };
-  // v81: máy Ủ nhiệt đang giữ MỘT MẺ (nhiều mã) thì không nhận lệnh đơn lẻ
-  const bt = typeof amgAnnLiveBatchOf === "function" ? amgAnnLiveBatchOf(window.__AMG_BATCHES_LIVE, machine.id) : null;
-  if (bt) return { ok: false, reason: `Máy ${machine.id} đang ủ mẻ ${bt.code || bt.id} (${(bt.items || []).length} mã). Kết thúc mẻ trước khi phân lệnh mới` };
   return { ok: true, warn: machine.status === "unknown" ? "Máy chưa được xác nhận trạng thái" : "" };
 }
-// Trạng thái thẻ máy
+// Trạng thái thẻ máy. Máy nhiều lệnh: "đang chạy" nếu BẤT KỲ lệnh nào đang chạy (amgOpenRunOfMachine đã xếp chạy > dừng > chờ).
 function amgMachineCardState(machine, runs) {
   if (machine.status === "broken") return "broken";
   if (machine.status === "maintenance") return "maintenance";
   const open = amgOpenRunOfMachine(runs, machine.id);
-  if (!open) {
-    // v81: máy Ủ nhiệt có mẻ → hiển thị theo trạng thái mẻ (mẻ chưa bắt đầu = đã phân máy)
-    const bt = typeof amgAnnOpenBatchOf === "function" ? amgAnnOpenBatchOf(window.__AMG_BATCHES_LIVE, machine.id) : null;
-    if (bt && bt.status === "running") return (bt.pauses || []).some(p => !p.cancelled && !p.resumedAt) ? "paused" : "running";
-    if (bt && bt.status === "pending") return "assigned";
-    return "idle";
-  }
+  if (!open) return "idle";
   if (open.productionStatus === "running") return "running";
   if (open.productionStatus === "paused") return "paused";
   return "assigned"; // đã phân nhưng chưa bắt đầu chạy
@@ -361,9 +362,6 @@ function amgOrderCompletionState(order, runs) {
   const blockers = [];
   if (order.status === "completed") blockers.push("Đơn đã hoàn thành");
   if (open.length) blockers.push(`Còn lệnh sản xuất đang mở trên máy ${open.map(r => r.machineId).join(", ")} — kết thúc lệnh trước`);
-  // v81: đơn nằm trong mẻ ủ đang chờ/đang chạy thì chưa hoàn thành đơn được
-  const liveBt = (window.__AMG_BATCHES_LIVE || []).filter(b => b && (b.status === "pending" || b.status === "running") && (b.items || []).some(it => it.orderId === order.id));
-  if (liveBt.length) blockers.push(`Đơn đang nằm trong mẻ ủ ${liveBt.map(b => (b.code || b.id) + " (máy " + b.machineId + ")").join(", ")} — kết thúc hoặc hủy mẻ trước`);
   if (!legacy && !rd.allStages) blockers.push("Chưa hoàn thành công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
   const awaiting = order.status !== "completed" && ((!legacy && rd.allStages) || (legacy && amgLegacyDoneCandidate(order)));
   return { rd, legacy, open, blockers, canConfirm: blockers.length === 0, short: !rd.qtyMet, awaiting };
@@ -535,6 +533,12 @@ function amgRunIssues(rawRuns, orders, machines) {
   const byMachine = {}; open.forEach(r => { (byMachine[r.machineId] = byMachine[r.machineId] || []).push(r); });
   Object.keys(byMachine).forEach(mid => {
     const list = amgSortOpenRuns(byMachine[mid]);
+    if (list.every(r => amgIsMultiRunStage(r.stageKey))) { // v82: máy Ủ nhiệt giữ nhiều lệnh (mỗi đơn một lệnh) — chỉ báo khi CÙNG đơn bị phân trùng
+      const keyOf = r => r.orderId + "|" + r.stageKey;
+      const dupL = list.filter((r, i) => list.findIndex(x => keyOf(x) === keyOf(r)) !== i);
+      if (dupL.length) push("duplicate_run", "error", dupL[0], `Lệnh trùng: máy ${mid} đang giữ ${dupL.length + 1} lệnh cùng đơn ${amgOrderLabelById(dupL[0].orderId)} (${list.filter(r => keyOf(r) === keyOf(dupL[0])).map(r => r.id).join(", ")}). Giữ một lệnh, kết thúc hoặc hủy các lệnh còn lại.`, "keep-one");
+      return;
+    }
     if (list.length > 1) {
       const keyOf = r => r.orderId + "|" + r.stageKey;
       const dup = list.some((r, i) => list.findIndex(x => keyOf(x) === keyOf(r)) !== i);
@@ -545,7 +549,7 @@ function amgRunIssues(rawRuns, orders, machines) {
     if (m && keep && m.activeRunId !== keep.id) push("lock_missing", "warn", keep, `Khóa máy ${mid} chưa trỏ đúng lệnh đang mở ${keep.id} (đang là ${m.activeRunId || "trống"}). Đồng bộ lại khóa để chặn phân trùng.`, "relock");
   });
   (machines || []).forEach(m => {
-    if (!m.activeRunId) return;
+    if (!m.activeRunId || amgIsMultiRunStage(amgMachineStage(m))) return; // v82: máy nhiều lệnh không dùng khóa activeRunId
     const cur = runs.find(r => r.id === m.activeRunId);
     if (!amgIsOpenRun(cur)) push("lock_stale", "warn", { id: m.activeRunId, machineId: m.id }, `Máy ${m.id} đang bị khóa bởi lệnh ${m.activeRunId} ${cur ? "đã " + amgRunStatusMeta(cur.productionStatus).label.toLowerCase() : "không tồn tại"} — máy sẽ không nhận lệnh mới. Giải phóng khóa.`, "relock");
   });

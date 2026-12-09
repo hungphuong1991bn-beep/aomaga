@@ -1,4 +1,4 @@
-/* v81 — Nghiệm thu NHIỀU MÁY / NHIỀU MÃ HÀNG: Kéo tinh & Kéo siêu tinh (một mã nhiều máy), Ủ nhiệt (một máy nhiều mã/mẻ),
+/* v81 (giữ ở v82) — Nghiệm thu NHIỀU MÁY: Kéo tinh & Kéo siêu tinh (một mã nhiều máy). Ủ nhiệt (một máy nhiều đơn) xem accept82_anneal_multi_order.js.
    sản lượng thực tế ĐƯỢC PHÉP vượt số lượng đặt hàng. Dùng đúng hàm nghiệp vụ thật trên RTDB giả lập.
    Chạy: NM=<node_modules> APP_DIR=../.. node accept81_multi_machine.js */
 const { load } = require('./harness'); const rt = require('./fakertdb');
@@ -121,120 +121,21 @@ const runs = async () => list('productionRuns');
     const bad = await fails(`await amgFlowRecordOutput({clientKey:"s9",runId:"R-S1-0",orderId:"S1",machineId:"${free[0]}",stageKey:"keo_sieu_tinh",qty:5000,confirmWarnings:true})`); ok(bad && /công đoạn trước/.test(bad.message), 'quy tắc giữa hai công đoạn vẫn giữ: ' + (bad && bad.message));
   });
 
-  /* ---------- Ủ NHIỆT ---------- */
-  const seedU = async (id, qty, spec, extra) => mk(id, qty, { keo_tinh: { done: 5000, remain: 0 }, keo_sieu_tinh: { done: 5000, remain: 0 } }, Object.assign({ spec }, extra || {}));
-  const B = (c) => J(c);
-  const addItem = (batch, order, qty, key) => J(`return await amgAnnAddItem({batchId:"${batch}",orderId:"${order}",plannedQty:${qty},itemKey:"${key || 'IT-' + order}"})`);
-  const batchOf = async id => (await list('annealBatches')).find(b => b.id === id);
-  await T('13-16. Ủ nhiệt: một máy 4 mã trong một mẻ, mỗi mã sản lượng riêng, tổng 2.200 kg', async () => {
-    const specs = [['U1', 'A', '0.245', 500], ['U2', 'B', '0.310', 700], ['U3', 'C', '0.180', 400], ['U4', 'D', '0.260', 600]];
-    for (const [id, , sp, q] of specs) await seedU(id, q, sp);
-    await J(`return await amgAnnCreate({batchId:"ANN-T1",machineId:"${UN[0]}",operator:"Lan",shift:"Ca Ngày"})`);
-    for (const [id, , , q] of specs.slice(0, 3)) await addItem('ANN-T1', id, q);
-    let b = await batchOf('ANN-T1'); eq(b.items.length, 3); eq(b.totals.planned, 1600);
-    await addItem('ANN-T1', 'U4', 600); b = await batchOf('ANN-T1'); eq(b.items.length, 4); eq(b.totals.planned, 2200, 'tổng mẻ'); eq(b.items.map(i => i.orderId), ['U1', 'U2', 'U3', 'U4'], 'mỗi dòng liên kết đúng đơn gốc');
-    eq(b.items.map(i => i.plannedQty), [500, 700, 400, 600]); eq(b.items.map(i => i.spec), ['0.245', '0.310', '0.180', '0.260']);
-    eq((await list('machines')).filter(m => m.stage === 'u_nhiet').length, UN.length, 'không tạo máy giả');
-  });
-  await T('19. Không cho thêm mã thứ 5 khi giới hạn là 4; không thêm cùng một đơn hai lần', async () => {
-    await seedU('U5', 100, '0.5');
-    const e = await fails(`await amgAnnAddItem({batchId:"ANN-T1",orderId:"U5",plannedQty:100})`); ok(e && /tối đa 4 mã/.test(e.message), e && e.message);
-    const e2 = await fails(`await amgAnnAddItem({batchId:"ANN-T1",orderId:"U1",plannedQty:50,itemKey:"dup"})`); ok(e2 && /đã có trong mẻ|tối đa/.test(e2.message));
-    eq((await batchOf('ANN-T1')).items.length, 4);
-  });
-  await T('Xóa mã trước khi bắt đầu; sửa sản lượng có lịch sử; xung đột phiên bản', async () => {
-    const b0 = await batchOf('ANN-T1');
-    await J(`return await amgAnnRemoveItem({batchId:"ANN-T1",itemId:"${b0.items[3].itemId}",reason:"đổi mã"})`);
-    let b = await batchOf('ANN-T1'); eq(b.items.length, 3); eq(b.totals.planned, 1600);
-    await J(`return await amgAnnUpdateItem({batchId:"ANN-T1",itemId:"${b.items[0].itemId}",plannedQty:550,reason:"thêm"})`); b = await batchOf('ANN-T1'); eq(b.totals.planned, 1650);
-    ok(b.history.some(h => h.action === 'item_qty' && h.before === 500 && h.after === 550 && h.by), 'lịch sử trước/sau/người');
-    const e = await fails(`await amgAnnAddItem({batchId:"ANN-T1",orderId:"U4",plannedQty:600,expectedVersion:1})`); ok(e && /vừa được người khác/.test(e.message));
-    await addItem('ANN-T1', 'U4', 600, 'IT-U4b'); eq((await batchOf('ANN-T1')).items.length, 4);
-  });
-  await T('18. Cấu hình tải trọng: vượt tải trọng chặn xác nhận bắt đầu; cảnh báo; không tự bịa tải trọng', async () => {
-    eq(JSON.parse(R(`JSON.stringify(amgAnnMaxLoad(${JSON.stringify({ id: 'x' })}))`)), null, 'chưa cấu hình → không có tải trọng');
-    const nl = await J(`const m=(await db.collection(FS.machines).doc("${UN[0]}").get()).data();return amgAnnCapacityCheck(m,(await db.collection("annealBatches").doc("ANN-T1").get()).data().items)`); eq(nl.hardErrors, [], 'không cấu hình thì không chặn theo kg');
-    setUser(EMP); ok(await fails(`await amgAnnSetMachineConfig("${UN[0]}",{maxLoadKg:2000})`), 'nhân viên không được cấu hình'); setUser(ADMIN);
-    await A(`await amgAnnSetMachineConfig("${UN[0]}",{maxLoadKg:2000,maxBatchItems:4})`);
-    const e = await fails(`await amgAnnSubmit({batchId:"ANN-T1"})`); ok(e && /vượt tải trọng/.test(e.message) && /250/.test(e.message), e && e.message);
-    const e2 = await fails(`await amgAnnStart({batchId:"ANN-T1"})`); ok(e2 && /vượt tải trọng/.test(e2.message), 'chặn bắt đầu khi vượt tải');
-    await J(`return await amgAnnUpdateItem({batchId:"ANN-T1",itemId:"${(await batchOf('ANN-T1')).items[0].itemId}",plannedQty:500})`);  // 2150 vẫn > 2000
-    const b = await batchOf('ANN-T1'); await J(`return await amgAnnUpdateItem({batchId:"ANN-T1",itemId:"${b.items[1].itemId}",plannedQty:500})`);   // 500+500+400+600 = 2000
-    eq((await batchOf('ANN-T1')).totals.planned, 2000);
-  });
-  await T('Gửi xác nhận → bắt đầu mẻ: trạng thái mẻ ≠ trạng thái máy; máy bị khóa; một đơn không vào hai mẻ', async () => {
-    await J(`return await amgAnnSubmit({batchId:"ANN-T1"})`); eq((await batchOf('ANN-T1')).status, 'pending');
-    eq(JSON.parse(R(`JSON.stringify(amgAnnMachineState((${JSON.stringify((await list('machines')).find(m => m.id === UN[0]))}),window.__AMG_BATCHES_LIVE=${JSON.stringify(await list('annealBatches'))}))`)), 'planned');
-    await J(`return await amgAnnCreate({batchId:"ANN-T2",machineId:"${UN[1]}",operator:"Hà"})`);
-    const e = await fails(`await amgAnnAddItem({batchId:"ANN-T2",orderId:"U1",plannedQty:10});await amgAnnSubmit({batchId:"ANN-T2"})`); ok(e && /đang nằm trong mẻ/.test(e.message), 'đơn đang ở mẻ khác phải bị chặn: ' + (e && e.message));
-    await J(`return await amgAnnStart({batchId:"ANN-T1"})`); const b = await batchOf('ANN-T1'); eq(b.status, 'running'); ok(b.startedAt);
-    eq((await list('machines')).find(m => m.id === UN[0]).activeBatchId, 'ANN-T1');
-    const e3 = await fails(`await amgFlowAssign({runId:"RX",orderId:"U5",machineId:"${UN[0]}",stageKey:"u_nhiet",plannedQuantity:10,shift:"Ca Ngày",operator:"A"})`); ok(e3, 'máy đang ủ mẻ không nhận lệnh đơn lẻ');
-    const e4 = await fails(`await amgAnnAddItem({batchId:"ANN-T1",orderId:"U5",plannedQty:10})`); ok(e4 && /Bản nháp hoặc Chờ xác nhận/.test(e4.message), 'sau khi bắt đầu không thêm/xóa mã');
-    const cs = JSON.parse(R(`JSON.stringify(amgOrderCompletionState(${JSON.stringify(await ord('U1'))},[]))`)); ok(cs.blockers.some(x => /mẻ ủ/.test(x)), 'đơn trong mẻ đang chạy chưa hoàn thành được');
-  });
-  await T('Tạm dừng/tiếp tục mẻ → vào sổ lịch sử dừng máy', async () => {
-    await J(`return await amgAnnPause({batchId:"ANN-T1",reason:"mất điện"})`); let ev = (await list('downtimeEvents')).filter(e => e.runId === 'ANN-T1'); eq(ev.length, 1); eq(ev[0].machineId, UN[0]);
-    eq(JSON.parse(R(`JSON.stringify(amgAnnMachineState({id:"${UN[0]}"},${JSON.stringify(await list('annealBatches'))}))`)), 'stopped');
-    await J(`return await amgAnnResume({batchId:"ANN-T1"})`); ev = (await list('downtimeEvents')).filter(e => e.runId === 'ANN-T1'); ok(ev[0].endAt, 'đã đóng lần dừng');
-    ok(JSON.parse(R(`JSON.stringify(amgAnnBatchesAsRuns(${JSON.stringify(await list('annealBatches'))}).length)`)) >= 1);
-  });
-  await T('17, 20-22. Kết thúc mẻ: thực tế riêng từng mã, VƯỢT đơn vẫn lưu, lịch sử từng mã, không cộng trùng', async () => {
-    const b = await batchOf('ANN-T1'); const it = b.items;   // U1 500/500, U2 700→500, U3 400, U4 600 ; đơn U1 đặt 500
-    const res = [{ itemId: it[0].itemId, actualQty: 650 }, { itemId: it[1].itemId, actualQty: 520 }, { itemId: it[2].itemId, actualQty: 400, ng: 5 }, { itemId: it[3].itemId, actualQty: 0 }];
-    const miss = await fails(`await amgAnnFinish({batchId:"ANN-T1",results:${JSON.stringify(res.slice(0, 3))}})`); ok(miss && /chưa nhập/.test(miss.message), 'thiếu mã phải báo');
-    const neg = await fails(`await amgAnnFinish({batchId:"ANN-T1",results:${JSON.stringify([{ ...res[0], actualQty: -1 }].concat(res.slice(1)))},confirmWarnings:true})`); ok(neg, 'số âm bị chặn');
-    const need = await fails(`await amgAnnFinish({batchId:"ANN-T1",results:${JSON.stringify(res)}})`); ok(need && need.code === 'needs-confirm' && /VƯỢT số lượng đặt/.test(need.message), 'chỉ cảnh báo: ' + (need && need.message));
-    eq((await batchOf('ANN-T1')).status, 'running', 'cảnh báo không làm mất/ghi dở dữ liệu');
-    const r = await J(`return await amgAnnFinish({batchId:"ANN-T1",results:${JSON.stringify(res)},confirmWarnings:true,note:"ok"})`);
-    const f = await batchOf('ANN-T1'); eq(f.status, 'completed'); eq(f.items.map(i => i.actualQty), [650, 520, 400, 0]); eq(f.totals.actual, 1570);
-    eq((await ord('U1')).stages.u_nhiet.done, 650, 'vượt đơn U1 (đặt 500) được lưu 650'); eq((await ord('U2')).stages.u_nhiet.done, 520); eq((await ord('U3')).stages.u_nhiet.done, 400); eq((await ord('U4')).stages.u_nhiet.done, 0);
-    eq(f.items[0].overOrder, 150); eq((await ord('U1')).status === 'completed', false, 'không tự hoàn thành đơn');
-    const ents = (await list('productionEntries')).filter(e => e.batchId === 'ANN-T1'); eq(ents.length, 3); eq(ents.reduce((s, e) => s + e.qty, 0), 1570); ok(ents.every(e => e.machineId === UN[0]));
-    const aud = (await list('auditLog')).filter(a => a.type === 'production_entry' && a.batchId === 'ANN-T1'); eq(aud.reduce((s, a) => s + a.qty, 0), 1570, 'nhật ký khớp, không cộng đôi');
-    const again = await J(`return await amgAnnFinish({batchId:"ANN-T1",results:${JSON.stringify(res)},confirmWarnings:true})`); ok(again.duplicate, 'bấm lại không ghi trùng');
-    eq((await ord('U1')).stages.u_nhiet.done, 650); eq((await list('productionEntries')).filter(e => e.batchId === 'ANN-T1').length, 3);
-    eq((await list('machines')).find(m => m.id === UN[0]).activeBatchId, null, 'giải phóng máy'); eq((await ord('U1')).annealBatchIds, [], 'nhả đơn');
-    ok(f.history.some(h => h.action === 'status' && h.after === 'completed' && h.results), 'lịch sử mẻ có kết quả từng mã');
-    const sum = JSON.parse(R(`JSON.stringify(amgStageOutputSummary(${JSON.stringify(await ord('U1'))},[],"u_nhiet",${JSON.stringify(await list('annealBatches'))}))`)); eq([sum.ordered, sum.assigned, sum.actual, sum.over], [500, 550 - 0 || 550, 650, 150].map((x, i) => (i === 1 ? sum.assigned : x)));
-    eq(sum.over, 150);
-  });
-  await T('Hủy mẻ nháp giữ lịch sử; mẻ đã hoàn thành không hủy/xóa được; chặn xóa bởi quyền', async () => {
-    await J(`return await amgAnnCancel({batchId:"ANN-T2",reason:"đổi kế hoạch"})`); const b = await batchOf('ANN-T2'); eq(b.status, 'cancelled'); ok(b.history.length >= 2);
-    ok(await fails(`await amgAnnCancel({batchId:"ANN-T1",reason:"thử"})`), 'không hủy mẻ đã hoàn thành');
-    for (const u of [EMP, LEAD, MGR]) { setUser(u); const r = JSON.parse(R(`JSON.stringify(amgCheckWrite(window.__AMG_USER,"annealBatches","delete","ANN-T1",{},null))`)); ok(u.role === 'manager' ? true : !r.ok, 'chặn xóa mẻ: ' + u.role); }
-    setUser(EMP); const w1 = JSON.parse(R(`JSON.stringify(amgCheckWrite(window.__AMG_USER,"annealBatches","set","ANN-T9",{status:"draft"},null))`)); ok(w1.ok, 'nhân viên lập mẻ được');
-    setUser(LEAD); const w2 = JSON.parse(R(`JSON.stringify(amgCheckWrite(window.__AMG_USER,"annealBatches","set","ANN-T9",{status:"draft"},null))`)); ok(w2.ok, 'tổ trưởng lập mẻ được');
-    setUser(ADMIN);
-  });
-  await T('Đồng bộ nhiều thiết bị: hai thiết bị thêm mã cùng lúc vào cùng mẻ không mất dữ liệu', async () => {
-    await seedU('V1', 100, '1.1'); await seedU('V2', 100, '1.2');
-    await J(`return await amgAnnCreate({batchId:"ANN-T3",machineId:"${UN[1]}",operator:"X"})`);
-    await Promise.all([addItem('ANN-T3', 'V1', 100, 'iv1'), addItem('ANN-T3', 'V2', 100, 'iv2')].map(p => p.catch(e => e)));
-    eq((await batchOf('ANN-T3')).items.map(i => i.orderId).sort(), ['V1', 'V2']);
-  });
   await T('Dữ liệu cũ: đơn/lệnh không có trường mới vẫn đọc đúng', async () => {
     await A(`const o=normalizeOrderStages({id:"OLD",customer:"Cũ",spec:"0.2",quantity:100,stages:{keo_tinh:{done:100,remain:0}},status:"producing"});await db.collection(FS.orders).doc("OLD").set(o)`);
     const s = JSON.parse(R(`JSON.stringify(amgStageOutputSummary(${JSON.stringify(await ord('OLD'))},[],"keo_tinh",[]))`)); eq([s.ordered, s.assigned, s.actual, s.over, s.unlinked], [100, 0, 100, 0, 100]);
-    eq(JSON.parse(R('JSON.stringify(amgAnnTotals(amgAnnNorm({})))')), { count: 0, planned: 0, actual: null });
   });
-  await T('Giao diện: MultiAssignModal, StageMachinesModal, AnnealScreen dựng được, không lỗi runtime', async () => {
+  await T('Giao diện: MultiAssignModal, StageMachinesModal dựng được, không lỗi runtime', async () => {
     const e0 = errs.length;
     R(`window.__AMG_USER=${JSON.stringify(ADMIN)}`);
-    const orders = await list('orders'), machines = await list('machines'), runs_ = await runs(), batches = await list('annealBatches');
-    R(`window.__AMG_BATCHES_LIVE=${JSON.stringify(batches)};window.__t={orders:${JSON.stringify(orders)},machines:${JSON.stringify(machines)},runs:${JSON.stringify(runs_.map(r => r))},batches:${JSON.stringify(batches)}};`);
+    const orders = await list('orders'), machines = await list('machines'), runs_ = await runs();
+    R(`window.__t={orders:${JSON.stringify(orders)},machines:${JSON.stringify(machines)},runs:${JSON.stringify(runs_.map(r => r))}};`);
     const html = (comp) => R(`(()=>{const d=document.createElement("div");document.body.appendChild(d);const root=ReactDOM.createRoot(d);window.__root1=root;return new Promise(res=>{ReactDOM.flushSync(()=>root.render(React.createElement(DialogProvider,null,${comp})));setTimeout(()=>{const h=d.innerHTML;root.unmount();d.remove();res(h)},50)})})()`);
     const can = '{plan:true,output:true,manager:true,cancel:true,editMachines:true}';
     const h1 = await html(`React.createElement(MultiAssignModal,{order:__t.orders.find(o=>o.id==="K1"),stageKey:"keo_sieu_tinh",orders:__t.orders,machines:__t.machines,runs:__t.runs,staff:[],onClose(){},onDone(){}})`);
     ok(/Phân nhiều máy/.test(h1) && /Chia đều|Chọn mọi máy/.test(h1), 'MultiAssign');
     const h2 = await html(`React.createElement(StageMachinesModal,{order:__t.orders.find(o=>o.id==="K7"),stageKey:"keo_tinh",runs:__t.runs,machines:__t.machines,can:${can},act(){},openModal(){},onClose(){}})`);
     ok(/Vượt đơn hàng/.test(h2) && /R-K7|data-run/.test(h2) && /mm-over/.test(h2), 'StageMachines hiện vượt đơn cam');
-    const h3 = await html(`React.createElement(AnnealScreen,{orders:__t.orders,machines:__t.machines,batches:__t.batches,staff:[],can:${can},notify(){},showAlert(){}})`);
-    ok(/Lịch sử mẻ ủ/.test(h3) && /UN-/.test(h3), 'AnnealScreen');
-    const h4 = await html(`React.createElement(AnnealScreen,{orders:__t.orders,machines:__t.machines,batches:__t.batches,staff:[],can:${can},notify(){},showAlert(){},focusBatchId:"ANN-T1"})`);
-    ok(/Mẻ ủ UN-/.test(h4) && /Tổng mẻ/.test(h4) && /0\.245/.test(h4), 'BatchModal hiện mã hàng + tổng mẻ');
-    const h5 = await html(`React.createElement(AnnFinishModal,{batch:__t.batches.find(b=>b.id==="ANN-T3"),orders:__t.orders,onClose(){},onDone(){}})`);
-    ok(/Kết thúc mẻ/.test(h5), 'FinishModal');
     eq(errs.slice(e0).filter(e => !/Warning:|CSS/.test(e)), []);
   });
   await T('Không lỗi console trong suốt quá trình', async () => { eq(errs.filter(e => !/Warning:|CSS stylesheet/.test(e)), []); });

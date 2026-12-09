@@ -38,7 +38,10 @@ function amgComputeOpsLive({ orders, machines, runs, entries, extra, now }) {
     const timing = run ? amgRunTiming(run, nowMs, order) : null;
     const nextRuns = amgOpenRunsOfMachine(allRuns, m.id).filter(r => !run || r.id !== run.id); // v67: lệnh mở KHÁC của máy (tiếp theo) — tách bạch khỏi lệnh đang hiển thị
     const cat = state === "running" ? "run" : (state === "idle" || state === "assigned") ? "wait" : "stop";
-    return { machine: m, id: m.id, name: m.name || m.typeLabel || "", stageKey: amgMachineStage(m), state, cat, run, order, timing, nextRuns, groupKey: m.typeKey || amgMachineStage(m) || "khac" };
+    // v82: máy Ủ nhiệt giữ NHIỀU đơn cùng lúc — openRuns là TOÀN BỘ lệnh mở của máy (đã xếp chạy > dừng > chờ), không gộp/không mất; nextRuns không dùng cho máy này
+    const multi = amgIsMultiRunStage(amgMachineStage(m));
+    const openRuns = multi ? amgSortOpenRuns(amgOpenRunsOfMachine(allRuns, m.id)) : [];
+    return { machine: m, id: m.id, name: m.name || m.typeLabel || "", stageKey: amgMachineStage(m), state, cat, run, order, timing, nextRuns: multi ? [] : nextRuns, multi, openRuns, groupKey: m.typeKey || amgMachineStage(m) || "khac" };
   }).sort((a, b) => (AMG_OPS_STATE_ORDER[a.state] ?? 9) - (AMG_OPS_STATE_ORDER[b.state] ?? 9) || amgNaturalCmp(a.id, b.id));
   const count = s => cards.filter(c => c.state === s).length;
 

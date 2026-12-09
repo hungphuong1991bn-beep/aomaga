@@ -76,10 +76,13 @@ function amgCcMachineView(machine, runs, orders) {
   const oi = run ? amgRunOrderInfo(run, orders) : null;
   const order = oi && oi.order ? oi.order : null;
   const unit = run ? (run.unit || (order ? amgOrderUnit(order) : "kg")) : "kg";
-  const planned = run ? Number(run.plannedQuantity) || 0 : 0;
-  const produced = run ? Number(run.producedQuantity) || 0 : 0;
+  // v82: máy Ủ nhiệt giữ NHIỀU đơn — số liệu thẻ máy là TỔNG của mọi lệnh mở; danh sách từng đơn nằm ở openRuns
+  const multi = amgIsMultiRunStage(amgMachineStage(machine));
+  const openRuns = multi ? amgSortOpenRuns(amgOpenRunsOfMachine(runs, machine.id)) : [];
+  const planned = multi ? openRuns.reduce((s, r) => s + (Number(r.plannedQuantity) || 0), 0) : run ? Number(run.plannedQuantity) || 0 : 0;
+  const produced = multi ? openRuns.reduce((s, r) => s + (Number(r.producedQuantity) || 0), 0) : run ? Number(run.producedQuantity) || 0 : 0;
   return {
-    machine, state, run, oi, order, unit, planned, produced,
+    machine, state, run, oi, order, unit, planned, produced, multi, openRuns, orders,
     remain: run ? Math.max(0, Math.round((planned - produced) * 100) / 100) : 0,
     pct: run && planned > 0 ? Math.min(999, produced / planned * 100) : null,
     stageKey: run ? run.stageKey : null,
@@ -87,7 +90,7 @@ function amgCcMachineView(machine, runs, orders) {
     product: oi ? amgCcProductType(oi.spec) : "—",
     operator: run ? run.operator || "" : "", shift: run ? run.shift || "" : "",
     orderLabel: run ? (order ? amgOrderLabel(order) : (oi && (oi.customer || oi.spec) ? [oi.customer, oi.spec].filter(Boolean).join(" · ") : "Đơn đã xóa")) : "",
-    extraRuns: amgOpenRunsOfMachine(runs, machine.id).length - 1
+    extraRuns: multi ? 0 : amgOpenRunsOfMachine(runs, machine.id).length - 1
   };
 }
 
@@ -110,7 +113,7 @@ function amgCcSearch(q, machines, runs, orders) {
   const open = (runs || []).filter(amgIsOpenRun); // thẻ máy chỉ phụ thuộc lệnh đang mở → lọc một lần cho nhanh
   (machines || []).forEach(m => {
     const v = amgCcMachineView(m, open, orders);
-    const hay = amgCcNorm([m.id, m.typeLabel, m.note, v.customer, v.spec, v.oi && v.oi.materialCode, v.run && v.run.orderId, v.operator, v.run && v.run.team].join(" | "));
+    const hay = amgCcNorm([m.id, m.typeLabel, m.note, v.customer, v.spec, v.oi && v.oi.materialCode, v.run && v.run.orderId, v.operator, v.run && v.run.team].concat(v.multi ? v.openRuns.map(r => { const i = amgRunOrderInfo(r, orders); return [i.customer, i.spec, i.materialCode, r.orderId, r.operator].join(" "); }) : []).join(" | "));
     const idc = amgCcNorm(m.id).replace(/[^a-z0-9]/g, "");
     if (tokens.every((t, i) => hay.indexOf(t) > -1 || (tokCompact[i] && idc.indexOf(tokCompact[i]) > -1))) {
       out.machineIds.add(m.id); out.groupKeys.add(amgCcGroupKeyOf(m));
@@ -272,6 +275,13 @@ function amgCcActions(v, can, openModal, act) {
   const m = v.machine, run = v.run, down = m.status === "broken" || m.status === "maintenance";
   const out = [];
   const B = (label, props) => rkh(Button, Object.assign({ key: label, size: "sm" }, props), label);
+  if (v.multi) { // máy nhiều đơn: thao tác từng đơn nằm ở màn hình Máy ủ nhiệt
+    if (can.plan && !down) out.push(B("+ Thêm đơn", { variant: "primary", onClick: () => openModal({ kind: "assign", machineId: m.id, stageKey: AMG_ANNEAL_STAGE }) }));
+    if (v.openRuns.length > 0) out.push(B(`Quản lý ${v.openRuns.length} đơn`, { variant: can.plan && !down ? undefined : "primary", onClick: () => openModal({ kind: "anneal-open", machineId: m.id }) }));
+    out.push(B("Lịch sử", { variant: "ghost", onClick: () => openModal({ kind: "history", machineId: m.id }) }));
+    if (can.editMachines) out.push(B("Trạng thái máy", { variant: "ghost", onClick: () => openModal({ kind: "status", machineId: m.id }) }));
+    return out;
+  }
   if (run && can.output && run.productionStatus === "running" && !down) out.push(B("Ghi sản lượng", { variant: "primary", onClick: () => openModal({ kind: "output", runId: run.id }) }));
   if (run && can.plan && run.productionStatus === "assigned" && !down) out.push(B("Bắt đầu chạy", { variant: "primary", onClick: () => openModal({ kind: "start", runId: run.id }) }));
   if (run && can.plan && run.productionStatus === "running") out.push(B("Tạm dừng", { onClick: () => openModal({ kind: "pause", runId: run.id }) }));
@@ -317,10 +327,11 @@ function CcTile({ v, runs, can, openModal, act, hit, onJourney }) {
     rkh("div", { className: "cc-tile-body" },
       !run ? rkh("div", { className: "cc-tile-empty" }, down ? (v.state === "broken" ? "Máy hỏng — không nhận lệnh mới" : "Đang bảo trì — không nhận lệnh mới") : (amgMachineStage(m) ? "Chưa phân lệnh" : "Chưa gắn công đoạn trong hệ thống")) :
         rkh(React.Fragment, null,
+          v.multi ? rkh(AnnealRunLines, { runs: v.openRuns, orders: v.orders }) : rkh(React.Fragment, null,
           rkh("div", { className: "cc-tile-top" },
             rkh("button", { type: "button", className: "cc-link cc-tile-cust", title: v.orderLabel + " — bấm xem hành trình đơn", onClick: () => v.order && onJourney(v.order.id) }, v.customer || "—"),
             rkh("span", { className: "cc-chip", style: { color: stageC, borderColor: stageC, background: stageC + "1f" } }, amgStageLabel(run.stageKey))),
-          rkh("div", { className: "cc-tile-spec mes-mono", title: v.spec }, v.spec || "—", rkh("span", { className: "cc-tile-prod" }, " · " + v.product)),
+          rkh("div", { className: "cc-tile-spec mes-mono", title: v.spec }, v.spec || "—", rkh("span", { className: "cc-tile-prod" }, " · " + v.product))),
           rkh("div", { className: "cc-nums" },
             rkh("div", null, rkh("span", { className: "cc-nl" }, "Kế hoạch"), rkh("b", { className: "mes-mono" }, fmtNum(v.planned))),
             rkh("div", null, rkh("span", { className: "cc-nl" }, "Thực tế"), rkh("b", { className: "mes-mono" }, fmtNum(v.produced))),
@@ -344,7 +355,7 @@ function CcRow({ v, runs, can, openModal, act, hit, onJourney }) {
   return rkh("div", { className: "cc-row" + (hit ? " cc-hit" : ""), "data-machine": m.id, "data-state": v.state, style: { "--cc-c": meta.color } },
     rkh("div", { className: "cc-r-id" }, rkh("b", { className: "mes-mono" }, m.id), rkh("div", { className: "cc-r-sub" }, m.typeLabel)),
     rkh("div", null, rkh("span", { className: "amg-pill", style: { background: meta.color + "1f", color: meta.color } }, meta.label)),
-    rkh("div", { className: "cc-r-order" }, run ? rkh(React.Fragment, null,
+    rkh("div", { className: "cc-r-order" }, v.multi && v.openRuns.length > 0 ? rkh(AnnealRunLines, { runs: v.openRuns, orders: v.orders }) : run ? rkh(React.Fragment, null,
       rkh("button", { type: "button", className: "cc-link", title: v.orderLabel, onClick: () => v.order && onJourney(v.order.id) }, v.customer || "—"),
       rkh("div", { className: "cc-r-sub mes-mono", title: v.spec }, (v.spec || "—") + " · " + v.product),
       warns.length > 0 && rkh("div", { className: "cc-r-warn", title: warns.join("\n") }, "⚠ " + warns[0])) : rkh("span", { className: "cc-r-sub" }, warns[0] || (v.state === "idle" ? "Chưa phân lệnh" : meta.label))),

@@ -379,7 +379,7 @@ function OrdersPage({ orders, runs, entries, machines, auditLog, isAdmin, curren
       const stages = {}; STAGES.forEach(s => { stages[s.key] = { done: 0, remain: 0 }; });
       const id = uid("ORD"); // v54: không còn mã đơn nhập tay — id nội bộ tự sinh
       const now = new Date().toISOString();
-      await onAdd(normalizeOrderStages(Object.assign({ id, stages, finishedDone: 0, finishedShort: 0, handoverMode: true, createdAt: now, createdBy: currentUser.fullName || "" }, base)));
+      await onAdd(normalizeOrderStages(Object.assign({ id, stages, finishedDone: 0, finishedShort: 0, createdAt: now, createdBy: currentUser.fullName || "" }, base)));
       setQ(""); setFStatus("all");
     } else {
       await onUpdate(Object.assign({ id: modal.order.id }, base), base0 ? { baseEditor: amgOrderBaseFromEditor(base0.f, base0.routing, currentUser) } : undefined);

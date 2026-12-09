@@ -21,7 +21,7 @@ function amgActualOutput(auditLog, date, orderId, stageKey) {
 
 /* ---------------- ĐIỀU HÀNH ---------------- */
 function OpsPage({ extra, orders, machines, staff, auditLog, currentUser, runs, entries, onNavigateFocus }) {
-  const plans = extra.plans || [], hand = extra.handovers || [];
+  const plans = extra.plans || [];
   const [tv, setTv] = useState(false);
   const [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, []);
@@ -77,30 +77,6 @@ function OpsPage({ extra, orders, machines, staff, auditLog, currentUser, runs, 
     ].filter(Boolean)
   };
 
-  const handCfg = {
-    col: "handovers", mod: "dieuhanh", label: "Biên bản bàn giao ca", title: "Bàn giao ca", addLabel: "Lập biên bản bàn giao", exportName: "ban-giao-ca",
-    status: { cho_nhan: { label: "Chờ nhận ca", color: COLORS.amber }, da_nhan: { label: "Đã nhận ca", color: COLORS.green } },
-    searchKeys: ["id", "fromPerson", "toPerson", "issues"], defaultSort: { key: "date", dir: "desc" },
-    emptyTitle: "Chưa có biên bản bàn giao ca",
-    defaults: (c, u) => ({ date: today, shift: shift.key === "caDem" ? "dem" : "ngay", fromPerson: (u && u.fullName) || "", status: "cho_nhan" }),
-    fields: () => [
-      { key: "date", label: "Ngày", type: "date", required: true },
-      { key: "shift", label: "Ca bàn giao", type: "select", required: true, options: AMG_SHIFT_OPTS },
-      { key: "fromPerson", label: "Người giao ca", required: true, maxLen: 60 },
-      { key: "toPerson", label: "Người nhận ca", required: true, maxLen: 60 },
-      { key: "machineNote", label: "Tình trạng máy", type: "textarea", wide: true, maxLen: 500 },
-      { key: "wip", label: "Sản phẩm dở dang", type: "textarea", wide: true, maxLen: 500 },
-      { key: "issues", label: "Sự cố / tồn đọng", type: "textarea", wide: true, maxLen: 500 },
-      { key: "nextActions", label: "Việc cần làm ca sau", type: "textarea", wide: true, maxLen: 500 }
-    ],
-    columns: [
-      { key: "date", label: "Ngày", render: r => amgFmtDate(r.date), export: r => amgFmtDate(r.date) }, { key: "shift", label: "Ca", render: r => AMG_SHIFT_LABEL[r.shift] || "—", export: r => AMG_SHIFT_LABEL[r.shift] || "" },
-      { key: "fromPerson", label: "Giao" }, { key: "toPerson", label: "Nhận" }, { key: "issues", label: "Sự cố / tồn đọng" },
-      { key: "status", label: "Trạng thái", render: r => rkh(StatusPill, { map: { cho_nhan: { label: "Chờ nhận ca", color: COLORS.amber }, da_nhan: { label: "Đã nhận ca", color: COLORS.green } }, value: r.status }), export: r => r.status === "da_nhan" ? "Đã nhận ca" : "Chờ nhận ca" }
-    ],
-    kpis: rows => [{ label: "Biên bản hôm nay", value: rows.filter(r => r.date === today).length }, { label: "Chờ nhận ca", value: rows.filter(r => r.status === "cho_nhan").length, tone: rows.some(r => r.status === "cho_nhan") ? "warn" : "none" }],
-    transitions: h => h.status === "cho_nhan" ? [{ label: "Xác nhận đã nhận ca", to: "da_nhan", stamp: u => ({ receivedBy: (u && u.fullName) || "", receivedAt: new Date().toISOString() }) }] : []
-  };
 
   // ---- Màn hình theo dõi trực tiếp (dùng chung cho chế độ quản lý và chế độ TV) ----
   const live = () => {
@@ -130,11 +106,6 @@ function OpsPage({ extra, orders, machines, staff, auditLog, currentUser, runs, 
             : rkh("div", { style: { color: COLORS.textDim } }, "Chưa có kế hoạch cho hôm nay.")),
         rkh("div", { style: card }, h("Tiến độ theo công đoạn (nhập liệu hôm nay)"),
           stageToday.length ? stageToday.map(x => rkh("div", { key: x.s.key, style: { display: "flex", justifyContent: "space-between", padding: "4px 0" } }, rkh("span", null, x.s.label), rkh("b", null, x.qty.toLocaleString("vi-VN")))) : rkh("div", { style: { color: COLORS.textDim } }, "Chưa có sản lượng nhập hôm nay.")),
-        rkh("div", { style: card }, h("Bàn giao thành phẩm hôm nay (thực tế ↔ đã bàn giao ↔ chờ)"), (() => {
-          const tx = ((extra && extra.productionFinishedTransfers) || []).filter(t => t.date === today && t.status !== "huy");
-          const rows = STAGES.map(st => { const prod = amgActualOutput(auditLog, today, null, st.key); const mine = tx.filter(t => t.stageKey === st.key); const done = mine.filter(t => t.status === "da_xn").reduce((a, t) => a + (Number(t.kgOk) || 0) + (Number(t.kgNg) || 0), 0); const wait = mine.filter(t => t.status === "cho_xn").reduce((a, t) => a + (Number(t.kgOk) || 0) + (Number(t.kgNg) || 0), 0); return { st, prod, done, wait, pend: Math.max(0, prod - done - wait) }; }).filter(r => r.prod > 0 || r.done > 0 || r.wait > 0);
-          return rows.length ? rows.map(r => rkh("div", { key: r.st.key, style: { padding: "4px 0", borderBottom: `1px solid ${COLORS.border}` } }, rkh("div", { style: { fontWeight: 600 } }, r.st.label), rkh("div", { style: { color: COLORS.textDim, fontSize: 12 * big } }, `Thực tế ${fmtNum(r.prod)} · đã bàn giao ${fmtNum(r.done)} · chờ xác nhận ${fmtNum(r.wait)} · chưa lập phiếu ${fmtNum(r.pend)}`))) : rkh("div", { style: { color: COLORS.textDim } }, "Hôm nay chưa có sản lượng hoặc phiếu bàn giao.");
-        })()),
         rkh("div", { style: card }, h("Máy theo dõi"),
           rkh("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 } }, machines.map(m => { const st = MACHINE_STATUS[m.status] || MACHINE_STATUS.unknown; return rkh("span", { key: m.id, title: st.label, style: { fontSize: 11.5 * big, padding: "3px 8px", borderRadius: 6, background: st.color + "22", color: st.color, border: `1px solid ${st.color}55` } }, m.id); }))),
         rkh("div", { style: card }, h("Việc tiếp theo"),
@@ -147,14 +118,13 @@ function OpsPage({ extra, orders, machines, staff, auditLog, currentUser, runs, 
   if (tv) return board(true);
 
   return rkh(PageFrame, {
-    eyebrow: "Điều hành", title: "Trung tâm điều hành sản xuất", subtitle: "Kế hoạch ngày/tuần, ca, máy, tiến độ và bàn giao ca", icon: CalendarIcon,
-    guide: ["Tab “Giám sát sản xuất” là bảng điều khiển trực tiếp: KPI nhà máy, thẻ từng máy (đồng hồ chạy thực), đơn đang sản xuất, cảnh báo và thao tác nhanh. Tab “Kế hoạch ngày & nhật ký” giữ nội dung theo dõi cũ (ca, kế hoạch ngày, nhật ký).", "Bấm “Chế độ TV” để hiển thị toàn màn hình, chữ lớn, không có nút sửa – dùng cho màn hình xưởng.", "Kế hoạch: giao máy, đơn hàng, công đoạn và sản lượng; máy hỏng không giao được.", "Thực tế lấy tự động từ nhập liệu sản lượng – không cần nhập hai lần.", "Cuối ca lập biên bản bàn giao; ca sau bấm “Xác nhận đã nhận ca”."]
+    eyebrow: "Điều hành", title: "Trung tâm điều hành sản xuất", subtitle: "Kế hoạch ngày/tuần, ca, máy và tiến độ", icon: CalendarIcon,
+    guide: ["Tab “Giám sát sản xuất” là bảng điều khiển trực tiếp: KPI nhà máy, thẻ từng máy (đồng hồ chạy thực), đơn đang sản xuất, cảnh báo và thao tác nhanh. Tab “Kế hoạch ngày & nhật ký” giữ nội dung theo dõi cũ (ca, kế hoạch ngày, nhật ký).", "Bấm “Chế độ TV” để hiển thị toàn màn hình, chữ lớn, không có nút sửa – dùng cho màn hình xưởng.", "Kế hoạch: giao máy, đơn hàng, công đoạn và sản lượng; máy hỏng không giao được.", "Thực tế lấy tự động từ nhập liệu sản lượng – không cần nhập hai lần."]
   }, rkh(SectionTabs, {
     sections: [
       { key: "live", label: "Giám sát sản xuất", render: () => board(false) },
       { key: "daily", label: "Kế hoạch ngày & nhật ký", render: live },
-      { key: "plans", label: "Kế hoạch", render: () => rkh(RecordSection, { cfg: planCfg, rows: plans, user: currentUser, auditLog, ctx }) },
-      { key: "hand", label: "Bàn giao ca", render: () => rkh(RecordSection, { cfg: handCfg, rows: hand, user: currentUser, auditLog, ctx }) }
+      { key: "plans", label: "Kế hoạch", render: () => rkh(RecordSection, { cfg: planCfg, rows: plans, user: currentUser, auditLog, ctx }) }
     ]
   }));
 }

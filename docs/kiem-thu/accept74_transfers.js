@@ -62,16 +62,6 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
     ok(v({ orderId: '', purpose: '' }).purpose); eq(v({ orderId: '', purpose: 'Cấp chung kéo trung' }), {});
     eq(v({ kg: '1250,5' }), {}); // dấu phẩy thập phân
   });
-  await T('D3. Kiểm tra phiếu xuất: đạt + NG không vượt hoàn thành; bắt buộc đơn, công đoạn trong STAGES, khu vực nhận', async () => {
-    const v = o => JSON.parse(R(`JSON.stringify(amgTxValidateTransfer(${JSON.stringify(Object.assign(mkT(), o))}))`));
-    eq(v({}), {}); ok(v({ kgOk: 98, kgNg: 5 }).kgOk); ok(v({ orderId: '' }).orderId); ok(v({ stageKey: 'khong_co' }).stageKey); ok(v({ area: '' }).area); ok(v({ kgDone: 0 }).kgDone); ok(v({ kgOk: -1 }).kgOk);
-  });
-  await T('D4. Tổng hợp bàn giao: chỉ phiếu ĐÃ XÁC NHẬN, mỗi phiếu một lần; phiếu chờ/hủy không tính', async () => {
-    const H = JSON.parse(R(`JSON.stringify(amgTxHandoverByOrder([{id:"a",orderId:"X",stageKey:"keo_tinh",kgOk:10,kgNg:1,status:"da_xn",area:"kho_tp"},{id:"b",orderId:"X",stageKey:"keo_tinh",kgOk:5,status:"cho_xn"},{id:"c",orderId:"X",stageKey:"keo_tinh",kgOk:7,status:"huy"},{id:"d",orderId:"X",stageKey:"u_nhiet",kgOk:3,kgNg:0,status:"da_xn",area:"cong_doan_tiep"}]))`));
-    eq(H.X.okKg, 13); eq(H.X.ngKg, 1); eq(H.X.count, 2); eq(H.X.byStage.keo_tinh.toWarehouse, 10); eq(H.X.byStage.u_nhiet.toWarehouse, 0);
-  });
-
-  /* ===== 2. GHI DỮ LIỆU ===== */
   await T('D5. Tạo phiếu nhập liệu: mã tự sinh, chờ xác nhận, version 1, snapshot khách hàng, có nhật ký', async () => {
     const r = await C('productionMaterialReceipts', mkR());
     eq(r.code, `NL-${TODAY.replace(/-/g, '')}-001`); eq(r.id, r.code); eq(r.status, 'cho_xn'); eq(r.version, 1); eq(r.customer, 'Công ty Điện Cáp Á Châu'); eq(r.kg, 1250.5); eq(r.materialType, 'loai_a');
@@ -83,26 +73,10 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
     eq(new Set(rs.map(r => r.code)).size, 6); const all = await list('productionMaterialReceipts'); eq(all.length, 7);
     eq(all.filter(r => r.materialType === 'osan').length, 3);
   });
-  await T('D7. Phiếu xuất: lấy khách hàng/quy cách từ đơn; KHÔNG đổi đơn hàng, KHÔNG đụng lots/stockMoves', async () => {
-    const r = await C('productionFinishedTransfers', mkT());
-    eq(r.code, `TP-${TODAY.replace(/-/g, '')}-001`); eq(r.customer, 'Công ty Điện Cáp Á Châu'); eq(r.orderSpec, '0.254BC'); eq(r.spec, '0.254BC'); eq(r.status, 'cho_xn'); ok(r.handoverAt);
-    eq(JSON.stringify((await list('orders')).find(o => o.id === 'O1')), O1before, 'đơn bị thay đổi');
-    eq(JSON.stringify(await list('lots')) + JSON.stringify(await list('stockMoves')), lotsBefore, 'kho cũ bị thay đổi');
-  });
   await T('D8. Từ chối dữ liệu sai: đơn không tồn tại, NG quá số hoàn thành, kg âm', async () => {
     ok(await fails(`await amgTxCreate("productionFinishedTransfers",${JSON.stringify(mkT({ orderId: 'KHONG_CO' }))},[])`), 'phải từ chối đơn không tồn tại');
     ok(await fails(`await amgTxCreate("productionFinishedTransfers",${JSON.stringify(mkT({ kgOk: 90, kgNg: 20 }))},[])`));
     ok(await fails(`await amgTxCreate("productionMaterialReceipts",${JSON.stringify(mkR({ kg: -3 }))},[])`));
-  });
-  await T('D9. Xác nhận phiếu xuất HAI LẦN (song song) chỉ tính MỘT lần; sản lượng đơn không đổi; có đúng 1 nhật ký xác nhận', async () => {
-    const [tp] = (await list('productionFinishedTransfers'));
-    const [a, b] = await Promise.all([TR('productionFinishedTransfers', tp.id, 'da_xn', tp.version), TR('productionFinishedTransfers', tp.id, 'da_xn', tp.version).catch(e => ({ error: e.message }))]);
-    const after = (await list('productionFinishedTransfers')).find(x => x.id === tp.id);
-    eq(after.status, 'da_xn'); eq(after.version, tp.version + 1, 'chỉ tăng version một lần'); ok(after.confirmedBy === 'Quản trị');
-    const al = (await list('auditLog')).filter(x => x.targetId === tp.id && x.type === 'record_confirm'); eq(al.length, 1, 'số nhật ký xác nhận');
-    const H = JSON.parse(R(`JSON.stringify(amgTxHandoverByOrder(${JSON.stringify([after])}))`)); eq(H.O1.okKg, 95); eq(H.O1.ngKg, 5);
-    const o = (await list('orders')).find(o => o.id === 'O1'); eq(o.stages.keo_tinh.done, 300, 'stages.done bị cộng thêm'); eq(JSON.stringify(o), O1before, 'đơn bị đổi');
-    const again = await TR('productionFinishedTransfers', tp.id, 'da_xn', after.version); ok(again.duplicate, 'bấm lại phải báo đã xác nhận');
   });
   await T('D10. Khóa phiên bản: sửa bằng bản cũ bị từ chối, không ghi đè', async () => {
     const [r] = (await list('productionMaterialReceipts')); const cur = r.version;
@@ -131,42 +105,29 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
     eq(T1.total, Math.round(all.filter(x => x.status !== 'huy').reduce((s, x) => s + x.kg, 0) * 100) / 100, 'tổng phải loại phiếu hủy');
     const next = await C('productionMaterialReceipts', mkR({ kg: 1 }), all); ok(!all.some(x => x.code === next.code), 'mã không được trùng mã đã hủy');
   });
-  await T('D13. Phiếu đã xác nhận bị khóa: Quản đốc sửa được (ghi nhật ký), không được xóa; phiếu chờ xóa được', async () => {
-    const tp = (await list('productionFinishedTransfers')).find(x => x.status === 'da_xn');
-    setUser(MGR); await J(`return await amgTxUpdate("productionFinishedTransfers",${JSON.stringify(tp.id)},{kgOk:96,kgNg:4},${tp.version})`); setUser(ADMIN);
-    const e = (await list('productionFinishedTransfers')).find(x => x.id === tp.id); eq(e.kgOk, 96); eq(e.status, 'da_xn');
-    const H = JSON.parse(R(`JSON.stringify(amgTxHandoverByOrder(${JSON.stringify([e])}))`)); eq(H.O1.okKg, 96, 'sửa phiếu không được cộng lặp');
-    ok(await fails(`await amgTxDelete("productionFinishedTransfers",${JSON.stringify(tp.id)})`), 'phiếu đã xác nhận không xóa');
-    const p = await C('productionFinishedTransfers', mkT({ kgDone: 10, kgOk: 10, kgNg: 0 })); await J(`return await amgTxDelete("productionFinishedTransfers",${JSON.stringify(p.id)})`);
-    ok(!(await list('productionFinishedTransfers')).some(x => x.id === p.id));
+  await T('D13. Phiếu nhập liệu đã xác nhận bị khóa: Quản đốc sửa được (ghi nhật ký), không được xóa; phiếu chờ xóa được', async () => {
+    const r = await C('productionMaterialReceipts', mkR({ kg: 500 }), await list('productionMaterialReceipts')); await TR('productionMaterialReceipts', r.id, 'da_xn', r.version);
+    const cur = (await list('productionMaterialReceipts')).find(x => x.id === r.id);
+    setUser(MGR); await J(`return await amgTxUpdate("productionMaterialReceipts",${JSON.stringify(r.id)},{kg:480},${cur.version})`); setUser(ADMIN);
+    const e = (await list('productionMaterialReceipts')).find(x => x.id === r.id); eq(e.kg, 480); eq(e.status, 'da_xn');
+    ok(await fails(`await amgTxDelete("productionMaterialReceipts",${JSON.stringify(r.id)})`), 'phiếu đã xác nhận không xóa');
+    const p = await C('productionMaterialReceipts', mkR({ kg: 10 }), await list('productionMaterialReceipts')); await J(`return await amgTxDelete("productionMaterialReceipts",${JSON.stringify(p.id)})`);
+    ok(!(await list('productionMaterialReceipts')).some(x => x.id === p.id));
     ok((await list('auditLog')).some(a => a.targetId === p.id && a.type === 'record_delete'));
   });
-  await T('D14. Cảnh báo bàn giao vượt sản lượng ghi nhận: phải xác nhận lại mới được, và vẫn chỉ tính một lần', async () => {
-    const p = await C('productionFinishedTransfers', mkT({ kgDone: 400, kgOk: 400, kgNg: 0 }));
-    const e = await fails(`await amgTxTransition("productionFinishedTransfers",${JSON.stringify(p.id)},"da_xn",${p.version},{knownOkKg:100})`);
-    ok(e && e.code === 'needs-confirm', 'phải cảnh báo vượt sản lượng');
-    eq((await list('productionFinishedTransfers')).find(x => x.id === p.id).status, 'cho_xn');
-    await TR('productionFinishedTransfers', p.id, 'da_xn', p.version, { knownOkKg: 100, confirmWarnings: true });
-    eq((await list('productionFinishedTransfers')).find(x => x.id === p.id).status, 'da_xn');
-  });
-  await T('D15. Đối chiếu công đoạn: thực tế (từ lượt ghi sản lượng) ↔ đã bàn giao ↔ còn chờ; không suy từ kế hoạch', async () => {
-    await refresh();
-    const rc = JSON.parse(R(`JSON.stringify(amgTxReconcile(window.__X.orders.find(o=>o.id==="O1"),window.__X.entries,window.__X.extra.productionFinishedTransfers))`)).find(x => x.stageKey === 'keo_tinh');
-    eq(rc.produced, 300); eq(rc.handedOk, 496); ok(rc.over, 'bàn giao 496 > 300 phải bị đánh dấu'); eq(rc.pending, 0);
-    const rc2 = JSON.parse(R(`JSON.stringify(amgTxReconcile(window.__X.orders.find(o=>o.id==="O2"),window.__X.entries,window.__X.extra.productionFinishedTransfers))`)); ok(rc2.every(x => x.produced === 0 && x.pending === 0), 'đơn O2 chưa có sản lượng thì không được suy ra');
-  });
-  await T('D16. Mọi collection mới đã đăng ký đồng bộ + phân quyền + luật Firestore; kho cũ không bị đổi', async () => {
-    eq(R('AMG_COLLECTIONS.productionMaterialReceipts.mod'), 'kho'); eq(R('AMG_COLLECTIONS.productionFinishedTransfers.prefix'), 'TP');
+  await T('D16. Collection nhập liệu đã đăng ký; phiếu xuất/bàn giao thành phẩm và Bàn giao ca đã gỡ; kho cũ không bị đổi', async () => {
+    eq(R('AMG_COLLECTIONS.productionMaterialReceipts.mod'), 'kho');
+    eq(R('typeof AMG_COLLECTIONS.productionFinishedTransfers'), 'undefined'); eq(R('typeof AMG_COLLECTIONS.handovers'), 'undefined');
+    ['amgTxValidateTransfer', 'amgTxReconcile', 'amgTxOrderHandover', 'amgTxInOut', 'TransferForm', 'TxHistoryTab', 'TxSummaryTab'].forEach(n => eq(R(`typeof ${n}`), 'undefined', n));
     const rules = require('fs').readFileSync(require('path').resolve(process.env.APP_DIR || '../..', 'docs/firestore.rules'), 'utf8');
-    ok(rules.includes('productionMaterialReceipts') && rules.includes('productionFinishedTransfers'));
+    ok(rules.includes('productionMaterialReceipts'));
     eq(JSON.stringify(await list('lots')) + JSON.stringify(await list('stockMoves')), lotsBefore);
   });
-
-  /* ===== 3. GIAO DIỆN ===== */
-  await T('U1. Tab "Nhập liệu & Xuất TP": 5 mục, KPI nhập liệu tính từ dữ liệu thật', async () => {
+  await T('U1. Tab "Nhập liệu nguyên liệu": 2 mục (Nhập liệu, Kho cũ), KPI tính từ dữ liệu thật; không còn Xuất TP / bàn giao', async () => {
     await refresh(); page(); await sleep(150);
-    const txt = w.document.body.textContent; ok(txt.includes('Nhập liệu & Xuất TP'));
-    ['Nhập liệu', 'Xuất thành phẩm', 'Tổng hợp & đối chiếu', 'Kho cũ (lô)'].forEach(s => ok(btn(s) || $$('[role=tab]').some(x => x.textContent.includes(s)), 'thiếu mục ' + s));
+    const txt = w.document.body.textContent; ok(txt.includes('Nhập liệu nguyên liệu'));
+    ['Nhập liệu', 'Kho cũ (lô)'].forEach(s => ok(btn(s) || $$('[role=tab]').some(x => x.textContent.includes(s)), 'thiếu mục ' + s));
+    ['Xuất thành phẩm', 'Tổng hợp & đối chiếu', 'Lịch sử luân chuyển', 'Bàn giao'].forEach(s => ok(!txt.includes(s), 'còn mục ' + s));
     ['Tổng số phiếu nhập liệu', 'Kg nhập hôm nay', 'Kg nhập trong tháng', 'Đơn hàng được cấp nguyên liệu', 'Phiếu chờ xác nhận', 'Kg đã cấp cho sản xuất'].forEach(k => ok(txt.includes(k), 'thiếu KPI ' + k));
     ok(txt.includes('NL-' + TODAY.replace(/-/g, '') + '-001'), 'bảng phải có mã phiếu thật');
     ok(!txt.includes('Chưa có phiếu nhập liệu'));
@@ -183,28 +144,15 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
     await until(async () => (await list('productionMaterialReceipts')).length === before + 1, 3000, 'phiếu chưa được lưu');
     const n = (await list('productionMaterialReceipts')).find(r => r.orderId === 'O2'); eq(n.kg, 820.5); eq(n.materialType, 'osan'); eq(n.wireSpec, 'fi 3.1'); eq(n.customer, 'Hoàng Gia'); eq(n.status, 'cho_xn');
   });
-  await T('U3. Lập phiếu xuất: đơn + công đoạn từ STAGES/quy trình đơn, hiện tiến độ; lưu thật', async () => {
-    await refresh(); page(); await sleep(100); click($$('[role=tab]').find(x => x.textContent.includes('Xuất thành phẩm')) || btn('Xuất thành phẩm')); await sleep(100);
-    ['Kg sản xuất hôm nay', 'Kg bàn giao hôm nay', 'Kg thành phẩm trong tháng', 'Số phiếu xuất thành phẩm', 'Đơn hàng đang sản xuất', 'Đơn hàng đã hoàn thành'].forEach(k => ok(w.document.body.textContent.includes(k), 'thiếu KPI ' + k));
-    click(btn('+ Xuất thành phẩm')); await sleep(100);
-    setVal(ctl('Đơn hàng'), 'O2'); await sleep(60);
-    const stOpts = [...ctl('Công đoạn sản xuất').options].map(o => o.value).filter(Boolean); eq(stOpts, ['keo_tinh', 'ma_thiec', 'ben'], 'công đoạn phải theo quy trình của đơn / STAGES');
-    setVal(ctl('Công đoạn sản xuất'), 'ma_thiec'); await sleep(40); ok([...ctl('Máy sản xuất').options].some(o => /^MT/i.test(o.value)), 'máy phải lọc theo công đoạn');
-    setVal(ctl('Người nhận'), 'Thủ kho TP'); setVal(ctl('Số kg hoàn thành'), '50'); setVal(ctl('Số kg đạt'), '48'); setVal(ctl('Số kg NG / phế liệu'), '5'); click(btn('Lưu phiếu')); await sleep(80);
-    ok(w.document.body.textContent.includes('Kg đạt + kg NG vượt quá'), 'phải báo đạt + NG vượt hoàn thành');
-    setVal(ctl('Số kg NG / phế liệu'), '2'); const before = (await list('productionFinishedTransfers')).length; click(btn('Lưu phiếu'));
-    await until(async () => (await list('productionFinishedTransfers')).length === before + 1, 3000, 'chưa lưu'); const n = (await list('productionFinishedTransfers')).find(r => r.orderId === 'O2'); eq(n.stageKey, 'ma_thiec'); eq(n.kgOk, 48); eq(n.kgNg, 2); eq(n.customer, 'Hoàng Gia');
-  });
-  await T('U4. Chi tiết phiếu: nút Xác nhận chỉ hiện với người có quyền; xác nhận qua giao diện cập nhật trạng thái', async () => {
-    await refresh(); page(); await sleep(100); click($$('[role=tab]').find(x => x.textContent.includes('Xuất thành phẩm'))); await sleep(100);
-    const row = $$('tbody tr').find(r => r.textContent.includes('Hoàng Gia')); click(row); await sleep(100);
+  await T('U4. Chi tiết phiếu nhập liệu: nút Xác nhận chỉ hiện với người có quyền; xác nhận qua giao diện cập nhật trạng thái', async () => {
+    const r = await C('productionMaterialReceipts', mkR({ kg: 77, giver: 'Giao U4' }), await list('productionMaterialReceipts'));
+    await refresh(); page(); await sleep(100);
+    const row = $$('tbody tr').find(x => x.textContent.includes('Giao U4')); click(row); await sleep(100);
     ok(btn('Xác nhận') && btn('Hủy phiếu') && btn('Sửa'), 'quản trị phải thấy đủ nút');
     click(btn('Xác nhận')); await sleep(100); click($$('button').filter(b => b.textContent.trim() === 'Xác nhận').pop()); await sleep(250);
-    ok(w.document.body.textContent.includes('vượt sản lượng'), 'O2 chưa có sản lượng → phải cảnh báo bàn giao vượt'); eq((await list('productionFinishedTransfers')).find(r => r.orderId === 'O2').status, 'cho_xn', 'chưa được xác nhận khi chưa đồng ý cảnh báo');
-    click(btn('Vẫn xác nhận')); await sleep(250);
-    await until(async () => (await list('productionFinishedTransfers')).find(r => r.orderId === 'O2').status === 'da_xn', 3000, 'chưa xác nhận');
-    cleanup(); setUser(EMP); await refresh(); page(); await sleep(100); click($$('[role=tab]').find(x => x.textContent.includes('Xuất thành phẩm'))); await sleep(100);
-    ok(!btn('+ Xuất thành phẩm'), 'nhân viên không được thấy nút lập phiếu'); click($$('tbody tr')[0]); await sleep(100); ok(!btn('Xác nhận') && !btn('Hủy phiếu') && !btn('Sửa'), 'nhân viên không được thấy nút thao tác'); setUser(ADMIN);
+    await until(async () => (await list('productionMaterialReceipts')).find(x => x.id === r.id).status === 'da_xn', 3000, 'chưa xác nhận');
+    cleanup(); setUser(EMP); await refresh(); page(); await sleep(100);
+    ok(!btn('+ Nhập liệu'), 'nhân viên không được thấy nút lập phiếu'); click($$('tbody tr')[0]); await sleep(100); ok(!btn('Xác nhận') && !btn('Hủy phiếu') && !btn('Sửa'), 'nhân viên không được thấy nút thao tác'); setUser(ADMIN);
   });
   await T('U5. Bộ lọc + Xuất Excel theo bộ lọc; phân trang hiển thị', async () => {
     await refresh(); page(); await sleep(100);
@@ -217,33 +165,9 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
     ['Mã phiếu', 'Ngày nhập', 'Ca', 'Quy cách dây', 'Đường kính (mm)', 'Số kg', 'Đơn hàng', 'Khách hàng', 'Người giao', 'Người nhận', 'Trạng thái'].forEach(c => ok(c in rows[0], 'thiếu cột Excel ' + c));
     ok($('.mes-scroll-x') && $('.amg-tx-pager'), 'bảng phải nằm trong vùng cuộn + có phân trang');
   });
-  await T('U6. Tổng hợp: biểu đồ theo loại/đường kính/ngày/ca/đơn + đối chiếu; Lịch sử luân chuyển gộp 2 luồng', async () => {
-    await refresh(); page(); await sleep(100); click($$('[role=tab]').find(x => x.textContent.includes('Tổng hợp'))); await sleep(120);
-    ['Kg theo loại nguyên liệu', 'Kg theo đường kính', 'Kg theo ngày', 'Kg theo ca', 'Kg theo đơn hàng', 'Đối chiếu'].forEach(k => ok(w.document.body.textContent.includes(k), 'thiếu ' + k));
-    ok($$('.amg-tx-bar').length > 0); click($$('[role=tab]').find(x => x.textContent.includes('Lịch sử luân chuyển'))); await sleep(120);
-    const txt = w.document.body.textContent; ok(txt.includes('Nhập liệu') && txt.includes('Xuất TP') && txt.includes('Nhật ký thao tác gần đây'));
-  });
   await T('U7. Kho cũ (lô, nhập/xuất) vẫn mở được trong tab "Kho cũ (lô)"', async () => {
     await refresh(); page(); await sleep(100); click($$('[role=tab]').find(x => x.textContent.includes('Kho cũ'))); await sleep(120);
     ok(w.document.body.textContent.includes('Lô nguyên liệu'), 'phải hiển thị phân hệ kho cũ');
-  });
-  await T('I1. Đơn hàng: truy ngược về mọi phiếu bàn giao + nguyên liệu; tiến độ bàn giao suy ra, đơn không bị sửa', async () => {
-    await refresh();
-    const A1 = JSON.parse(R(`JSON.stringify((()=>{const X=window.__X;const a=amgBuildOrderArchive(X.orders.find(o=>o.id==="O1"),X.runs,X.entries,X.extra,X.audit,Date.now());return {h:a.handovers.map(t=>t.id),r:a.receipts.map(t=>t.id),ho:a.handover}})())`));
-    ok(A1.h.length >= 2 && A1.r.length >= 1, 'archive phải có phiếu'); eq(A1.ho.finalStage, 'u_nhiet'); eq(A1.ho.handedFinal, 0, 'chưa bàn giao công đoạn cuối');
-    eq(A1.ho.short, 1000); ok(A1.ho.totalOk > 0);
-    eq(JSON.stringify((await list('orders')).find(o => o.id === 'O1')), O1before);
-    mount('React.createElement(TxOrderTrace,{order:X.orders[0],transfers:X.extra.productionFinishedTransfers,receipts:X.extra.productionMaterialReceipts,entries:X.entries})'); await sleep(100);
-    ok(w.document.body.textContent.includes('Phiếu xuất thành phẩm / bàn giao') && w.document.body.textContent.includes('TP-' + TODAY.replace(/-/g, '')));
-  });
-  await T('I2. Báo cáo: mục "Nhập liệu & Xuất TP" tính theo kỳ, chỉ tính phiếu xuất đã xác nhận; xuất Excel', async () => {
-    await refresh(); mount('React.createElement(TxReportSection,{extra:X.extra,from:"2000-01-01",to:"2999-12-31"})'); await sleep(120);
-    const txt = w.document.body.textContent; ['Kg nguyên liệu nhập', 'Kg thành phẩm đạt đã bàn giao', 'Nhập liệu nguyên liệu theo ngày', 'Xuất thành phẩm (đã xác nhận) theo công đoạn'].forEach(k => ok(txt.includes(k), 'thiếu ' + k));
-    cleanup(); mount('React.createElement(TxReportSection,{extra:X.extra,from:"2000-01-01",to:"2000-01-02"})'); await sleep(100); ok(w.document.body.textContent.includes('Không có phiếu nhập liệu trong kỳ'));
-  });
-  await T('I3. Điều hành: thẻ bàn giao hôm nay hiện sản lượng thực tế so với đã bàn giao', async () => {
-    await refresh(); const src = require('fs').readFileSync(require('path').resolve(process.env.APP_DIR || '../..', 'modules/records/pages_ops_maint.js'), 'utf8');
-    ok(src.includes('Bàn giao thành phẩm hôm nay') && src.includes('productionFinishedTransfers'));
   });
   await T('U8. Không có lỗi React/console trong các thao tác trên', async () => { const bad = errs.filter(e => !/act\(|Warning: An update|not wrapped in act/.test(e)); eq(bad, []); });
 

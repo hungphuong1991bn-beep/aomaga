@@ -94,7 +94,16 @@ function AssignModal({ order: orderProp, orders, machines, runs, staff, fixedMac
 
   const stagesWithMachines = useMemo(() => STAGES.filter(s => amgMachinesForStage(machines, s.key).length > 0), [machines]);
   // Danh sách đơn của công đoạn: CHỈ đơn có công đoạn này trong routing đã xác nhận (xem amgOrdersForStage)
-  const stageOrders = useMemo(() => (mode !== "order" && stageKey ? amgOrdersForStage(orders, runs, stageKey) : { eligible: [], waiting: [] }), [orders, runs, stageKey, mode]);
+  const stageOrders = useMemo(() => {
+    if (mode === "order" || !stageKey) return { eligible: [], waiting: [] };
+    const base = amgOrdersForStage(orders, runs, stageKey);
+    // v82: thêm đơn vào MÁY nhiều đơn (Ủ nhiệt) — ẩn các đơn đã nằm trên máy này (không phân trùng); đơn ở máy khác vẫn chọn được để chia sản lượng
+    if (fixedMachine && amgIsMultiRunStage(stageKey)) {
+      const on = new Set(amgOpenRunsOfMachine(runs, fixedMachine.id).map(r => r.orderId));
+      return { eligible: base.eligible.filter(o => !on.has(o.id)), waiting: base.waiting.filter(w => !on.has(w.order.id)) };
+    }
+    return base;
+  }, [orders, runs, stageKey, mode, fixedMachine]);
   const info = order && stageKey ? amgStageInfo(order, runs, stageKey) : null;
   useEffect(() => {
     if (touched || !info) return;
@@ -110,6 +119,7 @@ function AssignModal({ order: orderProp, orders, machines, runs, staff, fixedMac
   const unit = amgOrderUnit(order);
   const warns = [];
   if (chosenCheck && chosenCheck.ok && chosenCheck.warn) warns.push(chosenCheck.warn + " (vẫn có thể phân lệnh)");
+  if (chosenCheck && chosenCheck.ok && chosenCheck.multi && chosenCheck.openCount > 0) warns.push(`Máy ${chosen.id} đang giữ ${chosenCheck.openCount} đơn khác — đơn mới được thêm SONG SONG, không ảnh hưởng trạng thái/sản lượng các đơn đang có.`);
   if (info && info.remain !== null && Number.isFinite(plannedNum) && plannedNum > info.remain * 1.1 && info.remain > 0) warns.push(`Số lượng kế hoạch (${fmtNum(plannedNum)} ${unit}) lớn hơn phần còn lại của công đoạn (${fmtNum(info.remain)} ${unit})`);
   if (info && info.openRuns.length > 0) warns.push(`Công đoạn này đang có ${info.openRuns.length} lệnh khác (máy ${info.openRuns.map(r => r.machineId).join(", ")}) — đang chia lệnh qua nhiều máy`);
   const stageCheck = stageOK(stageKey);
@@ -340,7 +350,7 @@ function FinishRunModal({ run, orders, runs, onClose, onDone }) {
     if (busy) return; setBusy(true); setError("");
     try {
       const res = await amgFlowFinishRun({ runId: run.id, completeStage, shortReason, note, knownSiblingRunIds: siblings.map(r => r.id) });
-      let msg = `Đã kết thúc lệnh ${run.id} — máy ${run.machineId} đã được giải phóng, lịch sử sản xuất được giữ nguyên.`;
+      let msg = amgIsMultiRunStage(run.stageKey) ? `Đã hoàn thành đơn ${amgOrderLabelById(run.orderId)} trên máy ${run.machineId} — các đơn khác của máy không bị ảnh hưởng, lịch sử được giữ nguyên.` : `Đã kết thúc lệnh ${run.id} — máy ${run.machineId} đã được giải phóng, lịch sử sản xuất được giữ nguyên.`;
       if (res.stageCompleted && next) msg += ` Đã hoàn thành công đoạn ${amgStageLabel(run.stageKey)}; đơn chuyển sang công đoạn ${amgStageLabel(next)} — hãy phân máy.`;
       else if (res.readyToComplete) msg += ` Đã hoàn thành công đoạn cuối: đơn ${amgOrderLabelById(run.orderId)} đủ điều kiện — bấm HOÀN THÀNH ĐƠN tại Kế hoạch sản xuất khi muốn đóng đơn.`;
       else if (res.stageCompleted) msg += ` Đã hoàn thành công đoạn ${amgStageLabel(run.stageKey)}.`;
@@ -372,7 +382,7 @@ function CancelRunModal({ run, onClose, onDone }) {
   const [error, setError] = useState("");
   async function submit() {
     if (busy) return; setBusy(true); setError("");
-    try { await amgFlowCancelRun(run.id, reason); onDone(`Đã hủy lệnh ${run.id}, máy ${run.machineId} được giải phóng`); onClose(); } catch (e) { setError(e.message || String(e)); setBusy(false); }
+    try { await amgFlowCancelRun(run.id, reason); onDone(amgIsMultiRunStage(run.stageKey) ? `Đã bỏ đơn ${amgOrderLabelById(run.orderId)} khỏi máy ${run.machineId} (các đơn khác giữ nguyên)` : `Đã hủy lệnh ${run.id}, máy ${run.machineId} được giải phóng`); onClose(); } catch (e) { setError(e.message || String(e)); setBusy(false); }
   }
   return rkh(Modal, { title: `Hủy lệnh · máy ${run.machineId}`, onClose, width: 460 },
     rkh(AmgNotice, { tone: "warn" }, "Chỉ hủy được lệnh chưa có sản lượng (phân nhầm máy/đơn). Lệnh đã có sản lượng phải dùng Kết thúc lệnh để giữ dữ liệu."),

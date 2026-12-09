@@ -1,4 +1,4 @@
-/* ===================== GHI DỮ LIỆU PHIẾU NHẬP LIỆU / XUẤT THÀNH PHẨM (v74) =====================
+/* ===================== GHI DỮ LIỆU PHIẾU NHẬP LIỆU NGUYÊN LIỆU (v74; v82 gỡ phần xuất thành phẩm) =====================
    Mọi thao tác ghi đi qua amgFlowTx (một giao dịch, kiểm quyền bằng cổng ghi amgCheckWrite) và ghi nhật ký chung đúng MỘT lần.
    - Mã phiếu sinh tự động, KHÔNG trùng: id tài liệu = mã phiếu; nếu đã tồn tại thì tăng số thứ tự và thử lại.
    - Khóa phiên bản: sửa/chuyển trạng thái trên bản cũ → báo xung đột, không ghi đè.
@@ -24,7 +24,6 @@ function amgTxAudit(ctx, col, action, rec, detail, extra) {
 }
 const AMG_TX_PERSIST_FIELDS = {
   productionMaterialReceipts: ["date", "shift", "giver", "receiver", "materialType", "wireSpec", "diameter", "kg", "lotNo", "note", "orderId", "materialCode", "purpose", "stageKey"],
-  productionFinishedTransfers: ["date", "shift", "orderId", "stageKey", "machineId", "productKind", "productName", "spec", "kgDone", "kgOk", "kgNg", "rolls", "note", "area", "areaNote", "giver", "receiver", "handoverAt"]
 };
 function amgTxPick(col, src) {
   const o = {};
@@ -42,7 +41,7 @@ function amgTxOrderSnap(order) {
 // rec: dữ liệu biểu mẫu; known: các phiếu đang thấy (để tính số thứ tự kế tiếp)
 async function amgTxCreate(col, rec, known) {
   if (!AMG_TX_PREFIX[col]) throw new Error("Bộ dữ liệu không hợp lệ: " + col);
-  const errs = col === "productionMaterialReceipts" ? amgTxValidateReceipt(rec) : amgTxValidateTransfer(rec);
+  const errs = amgTxValidateReceipt(rec);
   if (Object.keys(errs).length) throw new Error(Object.values(errs)[0]);
   const prefix = AMG_TX_PREFIX[col], date = rec.date || amgTodayKey();
   let seq = amgTxNextSeq(known, prefix, date);
@@ -58,11 +57,6 @@ async function amgTxCreate(col, rec, known) {
           id: code, code, status: "cho_xn", version: 1, createdAt: now, createdBy: amgTxWho(), updatedAt: now, updatedBy: amgTxWho()
         });
         if (col === "productionMaterialReceipts" && order && !doc.materialCode) doc.materialCode = order.materialCode || "";
-        if (col === "productionFinishedTransfers") {
-          if (!doc.spec) doc.spec = order.spec || "";
-          if (doc.kgNg === undefined) doc.kgNg = 0;
-          if (!doc.handoverAt) doc.handoverAt = now;
-        }
         ctx.set(col, code, doc);
         amgTxAudit(ctx, col, "create", doc, `Lập ${AMG_COLLECTIONS[col].label.toLowerCase()} ${code}${doc.kg ? " · " + fmtNum(doc.kg) + " kg" : ""}${doc.kgOk !== undefined ? " · đạt " + fmtNum(doc.kgOk) + " kg" : ""}`);
         return doc;
@@ -79,7 +73,7 @@ async function amgTxUpdate(col, id, patch, expectedVersion) {
     if ((cur.version || 0) !== (expectedVersion || 0)) { const e = new Error("Phiếu vừa được người khác cập nhật. Hãy đóng và mở lại để xem bản mới nhất."); e.code = "version-conflict"; throw e; }
     if (!amgTxEditable(window.__AMG_USER, cur)) throw new Error(cur.status === "huy" ? "Phiếu đã hủy, không sửa được" : "Phiếu đã khóa — chỉ Admin/Quản đốc được sửa phiếu đã xác nhận");
     const merged = Object.assign({}, cur, amgTxPick(col, patch));
-    const errs = col === "productionMaterialReceipts" ? amgTxValidateReceipt(merged) : amgTxValidateTransfer(merged);
+    const errs = amgTxValidateReceipt(merged);
     if (Object.keys(errs).length) throw new Error(Object.values(errs)[0]);
     let order = null;
     if (merged.orderId) { order = await ctx.get(FS.orders, merged.orderId); if (!order) throw new Error("Không tìm thấy đơn hàng đã chọn"); }
@@ -104,17 +98,9 @@ async function amgTxTransition(col, id, to, expectedVersion, p) {
     if (cur.status === to) return { duplicate: true, doc: cur };            // đã được người khác/lần bấm trước thực hiện → không làm lại
     if ((cur.version || 0) !== (expectedVersion || 0)) { const e = new Error("Phiếu vừa được người khác cập nhật. Hãy đóng và mở lại để xem bản mới nhất."); e.code = "version-conflict"; throw e; }
     const okFrom = { da_xn: ["cho_xn"], da_cap: ["da_xn"], huy: ["cho_xn", "da_xn", "da_cap"] }[to] || [];
-    if (okFrom.indexOf(cur.status) < 0) throw new Error(`Không thể chuyển phiếu từ "${(col === "productionMaterialReceipts" ? AMG_TX_RECEIPT_STATUS : AMG_TX_TRANSFER_STATUS)[cur.status].label}" sang trạng thái này`);
+    if (okFrom.indexOf(cur.status) < 0) throw new Error(`Không thể chuyển phiếu từ "${(AMG_TX_RECEIPT_STATUS)[cur.status].label}" sang trạng thái này`);
     if (to === "huy" && cur.status !== "cho_xn" && !amgIsPower(user)) throw new Error("Phiếu đã xác nhận: chỉ Admin/Quản đốc được hủy");
     const now = new Date().toISOString(), warnings = [];
-    if (to === "da_xn" && col === "productionFinishedTransfers") {
-      const order = await ctx.get(FS.orders, cur.orderId);
-      if (!order) throw new Error("Đơn hàng của phiếu không còn tồn tại — không xác nhận được");
-      const stageDone = Number(order.stages && order.stages[cur.stageKey] && order.stages[cur.stageKey].done) || 0;
-      const already = Number(p.knownOkKg) || 0;
-      if (amgTxR2(already + (Number(cur.kgOk) || 0) + (Number(cur.kgNg) || 0)) > amgTxR2(stageDone) + 0.005) warnings.push(`Tổng bàn giao ${fmtNum(amgTxR2(already + (Number(cur.kgOk) || 0) + (Number(cur.kgNg) || 0)))} kg vượt sản lượng đã ghi tại công đoạn ${STAGE_MAP[cur.stageKey].label} (${fmtNum(stageDone)} kg).`);
-      if (warnings.length && !p.confirmWarnings) { const e = new Error(warnings.join("\n")); e.code = "needs-confirm"; throw e; }
-    }
     const next = Object.assign({}, cur, { status: to, version: (cur.version || 0) + 1, updatedAt: now, updatedBy: amgTxWho() });
     if (to === "da_xn") Object.assign(next, { confirmedAt: now, confirmedBy: amgTxWho() });
     if (to === "da_cap") Object.assign(next, { issuedAt: now, issuedBy: amgTxWho() });

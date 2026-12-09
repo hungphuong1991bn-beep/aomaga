@@ -1,9 +1,9 @@
-/* Service Worker v80 (nền v67).
+/* Service Worker v82 (nền v67).
    - Mã/thư viện có tham số phiên bản (?v=...): CACHE TRƯỚC (đổi phiên bản là đổi URL nên không bao giờ dùng nhầm bản cũ) → lần mở thứ hai trở đi gần như không cần mạng để khởi động.
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
    LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
-const V = 'mes-v81-multi-machine-multi-product'; // đổi tên khi có bản mới để trình duyệt/TV tải lại toàn bộ mã
+const V = 'mes-v82-anneal-multi-order'; // đổi tên khi có bản mới để trình duyệt/TV tải lại toàn bộ mã
 const NAV_TIMEOUT_MS = 3500;
 const CDN = [
 ]; // v64: thư viện đã host cùng site trong vendor/ (xem APP)
@@ -43,14 +43,12 @@ const APP = [
   './domain/opslive.js',
   './domain/downtime.js',
   './domain/transfers.js',
-  './domain/pipeline.js',
   './data/useAppData.js',
   './data/useExtraData.js',
   './data/flowdata.js',
+  './data/annealmigrate.js',
   './data/transferdata.js',
-  './data/handoverdata.js',
   './data/downtimedata.js',
-  './data/annealdata.js',
   './modules/auth/login.js',
   './ui/layout.js',
   './modules/dashboard/roleoverview.js',
@@ -63,8 +61,8 @@ const APP = [
   './modules/machines/machines.js',
   './modules/plan/plan_modals.js',
   './modules/plan/multimachine_ui.js',
+  './modules/plan/anneal_machines.js',
   './modules/plan/command_center.js',
-  './modules/plan/pipeline.js',
   './modules/plan/plan.js',
   './modules/downtime/downtime.js',
   './modules/downtime/downtime_mes.js',

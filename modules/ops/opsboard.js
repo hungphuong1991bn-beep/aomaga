@@ -54,17 +54,35 @@ function useOpsSync() {
   return st;
 }
 // Xếp các nhóm máy thành TRANG cho TV: mỗi trang vừa đủ vùng hiển thị; nhóm dài được tách sang trang kế (có nhãn "tiếp"). Không bỏ sót máy nào.
-function amgOpsPack(groups, cols, areaH, minH, hh, gap) {
-  const rowPx = minH + gap, pages = []; let cur = { segs: [], used: 0 };
+// v82: thẻ máy Ủ nhiệt có nhiều đơn cao hơn thẻ thường → "trọng số" = số hàng lưới chiếm (tối đa 4) để TV hiện ĐỦ mọi đơn
+const AMG_OPS_LINE_H = 62; // px (ở tỉ lệ 1) cho một dòng đơn trên thẻ TV
+function amgOpsWeight(c, minH, gap, s) {
+  if (!c || !c.multi || !c.openRuns || c.openRuns.length < 2) return 1;
+  return Math.max(1, Math.min(4, Math.ceil((44 * s + c.openRuns.length * AMG_OPS_LINE_H * s) / (minH + gap))));
+}
+// Đặt thẻ vào lưới: mỗi thẻ vào cột đang thấp nhất, chiếm weight hàng. Trả { items:[{card,col,row,span}], rows }.
+function amgOpsPlace(cards, cols, wOf, maxRows) {
+  const h = new Array(cols).fill(0), items = [];
+  for (const c of cards) {
+    let w = Math.max(1, wOf(c)); if (maxRows) w = Math.min(w, maxRows);
+    let j = 0; for (let k = 1; k < cols; k++) if (h[k] < h[j]) j = k;
+    if (maxRows && h[j] + w > maxRows && items.length) break;
+    items.push({ card: c, col: j, row: h[j], span: w }); h[j] += w;
+  }
+  return { items, rows: Math.max(0, ...h) };
+}
+// Xếp các nhóm máy thành TRANG cho TV: mỗi trang vừa đủ vùng hiển thị; nhóm dài được tách sang trang kế (có nhãn "tiếp"). Không bỏ sót máy nào.
+function amgOpsPack(groups, cols, areaH, minH, hh, gap, wOf) {
+  const rowPx = minH + gap, pages = [], W = wOf || (() => 1); let cur = { segs: [], used: 0 };
   const flush = () => { if (cur.segs.length) pages.push(cur); cur = { segs: [], used: 0 }; };
   (groups || []).forEach(g => {
     let list = g.cards.slice(), first = true;
     while (list.length) {
       let rowsFit = Math.floor((areaH + gap - cur.used - hh) / rowPx);
       if (rowsFit < 1) { if (cur.segs.length) { flush(); continue; } rowsFit = 1; }
-      const take = Math.min(list.length, rowsFit * cols);
-      cur.segs.push({ group: g, cards: list.slice(0, take), cont: !first });
-      cur.used += hh + Math.ceil(take / cols) * rowPx; list = list.slice(take); first = false;
+      const pl = amgOpsPlace(list, cols, W, rowsFit), take = Math.max(1, pl.items.length);
+      cur.segs.push({ group: g, cards: list.slice(0, take), cont: !first, rows: pl.rows || 1 });
+      cur.used += hh + (pl.rows || 1) * rowPx; list = list.slice(take); first = false;
       if (list.length) flush();
     }
   });
@@ -102,7 +120,7 @@ function OpsHeader({ tv, onTv, onExit, sync, pager }) {
 }
 
 /* ---------- Thẻ máy ---------- */
-const OpsTile = React.memo(function OpsTile({ c, orders, runs, can, go, tv, plain }) {
+const OpsTile = React.memo(function OpsTile({ c, orders, runs, can, go, tv, plain, maxLines }) {
   const m = AMG_OPS_META[c.state] || AMG_OPS_META.idle, run = c.run, oi = run ? amgRunOrderInfo(run, orders) : null, o = oi && oi.order;
   const unit = run ? (run.unit || (o ? amgOrderUnit(o) : "kg")) : "";
   const planned = run ? Number(run.plannedQuantity) || 0 : 0, produced = run ? Number(run.producedQuantity) || 0 : 0;
@@ -117,7 +135,7 @@ const OpsTile = React.memo(function OpsTile({ c, orders, runs, can, go, tv, plai
     { label: "Chi tiết đơn", onClick: () => go("orders", { orderId: o.id }), hidden: !o },
     { label: "Xem lệnh đang chạy", onClick: () => go("machines", { screen: "monitor", q: c.id }), hidden: !run },
     { label: "Mở kế hoạch", onClick: () => go("machines", { screen: "plan", orderId: run.orderId }), hidden: !(run && o && can.plan) },
-    { label: "Phân máy", onClick: () => go("machines", { screen: "monitor", assign: { machineId: c.id } }), hidden: !(!run && can.plan && !down) },
+    { label: c.multi ? "Quản lý các đơn" : "Phân máy", onClick: () => go("machines", c.multi ? { screen: "anneal", q: c.id } : { screen: "monitor", assign: { machineId: c.id } }), hidden: !((!run || c.multi) && can.plan && !down) },
     { label: "Ghi sản lượng", onClick: () => go("machines", { screen: "monitor", output: run.id }), hidden: !(run && can.output && run.productionStatus === "running") },
     { label: "Lịch sử máy", onClick: () => go("machines", { screen: "monitor", history: c.id }) }] : null;
   const open = () => { if (!tv && !plain) go("machines", { screen: "monitor", q: c.id }); };
@@ -127,7 +145,11 @@ const OpsTile = React.memo(function OpsTile({ c, orders, runs, can, go, tv, plai
       rkh("span", { className: "ops-t-code mes-mono" }, c.id), rkh("span", { className: "ops-t-name", title: c.name }, c.name),
       rkh("span", { className: "ops-chip ops-chip--" + m.cls + (c.state === "running" ? " is-live" : "") }, rkh(OpsIcon, { k: m.icon, size: 12 }), m.label),
       items ? rkh("span", { className: "ops-t-menu", onClick: e => e.stopPropagation() }, rkh(KebabMenu, { items, label: "Thao tác máy " + c.id, size: 26 })) : null),
-    !run ? rkh("div", { className: "ops-t-empty" }, rkh("b", null, m.label), rkh("span", null, down ? (c.machine.note || "Không nhận lệnh mới") : c.state === "idle" ? "Chưa có lệnh sản xuất" : "")) :
+    c.multi && c.openRuns && c.openRuns.length > 0 ? rkh("div", { className: "ops-t-multi", "data-testid": "ops-multi-" + c.id, style: { display: "flex", flexDirection: "column", gap: 4, minHeight: 0, overflow: "hidden" } },
+      rkh(AnnealRunLines, { runs: maxLines && c.openRuns.length > maxLines ? c.openRuns.slice(0, Math.max(1, maxLines - 1)) : c.openRuns, orders, tv, dark: true }),
+      maxLines && c.openRuns.length > maxLines ? rkh("div", { className: "ops-t-next" }, `+${c.openRuns.length - Math.max(1, maxLines - 1)} đơn khác trên máy`) : null,
+      down ? rkh("div", { className: "ops-t-note ops-t-note--stop" }, `Máy ${c.state === "broken" ? "dừng" : "bảo trì"} nhưng vẫn giữ đơn`) : null) :
+    !run ? rkh("div", { className: "ops-t-empty" }, rkh("b", null, m.label), rkh("span", null, down ? (c.machine.note || "Không nhận lệnh mới") : c.state === "idle" ? (c.multi ? "Chưa có đơn" : "Chưa có lệnh sản xuất") : "")) :
       rkh(React.Fragment, null,
         // Ứng dụng KHÔNG hiển thị mã nội bộ của đơn (từ v54): đơn được nhận diện bằng khách hàng + quy cách (= amgOrderLabel)
         rkh("div", { className: "ops-t-order", title: orderLabel },
@@ -216,17 +238,22 @@ function OpsTvMachines({ groups, cards, orders, runs, s, page, onPages }) {
   const gap = Math.round(10 * s), minW = 262 * s, minH = 130 * s, hh = 34 * s;
   const W = box.w || 1500 * s, H = box.h || 520 * s; // chưa đo được (lần vẽ đầu / môi trường không có layout) → cỡ mặc định để vẫn hiện máy
   const cols = Math.max(1, Math.floor((W + gap) / (minW + gap)));
-  const pages = useMemo(() => amgOpsPack(groups, cols, H, minH, hh, gap), [groups, cols, H, minH, hh, gap]);
+  const wOf = useMemo(() => c => amgOpsWeight(c, minH, gap, s), [minH, gap, s]);
+  const pages = useMemo(() => amgOpsPack(groups, cols, H, minH, hh, gap, wOf), [groups, cols, H, minH, hh, gap, wOf]);
   const n = pages.length, cur = Math.min(page, Math.max(0, n - 1)), pg = pages[cur];
   const keys = pg ? pg.segs.map(x => x.group.key).join(",") : "";
   useEffect(() => { onPages(n, keys); }, [n, keys]); // eslint-disable-line
-  const rowsOn = pg ? pg.segs.reduce((a, sg) => a + Math.ceil(sg.cards.length / cols), 0) : 1;
+  const rowsOn = pg ? pg.segs.reduce((a, sg) => a + (sg.rows || 1), 0) : 1;
   const tileH = pg ? Math.max(minH, Math.min(minH * 1.5, Math.floor((H - pg.segs.length * hh - rowsOn * gap) / rowsOn))) : minH;
   return rkh("div", { ref, className: "ops-tvm", "data-page": cur },
     cards.length === 0 ? rkh("div", { className: "ops-empty ops-empty--big" }, "Chưa có máy sản xuất nào trong dữ liệu.") :
       pg && rkh("div", { className: "ops-tvm-in", key: cur }, pg.segs.map(sg => rkh("div", { key: sg.group.key + (sg.cont ? "c" : ""), className: "ops-seg" },
         rkh(OpsGroupHead, { g: sg.group, cont: sg.cont }),
-        rkh("div", { className: "ops-grid", style: { gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gridAutoRows: tileH + "px", gap } }, sg.cards.map(c => rkh(OpsTile, { key: c.id, c, orders, runs, can: {}, go: () => {}, tv: true })))))));
+        rkh("div", { className: "ops-grid", style: { gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gridTemplateRows: `repeat(${sg.rows || 1},${tileH}px)`, gridAutoRows: tileH + "px", gap } }, amgOpsPlace(sg.cards, cols, wOf).items.map(it => {
+          const hpx = it.span * tileH + (it.span - 1) * gap, maxLines = it.card.multi ? Math.max(1, Math.floor((hpx - 44 * s) / (AMG_OPS_LINE_H * s))) : 0;
+          return rkh("div", { key: it.card.id, style: { gridColumn: it.col + 1, gridRow: (it.row + 1) + " / span " + it.span, minHeight: 0, display: "grid" } },
+            rkh(OpsTile, { c: it.card, orders, runs, can: {}, go: () => {}, tv: true, maxLines }));
+        }))))));
 }
 
 function OpsLiveBoard({ orders, machines, runs, entries, extra, currentUser, onNav, tv, onTv, onExit }) {
@@ -258,7 +285,7 @@ function OpsLiveBoard({ orders, machines, runs, entries, extra, currentUser, onN
   const K = L.kpi;
   const sq = amgSearchNorm(q);
   const match = c => amgOpsMatchState(c, fState) && (fStage === "all" || c.stageKey === fStage) &&
-    (!sq || amgSearchNorm([c.id, c.name, c.order && c.order.customer, c.order && c.order.spec, c.run && c.run.operator, c.run && c.run.orderId].join(" ")).indexOf(sq) > -1);
+    (!sq || amgSearchNorm([c.id, c.name, c.order && c.order.customer, c.order && c.order.spec, c.run && c.run.operator, c.run && c.run.orderId].concat(c.multi ? c.openRuns.map(r => { const i = amgRunOrderInfo(r, orders); return [i.customer, i.spec, r.operator].join(" "); }) : []).join(" ")).indexOf(sq) > -1);
   const groups = L.groups.map(g => Object.assign({}, g, { cards: g.cards.filter(match) })).filter(g => g.cards.length);
   const shownCount = groups.reduce((a, g) => a + g.cards.length, 0);
   // cảnh báo: cũ + bổ sung + đồng bộ → xếp theo mức độ rồi thời điểm phát sinh (mới trước)

@@ -18,7 +18,7 @@ async function wizardRun(stageLabel,machine,orderId,op,qty){
   nativeSet(ins.find(i=>/Chọn hoặc nhập/.test(i.placeholder)),op); await sleep(150);
   const b=findBtn(/^Xác nhận phân lệnh$/,modal()); if(!b||b.disabled) throw new Error('confirm disabled: '+txt(modal()).slice(-220)); await click(b); await sleep(700);
 }
-async function output(machine,q){ { const si=doc.querySelector('[data-cc-search]'); if(si){ nativeSet(si,machine); await sleep(250); } } await clickText(/^Ghi sản lượng$/,cardOf(machine)); await sleep(300); const m=modal(); const inp=[...m.querySelectorAll('input.mes-input')].find(i=>i.inputMode==='decimal'||i.type==='number'); nativeSet(inp,String(q)); await sleep(150); await click(findBtn(/^(Ghi|Lưu|Xác nhận)/,m)); await sleep(700); }
+async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('[data-cc-search]'); if(si){ nativeSet(si,machine); await sleep(250); } } await clickText(/^Ghi sản lượng$/,scope||cardOf(machine)); await sleep(300); const m=modal(); const inp=[...m.querySelectorAll('input.mes-input')].find(i=>i.inputMode==='decimal'||i.type==='number'); nativeSet(inp,String(q)); await sleep(150); await click(findBtn(/^(Ghi|Lưu|Xác nhận)/,m)); await sleep(700); }
 (async()=>{
   await sleep(300);
   JSON.parse(await A('return JSON.stringify(genMachineSeed())')).forEach(m=>db.__seed('machines',m.id,m));
@@ -87,8 +87,11 @@ async function output(machine,q){ { const si=doc.querySelector('[data-cc-search]
 
   // 11-12. Công đoạn cuối (Ủ nhiệt) qua giao diện → hộp HOÀN THÀNH ĐƠN
   await wizardRun('Ủ nhiệt',UN,'DP001','Lê C',1000); await click(findBtn(/Xác nhận bắt đầu chạy máy/,modal())); await sleep(600);
-  await go(/Giám sát máy móc/); await output(UN,1000);
-  await clickText(/^Kết thúc lệnh$/,cardOf(UN)); await sleep(300); m=modal(); const cb2=[...m.querySelectorAll('input[type=checkbox]')][0]; if(cb2&&!cb2.checked) await click(cb2); await sleep(100);
+  // v82: máy Ủ nhiệt giữ nhiều đơn — thao tác từng đơn ở màn "Máy ủ nhiệt" (mỗi đơn một dòng)
+  await go(/^Máy ủ nhiệt$/);
+  const anCard=()=>doc.querySelector('[data-testid="an-card-'+UN+'"]');
+  await output(UN,1000,anCard());
+  await clickText(/^Hoàn thành đơn$/,anCard()); await sleep(300); m=modal(); const cb2=[...m.querySelectorAll('input[type=checkbox]')][0]; if(cb2&&!cb2.checked) await click(cb2); await sleep(100);
   await click(findBtn(/^Xác nhận|^Kết thúc/,m)); await sleep(1200);
   ok('10. V52: Xong công đoạn cuối KHÔNG tự mở hộp xác nhận và KHÔNG tự hoàn thành đơn (đơn CHƯA completed)', !modal()&&ordr('DP001').status!=='completed', modal()&&txt(modal()).slice(0,150));
   await go(/^Kế hoạch & phân công sản xuất$/);
