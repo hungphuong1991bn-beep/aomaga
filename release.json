@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.88-507ee7f",
-  "version": "1.1.88",
-  "build": 59,
-  "commit": "507ee7f",
-  "builtAt": "2026-12-09T08:54:49.142Z",
+  "id": "1.1.89-23b991c",
+  "version": "1.1.89",
+  "build": 60,
+  "commit": "23b991c",
+  "builtAt": "2026-12-10T07:42:55.180Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 4 mục khác (19 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Quản trị hệ thống và 1 mục khác (9 tệp)",
     "Cập nhật Tài liệu, Điều hành sản xuất, Kế hoạch sản xuất và 1 mục khác (6 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 10 mục khác (35 tệp)",
@@ -17,8 +18,7 @@
     "Cập nhật tài liệu",
     "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (48 tệp)",
     "Cập nhật Quy trình phát hành (1 tệp)",
-    "Cập nhật Quy trình phát hành (2 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Bộ cài & cập nhật và 5 mục khác (33 tệp)"
+    "Cập nhật Quy trình phát hành (2 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -39,8 +39,8 @@
     },
     {
       "p": "core/backup.js",
-      "h": "86e4cd8786fe87784dccd1f71a5f1fa7654f35b5f8355ba14b1d559ee0d97fee",
-      "s": 3810
+      "h": "a540bcfd9fb84924ecbd30250384f598b214d0f394d33a70b3fbf19e67be1a13",
+      "s": 3897
     },
     {
       "p": "core/boot.js",
@@ -49,8 +49,8 @@
     },
     {
       "p": "core/collections.js",
-      "h": "e10f569e28613faacc3710e31883e3323a4ebd447b1df7c55c041821a163a833",
-      "s": 1404
+      "h": "5e5742eb0688ff21b71bb01a07063bebebc4ef39659ee6de77152258a59bad9f",
+      "s": 1889
     },
     {
       "p": "core/concurrency.js",
@@ -123,6 +123,11 @@
       "s": 9929
     },
     {
+      "p": "data/finishedexportdata.js",
+      "h": "17e7ecda84af648c6d697ab0983d8df8f74bd1321ec3f084f562aa1b36cbf410",
+      "s": 11628
+    },
+    {
       "p": "data/flowdata.js",
       "h": "ddc6eccc45f171dbbad55748964867992b9040674fd57738e3638827ebbe66ab",
       "s": 67450
@@ -139,8 +144,8 @@
     },
     {
       "p": "data/transferdata.js",
-      "h": "2f499049017c1962259ba15b4e362894f343f9ba53be42ca25ee3bc2a6070542",
-      "s": 9629
+      "h": "61a346dc56f3b3f5863fc86cf37735977912ea443d5e034428b1f1588111340b",
+      "s": 9645
     },
     {
       "p": "data/useAppData.js",
@@ -171,6 +176,11 @@
       "p": "domain/executive.js",
       "h": "0cce40287a759b24924bdcbb284be9413d0f57f2e39465350a8c9a5d627e7c1a",
       "s": 17166
+    },
+    {
+      "p": "domain/finishedexports.js",
+      "h": "c50bce75bb0941ecdf0a51f332a5309031d8030f6ddae357de9770908daab04a",
+      "s": 6831
     },
     {
       "p": "domain/flow.js",
@@ -214,13 +224,13 @@
     },
     {
       "p": "domain/transfers.js",
-      "h": "cfec202aec393e3b5fc95cf39a8773fa39329d14c091505358a7ba4b8819d00e",
-      "s": 4850
+      "h": "f29a1dc408e14efdb669686c2bec8625a81da059b8fe29b812b20deaafa7d190",
+      "s": 5875
     },
     {
       "p": "index.html",
-      "h": "77231bd903a3dcfe4226af876371526c0fea32e8e519ff44ad021b1eebbc7072",
-      "s": 36490
+      "h": "da405118ff6a5dde92ee11c1f36375e9ce13805f67313afe598ae37f73813c0a",
+      "s": 37072
     },
     {
       "p": "manifest.json",
@@ -339,13 +349,13 @@
     },
     {
       "p": "modules/orders/completed.js",
-      "h": "2a1abb7206fc14664eaf03c7146a1b93606e50b50709219dbcfd9a08ba35d64f",
-      "s": 38436
+      "h": "2713975b96a495ebe9a20bbba5d539763fb4236ce631a3c516d77def1dfa35c8",
+      "s": 39379
     },
     {
       "p": "modules/orders/orderdetail.js",
-      "h": "a57c17c397a726fb05a1da5c6a134b1b3744f0ed32a64f1c05ded56c651c4b74",
-      "s": 16721
+      "h": "49397972cb1f7b2910c110f71242eb30b781166fecb0c807c6ad34140f05082a",
+      "s": 16780
     },
     {
       "p": "modules/orders/orders.js",
@@ -393,6 +403,11 @@
       "s": 35038
     },
     {
+      "p": "modules/records/pages_fgexport.js",
+      "h": "49a43556a0b558b8b4acbea8b2c8c6a52ba249172fb29a8bfee632f82ef19011",
+      "s": 29846
+    },
+    {
       "p": "modules/records/pages_hr_docs.js",
       "h": "14dd9e4ed5eef3e163a2e09a50e4cb3dbeb26cafaf69948746adc3cc636971b3",
       "s": 11194
@@ -404,8 +419,8 @@
     },
     {
       "p": "modules/records/pages_kho_qc.js",
-      "h": "5df6d63647a32034e768f49bfa6f5ec21091212cd307d435d3e27f46976657b4",
-      "s": 26120
+      "h": "88373e805242c0f3929342c19e7906be9bd07d8b5c81a039e77e0c1660a3eb98",
+      "s": 14077
     },
     {
       "p": "modules/records/pages_ops_maint.js",
@@ -414,8 +429,8 @@
     },
     {
       "p": "modules/records/pages_transfer.js",
-      "h": "35540a484c6133a40da0dc61e3083646f1fb8c72a151a20723d8664526124079",
-      "s": 33694
+      "h": "8f63c26702b7cc853c61d9dba9b3ab58ec5efeaccc50c68e33db4f1f7dcab7c3",
+      "s": 42506
     },
     {
       "p": "modules/records/section.js",
@@ -439,7 +454,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "d9a4c3f40eb31373549355ba6755b16152e06bfd0cc6b448638313f45f2f1249",
+      "h": "67241ec49299a37a3398f037dd6d9340c92c4e0d43b2815f289c6cf70f2e32ee",
       "s": 5584
     },
     {
@@ -449,7 +464,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "5caa3b56bcd03785b388f68773da9c62fa8478b522ffa193e364544b31cb61f2",
+      "h": "15e344ec4a5a7c9570dd73c898de4d17e14e1b01738d1c092b111a192414ad8b",
       "s": 507
     },
     {
@@ -459,8 +474,8 @@
     },
     {
       "p": "sw.js",
-      "h": "c801d183a21023d5df4b8871148d30767c07a2501667b07e2ac8d0ffd40317c4",
-      "s": 8145
+      "h": "22f7b904e008bdbbae502df6b6a10e0419fe8e05c9ae8714e35d2618f031be6f",
+      "s": 8253
     },
     {
       "p": "ui/components.js",
@@ -534,8 +549,8 @@
     },
     {
       "p": "version.json",
-      "h": "6e202834e7d7e27566ae6d3828a219dd98af1db183679b10d1164718471e99f2",
-      "s": 1526
+      "h": "bf60045764cd9819c063dca3a82ffdad2001e09f3a5110c84d7a1a8d19f7b326",
+      "s": 1513
     }
   ]
 }

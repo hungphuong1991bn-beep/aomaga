@@ -8,10 +8,15 @@ const AMG_TX_RECEIPT_STATUS = {
   da_cap: { label: "Đã cấp cho sản xuất", get color() { return COLORS.green; } },
   huy: { label: "Đã hủy", get color() { return COLORS.textFaint; } }
 };
+// Danh mục nguyên liệu: MỘT mảng duy nhất — thêm loại mới chỉ cần thêm một dòng ở đây (hoặc chọn "Loại khác" và tự nhập tên ngay trên phiếu, không cần sửa chương trình).
+// dia: đường kính (mm) tự điền khi chọn loại dây fi tròn. Giá trị cũ (loai_a, osan, khac) của phiếu đã lập vẫn hiển thị đúng.
 const AMG_TX_MATERIAL_TYPES = [
-  { value: "loai_a", label: "Loại A" },
-  { value: "osan", label: "Osan" },
-  { value: "khac", label: "Loại khác" }
+  { value: "day_fi_2_6", label: "Dây fi tròn 2.6", dia: 2.6 },
+  { value: "day_fi_3_1", label: "Dây fi tròn 3.1", dia: 3.1 },
+  { value: "day_fi_1_6", label: "Dây fi tròn 1.6", dia: 1.6 },
+  { value: "loai_a", label: "Nguyên liệu loại A" },
+  { value: "osan", label: "Nguyên liệu Osan" },
+  { value: "khac", label: "Loại khác (tự nhập tên)" }
 ];
 // Quy cách dây gợi ý (cho phép nhập đường kính khác trong ô đường kính)
 const AMG_TX_WIRE_SPECS = [
@@ -20,6 +25,8 @@ const AMG_TX_WIRE_SPECS = [
   { value: "fi 3.1", label: "fi 3.1", dia: 3.1 }
 ];
 const AMG_TX_LABEL = (list, v) => { const o = list.find(x => x.value === v); return o ? o.label : (v || "—"); };
+// Tên nguyên liệu hiển thị của một phiếu (loại "khác" dùng tên tự nhập)
+const AMG_TX_MATERIALNAME = r => (r && r.materialType === "khac" && String(r.materialName || "").trim()) ? String(r.materialName).trim() : AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, r && r.materialType);
 const amgTxR2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const amgTxKg = v => { const n = typeof v === "number" ? v : parseFloat(String(v === undefined || v === null ? "" : v).replace(",", ".")); return Number.isFinite(n) ? n : NaN; };
 
@@ -44,6 +51,7 @@ function amgTxValidateReceipt(rec) {
   if (!String(rec.giver || "").trim()) e.giver = "Nhập người giao";
   if (!String(rec.receiver || "").trim()) e.receiver = "Nhập người nhận";
   if (!rec.materialType) e.materialType = "Chọn loại nguyên liệu";
+  else if (rec.materialType === "khac" && !String(rec.materialName || "").trim()) e.materialName = "Nhập tên nguyên liệu";
   if (!String(rec.wireSpec || "").trim() && !String(rec.diameter || "").trim()) e.wireSpec = "Chọn quy cách dây hoặc nhập đường kính";
   if (!Number.isFinite(kg) || kg <= 0) e.kg = "Số kg phải là số lớn hơn 0";
   else if (kg > 1000000) e.kg = "Số kg quá lớn, kiểm tra lại";
@@ -61,7 +69,7 @@ function amgTxReceiptTotals(receipts) {
   const sum = (keyFn) => { const m = {}; live.forEach(r => { const k = keyFn(r) || "(chưa ghi)"; m[k] = amgTxR2((m[k] || 0) + (Number(r.kg) || 0)); }); return m; };
   return {
     total: amgTxR2(live.reduce((s, r) => s + (Number(r.kg) || 0), 0)),
-    byType: sum(r => AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, r.materialType)),
+    byType: sum(r => AMG_TX_MATERIALNAME(r)),
     byDiameter: sum(r => r.diameter ? "fi " + String(r.diameter).replace(/^fi\s*/i, "") : r.wireSpec),
     byDate: sum(r => r.date),
     byShift: sum(r => (AMG_SHIFT_LABEL && AMG_SHIFT_LABEL[r.shift]) || r.shift),

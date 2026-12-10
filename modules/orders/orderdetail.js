@@ -120,7 +120,7 @@ function OrderDetailModal({ order, auditLog, extra, runs, entries, currentUser, 
       return rkh("div", null, mi.map(i => row(`${i.id} · ${i.type} · ${amgFmtDate(i.date)}`, i.result === "dat" ? "Đạt" : "NG")), mn.map(n => row(`${n.id} · ${n.defect || ""}`, (NCR_STATUS[n.status] || {}).label || n.status)));
     })(),
 
-    tab === "material" && rkh(TxOrderTrace, { order, receipts: (extra && extra.productionMaterialReceipts) || [] }),
+    tab === "material" && rkh(TxOrderTrace, { order, receipts: (extra && extra.productionMaterialReceipts) || [], exports: (extra && extra.productionFinishedExports) || [] }),
     tab === "edits" && rkh(OrderHistoryList, { auditLog: auditLog || [], orderId: order.id }),
 
     tab === "ship" && rkh("div", null,
