@@ -123,20 +123,20 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
     ok(rules.includes('productionMaterialReceipts'));
     eq(JSON.stringify(await list('lots')) + JSON.stringify(await list('stockMoves')), lotsBefore);
   });
-  await T('U1. Tab "Nhập liệu nguyên liệu": 2 mục (Nhập liệu, Kho cũ), KPI tính từ dữ liệu thật; không còn Xuất TP / bàn giao', async () => {
+  await T('U1. Tab "Nhập liệu nguyên liệu" (v83): 4 khu vực, KPI tính từ dữ liệu thật; đã gỡ hẳn Kho cũ (lô)', async () => {
     await refresh(); page(); await sleep(150);
     const txt = w.document.body.textContent; ok(txt.includes('Nhập liệu nguyên liệu'));
-    ['Nhập liệu', 'Kho cũ (lô)'].forEach(s => ok(btn(s) || $$('[role=tab]').some(x => x.textContent.includes(s)), 'thiếu mục ' + s));
-    ['Xuất thành phẩm', 'Tổng hợp & đối chiếu', 'Lịch sử luân chuyển', 'Bàn giao'].forEach(s => ok(!txt.includes(s), 'còn mục ' + s));
-    ['Tổng số phiếu nhập liệu', 'Kg nhập hôm nay', 'Kg nhập trong tháng', 'Đơn hàng được cấp nguyên liệu', 'Phiếu chờ xác nhận', 'Kg đã cấp cho sản xuất'].forEach(k => ok(txt.includes(k), 'thiếu KPI ' + k));
+    ['Nhập nguyên liệu', 'Xuất thành phẩm sang kho', 'Lịch sử giao dịch'].forEach(s => ok($$('[role=tab]').some(x => x.textContent.includes(s)), 'thiếu khu vực ' + s));
+    ['Kho cũ', 'Tổng hợp & đối chiếu', 'Bàn giao ca'].forEach(s => ok(!txt.includes(s), 'còn mục ' + s));
+    ['Nguyên liệu đã nhập trong kỳ', 'Thành phẩm đã xuất sang kho', 'Đơn hàng đã nhập nguyên liệu', 'Đơn hàng đã xuất thành phẩm', 'Số phiếu nhập', 'Số phiếu xuất'].forEach(k => ok(txt.includes(k), 'thiếu KPI ' + k));
     ok(txt.includes('NL-' + TODAY.replace(/-/g, '') + '-001'), 'bảng phải có mã phiếu thật');
     ok(!txt.includes('Chưa có phiếu nhập liệu'));
   });
   await T('U2. Lập phiếu nhập liệu bằng form: chọn đơn → tự điền khách hàng; lưu thật vào DB với mã mới', async () => {
-    await refresh(); page(); await sleep(100); click(btn('+ Nhập liệu')); await sleep(100);
+    await refresh(); page(); await sleep(100); click(btn('+ Tạo phiếu nhập')); await sleep(100);
     ['A. Thông tin phiếu', 'B. Thông tin nguyên liệu', 'C. Liên kết sản xuất'].forEach(g => ok(w.document.body.textContent.toUpperCase().includes(g.toUpperCase()), 'thiếu nhóm ' + g));
     setVal(ctl('Đơn hàng (không bắt buộc)'), 'O2'); await sleep(60); ok(w.document.body.textContent.includes('Hoàng Gia'), 'khách hàng không tự điền');
-    setVal(ctl('Người giao (kho)'), 'Thủ kho Bình'); setVal(ctl('Loại nguyên liệu'), 'osan'); setVal(ctl('Quy cách dây'), 'fi 3.1'); await sleep(40);
+    setVal(ctl('Người giao (kho)'), 'Thủ kho Bình'); setVal(ctl('Loại nguyên liệu'), 'osan'); setVal(ctl('Quy cách nguyên liệu'), 'fi 3.1'); await sleep(40);
     eq(ctl('Đường kính (mm)').value, '3.1'); setVal(ctl('Số kg thực nhập'), '0'); await sleep(40);
     click(btn('Lưu phiếu')); await sleep(80); ok(w.document.body.textContent.includes('Số kg phải là số lớn hơn 0'), 'phải báo lỗi kg = 0');
     const before = (await list('productionMaterialReceipts')).length;
@@ -152,7 +152,7 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
     click(btn('Xác nhận')); await sleep(100); click($$('button').filter(b => b.textContent.trim() === 'Xác nhận').pop()); await sleep(250);
     await until(async () => (await list('productionMaterialReceipts')).find(x => x.id === r.id).status === 'da_xn', 3000, 'chưa xác nhận');
     cleanup(); setUser(EMP); await refresh(); page(); await sleep(100);
-    ok(!btn('+ Nhập liệu'), 'nhân viên không được thấy nút lập phiếu'); click($$('tbody tr')[0]); await sleep(100); ok(!btn('Xác nhận') && !btn('Hủy phiếu') && !btn('Sửa'), 'nhân viên không được thấy nút thao tác'); setUser(ADMIN);
+    ok(!btn('+ Tạo phiếu nhập'), 'nhân viên không được thấy nút lập phiếu'); click($$('tbody tr')[0]); await sleep(100); ok(!btn('Xác nhận') && !btn('Hủy phiếu') && !btn('Sửa'), 'nhân viên không được thấy nút thao tác'); setUser(ADMIN);
   });
   await T('U5. Bộ lọc + Xuất Excel theo bộ lọc; phân trang hiển thị', async () => {
     await refresh(); page(); await sleep(100);
@@ -161,13 +161,15 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
     setVal($$('input[aria-label="Tìm kiếm"]')[0], ''); setVal($$('select[aria-label="Loại nguyên liệu: tất cả"]')[0], 'osan'); await sleep(60);
     const visible = $$('tbody tr').length; eq(visible, (await list('productionMaterialReceipts')).filter(r => r.materialType === 'osan').length);
     click(btn('Xuất Excel')); eq(cap.length, 1); eq(cap[0].name, 'nhap-lieu-nguyen-lieu.xlsx');
-    const rows = w.XLSX.utils.sheet_to_json(cap[0].wb.Sheets[cap[0].wb.SheetNames[0]]); eq(rows.length, visible, 'Excel phải theo bộ lọc'); ok(rows.every(r => r['Loại nguyên liệu'] === 'Osan'));
-    ['Mã phiếu', 'Ngày nhập', 'Ca', 'Quy cách dây', 'Đường kính (mm)', 'Số kg', 'Đơn hàng', 'Khách hàng', 'Người giao', 'Người nhận', 'Trạng thái'].forEach(c => ok(c in rows[0], 'thiếu cột Excel ' + c));
+    const rows = w.XLSX.utils.sheet_to_json(cap[0].wb.Sheets[cap[0].wb.SheetNames[0]]); eq(rows.length, visible, 'Excel phải theo bộ lọc'); ok(rows.every(r => r['Loại nguyên liệu'] === 'Nguyên liệu Osan'));
+    ['Mã phiếu', 'Ngày nhập', 'Ca', 'Quy cách nguyên liệu', 'Đường kính (mm)', 'Số kg', 'Đơn hàng', 'Khách hàng', 'Người giao', 'Người nhận', 'Trạng thái'].forEach(c => ok(c in rows[0], 'thiếu cột Excel ' + c));
     ok($('.mes-scroll-x') && $('.amg-tx-pager'), 'bảng phải nằm trong vùng cuộn + có phân trang');
   });
-  await T('U7. Kho cũ (lô, nhập/xuất) vẫn mở được trong tab "Kho cũ (lô)"', async () => {
-    await refresh(); page(); await sleep(100); click($$('[role=tab]').find(x => x.textContent.includes('Kho cũ'))); await sleep(120);
-    ok(w.document.body.textContent.includes('Lô nguyên liệu'), 'phải hiển thị phân hệ kho cũ');
+  await T('U7. Đã gỡ hẳn giao diện Kho cũ (lô): không còn tab/nút/trang; dữ liệu lots, stockMoves không bị xóa', async () => {
+    await refresh(); page(); await sleep(100);
+    ok(!$$('[role=tab],button').some(x => /Kho cũ|Nhập lô mới/.test(x.textContent)), 'còn nút/tab Kho cũ');
+    eq(R('typeof WarehousePage'), 'undefined'); eq(R('typeof lotRemaining'), 'undefined');
+    eq(JSON.stringify(await list('lots')) + JSON.stringify(await list('stockMoves')), lotsBefore);
   });
   await T('U8. Không có lỗi React/console trong các thao tác trên', async () => { const bad = errs.filter(e => !/act\(|Warning: An update|not wrapped in act/.test(e)); eq(bad, []); });
 

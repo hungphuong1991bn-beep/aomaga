@@ -21,7 +21,9 @@ function amgBuildOrderArchive(order, runs, entries, extra, auditLog, nowMs) {
   const sums = amgSumTimings(myRuns, nowMs, order);
   // truy ngược từ đơn → phiếu nhập liệu nguyên liệu (tổng hợp suy ra, không ghi đè số liệu đơn)
   const receipts = ((extra && extra.productionMaterialReceipts) || []).filter(r => r.orderId === order.id).sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
-  return { unit, rd, route, runRows, stageRows, entries: myEntries, bom, issued, receipts, span: sp, sums,
+  // truy ngược từ đơn → phiếu xuất thành phẩm sang kho (v83)
+  const fgExports = ((extra && extra.productionFinishedExports) || []).filter(v => v.orderId === order.id).sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  return { unit, rd, route, runRows, stageRows, entries: myEntries, bom, issued, receipts, fgExports, span: sp, sums,
     prodText: amgDurationText(sp.from, order.completedAt || sp.to), netText: amgHm(sums.netMs),
     machines: [...new Set(runRows.map(r => r.machine))] };
 }
@@ -40,7 +42,8 @@ function amgOrderReportHtml(order, A) {
   <h2>Lịch sử sản lượng</h2>${tbl(["Thời gian", "Công đoạn", "Máy", "Sản lượng", "Người ghi", "Ghi chú"], A.entries.filter(x => !x.voided).map(x => [amgFmtDateTime(x.enteredAt), amgStageLabel(x.stageKey), x.machineId, `${f(x.qty)} ${x.unit || A.unit}`, x.enteredBy || "", x.note || ""]))}
   <h2>BOM và định mức</h2>${tbl(["Vật tư", "Định mức", "Nhu cầu theo SL đặt", "Ghi chú"], A.bom.map(b => [b.material, `${f(b.norm)} ${b.unit}`, b.total === null ? "—" : `${f(b.total)} ${b.unit}`, b.note]))}
   <h2>Vật tư đã xuất cho đơn</h2>${tbl(["Lô", "Vật tư", "Số lượng"], A.issued.map(i => [i.lot, i.material, `${f(i.qty)} ${i.unit}`]))}
-  <h2>Nguyên liệu cấp cho đơn (phiếu nhập liệu)</h2>${tbl(["Mã phiếu", "Ngày", "Loại", "Quy cách dây", "Số kg", "Trạng thái"], (A.receipts || []).map(r => [r.code || r.id, amgFmtDate(r.date), AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, r.materialType), r.wireSpec || "", f(r.kg), AMG_TX_RECEIPT_STATUS[r.status].label]))}
+  <h2>Nguyên liệu cấp cho đơn (phiếu nhập liệu)</h2>${tbl(["Mã phiếu", "Ngày", "Loại", "Quy cách", "Số kg", "Trạng thái"], (A.receipts || []).map(r => [r.code || r.id, amgFmtDate(r.date), AMG_TX_MATERIALNAME(r), r.wireSpec || "", f(r.kg), AMG_TX_RECEIPT_STATUS[r.status].label]))}
+  <h2>Thành phẩm xuất sang kho (phiếu xuất)</h2>${tbl(["Mã phiếu", "Ngày", `Số lượng (${A.unit})`, "Người giao", "Người nhận kho", "Trạng thái"], (A.fgExports || []).map(v => [v.code || v.id, amgFmtDate(v.date), f(v.kg), v.giver || "", v.receiver || "", AMG_FX_VOUCHER_STATUS[v.status].label]))}
   <div class="sig"><div>Người lập<br><br><br></div><div>Quản đốc<br><br><br></div><div>Giám đốc<br><br><br></div></div>`;
 }
 
@@ -103,7 +106,8 @@ function CompletedDetailModal({ order, runs, entries, auditLog, extra, scrap, on
     { name: "Sản lượng", columns: [{ label: "Thời gian", export: e => amgFmtDateTime(e.enteredAt) }, { label: "Công đoạn", export: e => amgStageLabel(e.stageKey) }, { label: "Máy", key: "machineId" }, { label: "Sản lượng", key: "qty" }, { label: "Đơn vị", export: e => e.unit || u }, { label: "NG", export: e => e.ng || "" }, { label: "Người ghi", key: "enteredBy" }, { label: "Đã hủy", export: e => e.voided ? "Có" : "" }, { label: "Ghi chú", key: "note" }], rows: A.entries },
     { name: "BOM", columns: [{ label: "Vật tư", key: "material" }, { label: "Định mức", key: "norm" }, { label: "Đơn vị", key: "unit" }, { label: "Nhu cầu theo SL đặt", export: b => b.total === null ? "" : b.total }, { label: "Ghi chú", key: "note" }], rows: A.bom },
     { name: "Vật tư xuất", columns: [{ label: "Lô", key: "lot" }, { label: "Vật tư", key: "material" }, { label: "Số lượng", key: "qty" }, { label: "Đơn vị", key: "unit" }], rows: A.issued },
-    { name: "Nhập liệu NL", columns: [{ label: "Mã phiếu", export: r => r.code || r.id }, { label: "Ngày", export: r => amgFmtDate(r.date) }, { label: "Loại", export: r => AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, r.materialType) }, { label: "Quy cách dây", key: "wireSpec" }, { label: "Số kg", key: "kg" }, { label: "Người giao", key: "giver" }, { label: "Người nhận", key: "receiver" }, { label: "Trạng thái", export: r => AMG_TX_RECEIPT_STATUS[r.status].label }], rows: A.receipts }]);
+    { name: "Nhập liệu NL", columns: [{ label: "Mã phiếu", export: r => r.code || r.id }, { label: "Ngày", export: r => amgFmtDate(r.date) }, { label: "Loại", export: r => AMG_TX_MATERIALNAME(r) }, { label: "Quy cách", key: "wireSpec" }, { label: "Số kg", key: "kg" }, { label: "Người giao", key: "giver" }, { label: "Người nhận", key: "receiver" }, { label: "Trạng thái", export: r => AMG_TX_RECEIPT_STATUS[r.status].label }], rows: A.receipts },
+    { name: "Xuất thành phẩm", columns: [{ label: "Mã phiếu", export: r => r.code || r.id }, { label: "Ngày", export: r => amgFmtDate(r.date) }, { label: "Số lượng", key: "kg" }, { label: "Người giao", key: "giver" }, { label: "Người nhận kho", key: "receiver" }, { label: "Trạng thái", export: r => AMG_FX_VOUCHER_STATUS[r.status].label }], rows: A.fgExports || [] }]);
   return rkh(Modal, { title: amgOrderLabel(order), onClose, width: 960 },
     rkh("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(165px,1fr))", gap: 8, padding: 12, borderRadius: 10, background: COLORS.bgInset, border: `1px solid ${COLORS.border}`, marginBottom: 12 } },
       [["Nguyên liệu", order.materialCode || "—"], ["Số lượng đặt", `${fmtNum(order.quantity)} ${u}`], ["Thành phẩm", `${fmtNum(A.rd.finished)} ${u}`], ["Ngày nhận · giao", `${amgFmtDate(order.orderDate)} · ${order.deliveryDate ? amgFmtDate(order.deliveryDate) : "—"}`], ["Hoàn thành lúc", amgFmtDateTime(order.completedAt)], ["Thời gian sản xuất", A.prodText], ["Máy chạy thực tế", A.netText], ["Xác nhận bởi", `${order.completedBy || "—"}${order.completionMode === "manual" ? " (thủ công)" : " (tự động)"}`], ["Quy trình", A.route.map(amgStageLabel).join(" → ")]]
@@ -127,7 +131,7 @@ function CompletedDetailModal({ order, runs, entries, auditLog, extra, scrap, on
         rkh("tbody", null, A.bom.map((b, i) => rkh("tr", { key: i }, rkh("td", null, b.material), rkh("td", { className: "mes-mono" }, `${fmtNum(b.norm)} ${b.unit}`), rkh("td", { className: "mes-mono" }, b.total === null ? "—" : `${fmtNum(b.total)} ${b.unit}`), rkh("td", null, b.note)))))),
       rkh("div", { style: { margin: "12px 0 4px", fontSize: FZ(12), fontWeight: 800, color: COLORS.textDim } }, "LỊCH SỬ SỬ DỤNG VẬT TƯ (đã xuất cho đơn)"),
       A.issued.length === 0 ? empty("Chưa có phiếu xuất vật tư gắn với đơn này.") : A.issued.map(i => row(`${i.lot} – ${i.material}`, `${fmtNum(i.qty)} ${i.unit}`))),
-    tab === "material" && rkh(TxOrderTrace, { order, receipts: A.receipts }),
+    tab === "material" && rkh(TxOrderTrace, { order, receipts: A.receipts, exports: A.fgExports }),
     tab === "quality" && (insp.length + ncr.length === 0 ? empty("Chưa có phiếu kiểm tra hoặc phiếu NG gắn với đơn này.") : rkh("div", null, insp.map(i => row(`${i.id} · ${i.type || ""} · ${amgFmtDate(i.date)}`, i.result === "dat" ? "Đạt" : "NG")), ncr.map(n => row(`${n.id} · ${n.defect || ""}`, (typeof NCR_STATUS !== "undefined" && NCR_STATUS[n.status] ? NCR_STATUS[n.status].label : n.status))))),
     tab === "ng" && rkh("div", null,
       ncr.length === 0 ? empty("Không có phiếu NG gắn với đơn.") : ncr.map(n => row(`${n.id} · ${n.defect || ""} · máy ${n.machineId || "—"}`, amgFmtDate(n.openedDate))),

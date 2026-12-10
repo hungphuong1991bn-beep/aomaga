@@ -23,7 +23,7 @@ function amgTxAudit(ctx, col, action, rec, detail, extra) {
   ctx.set(FS.audit, id, Object.assign({ id, ts: new Date().toISOString(), type: "record_" + action, col, targetId: rec.id, user: amgTxWho(), detail, date: amgTodayKey() }, extra || {}));
 }
 const AMG_TX_PERSIST_FIELDS = {
-  productionMaterialReceipts: ["date", "shift", "giver", "receiver", "materialType", "wireSpec", "diameter", "kg", "lotNo", "note", "orderId", "materialCode", "purpose", "stageKey"],
+  productionMaterialReceipts: ["date", "shift", "giver", "receiver", "materialType", "materialName", "wireSpec", "diameter", "kg", "lotNo", "note", "orderId", "materialCode", "purpose", "stageKey"],
 };
 function amgTxPick(col, src) {
   const o = {};

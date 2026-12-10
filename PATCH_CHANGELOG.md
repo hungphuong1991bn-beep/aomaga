@@ -1,3 +1,65 @@
+# PATCH v83 — Nhập liệu nguyên liệu: gỡ "Kho cũ (lô)" · thiết kế lại 4 khu vực · bổ sung XUẤT THÀNH PHẨM SANG KHO
+
+## 1. Đã XÓA
+- Mục **Kho cũ (lô)** trong tab *Nhập liệu nguyên liệu*: giao diện, nút "Nhập lô mới", bảng lô, bộ lọc, phiếu nhập/xuất lô, tổng hợp theo lô (`WarehousePage`, `lotRemaining`) và liên kết dẫn tới trang đó.
+- **Không xóa dữ liệu**: collection `lots`, `stockMoves` vẫn nằm nguyên trong cơ sở dữ liệu và vẫn được sao lưu. Giữ lại có chủ ý: QA/QC (phiếu kiểm IQC, NG, Truy xuất) vẫn đọc `lots`; chi tiết đơn / báo cáo đơn hoàn thành vẫn hiển thị lịch sử "Vật tư xuất" cũ (chỉ đọc) để không mất lịch sử sản xuất.
+
+## 2. Đã NÂNG CẤP
+- Tab *Nhập liệu nguyên liệu* chia **4 khu vực**: (1) Tổng quan KPI + bộ lọc kỳ (ngày / tháng / khoảng ngày / tất cả) và đơn hàng; (2) Nhập nguyên liệu; (3) Xuất thành phẩm sang kho; (4) Lịch sử giao dịch. Màu: nhập = xanh dương, xuất = xanh lá.
+- 6 KPI lấy từ dữ liệu thật: nguyên liệu đã nhập (kg), thành phẩm đã xuất (kg), số đơn đã nhập NL, số đơn đã xuất TP, số phiếu nhập, số phiếu xuất (không tính phiếu hủy).
+- Danh mục nguyên liệu: Dây fi tròn 2.6 / 3.1 / 1.6, Nguyên liệu loại A, Nguyên liệu Osan, "Loại khác (tự nhập tên)". Mở rộng = thêm 1 dòng vào `AMG_TX_MATERIAL_TYPES` (domain/transfers.js) hoặc nhập tên ngay trên phiếu. Phiếu cũ (loai_a, osan, khac) hiển thị đúng.
+- Bảng có sắp xếp (bấm tiêu đề cột), phân trang, chế độ thẻ trên điện thoại. Chi tiết đơn (tab Nguyên liệu) và đơn hoàn thành: tổng nhập theo loại, các lần nhập, các lần xuất thành phẩm. Excel/báo cáo in đơn hoàn thành có thêm mục xuất thành phẩm.
+
+## 3. Chức năng MỚI — Xuất thành phẩm sang kho
+- **Thành phẩm đủ điều kiện xuất** = sản lượng thực tế của **công đoạn cuối** trong quy trình của đơn. Không lấy nguyên liệu đầu vào hay bán thành phẩm. Không tự tạo phiếu.
+- Phiếu `XTP-YYYYMMDD-NNN` (mã tự sinh, không dùng lại mã phiếu hủy). Một đơn xuất **nhiều lần**; tổng hoàn thành / đã xuất / còn chờ xuất tự tính; trạng thái đơn: *Chờ xuất → Đã xuất một phần → Đã xuất đủ*. Trạng thái bàn giao của phiếu: *Chờ kho nhận → Đã bàn giao* (kho xác nhận) hoặc *Đã hủy*.
+- Chặn xuất vượt số còn lại (kiểm tra lại trong giao dịch với sản lượng mới nhất) — đã thử 5 thiết bị cùng xuất: chỉ đúng số phiếu vừa đủ được ghi. Chống trùng phiếu (khóa `clientKey` mỗi lần mở biểu mẫu).
+- Điều chỉnh (bắt buộc lý do, lưu lịch sử trên phiếu + nhật ký) và hủy (bắt buộc lý do, giữ phiếu để truy vết). Phiếu đã bàn giao chỉ Admin/Quản đốc sửa/hủy. **Không có xóa cứng** nên xóa phiếu không thể làm lệch tổng hợp. Có hộp xác nhận trước khi lập/điều chỉnh/xác nhận/hủy.
+- Không đổi sản lượng công đoạn, không đổi dữ liệu đơn hàng, không dựng lại quản lý kho.
+
+## 4. File MỚI
+| File | Nội dung |
+|---|---|
+| `domain/finishedexports.js` | Nghiệp vụ thuần: thành phẩm đủ điều kiện, trạng thái, mã phiếu, kiểm tra, tổng hợp |
+| `data/finishedexportdata.js` | Ghi dữ liệu trong giao dịch: lập / điều chỉnh / xác nhận nhận / hủy, sổ cái theo đơn |
+| `modules/records/pages_fgexport.js` | Giao diện: khu vực 3 (bảng, biểu mẫu, chi tiết đơn) và khu vực 4 (lịch sử) |
+| `docs/kiem-thu/accept83_xuat_thanh_pham.js` | Bộ nghiệm thu mới (16 kiểm tra) |
+| `PATCH_CHANGELOG.md` | Tài liệu này (nội dung patch v82 cũ ở cuối) |
+
+## 5. File ĐÃ SỬA
+| File | Thay đổi |
+|---|---|
+| `modules/records/pages_transfer.js` | Gỡ Kho cũ (lô); trang 4 khu vực + KPI/bộ lọc kỳ; bảng sắp xếp; form nhập có danh mục mới; truy xuất theo đơn có phần xuất TP |
+| `modules/records/pages_kho_qc.js` | Xóa `WarehousePage`, `lotRemaining` (giữ phần QA/QC) |
+| `domain/transfers.js`, `data/transferdata.js` | Danh mục nguyên liệu mới, `AMG_TX_MATERIALNAME`, trường `materialName` |
+| `core/collections.js` | Đăng ký `productionFinishedExports`, `productionFinishedLedger` |
+| `core/backup.js` | Sao lưu thêm `productionMaterialReceipts`, `productionFinishedExports`, `productionFinishedLedger` |
+| `docs/firestore.rules` | Cho phép 2 collection mới (cần dán lại rules lên Firebase nếu bạn dùng Firestore) |
+| `modules/orders/orderdetail.js`, `modules/orders/completed.js` | Hiển thị / xuất Excel / in phiếu xuất thành phẩm của đơn |
+| `index.html`, `sw.js` | Thêm 3 script mới; `?v=83.0`; cache `mes-v83-0-nhap-lieu-xuat-tp` |
+| `docs/kiem-thu/accept74_transfers.js`, `accept57.js`, `check_assets.js`, `chay_tat_ca.sh` | Cập nhật theo bố cục/phiên bản mới, thêm accept83 |
+
+## 6. Thay đổi cơ sở dữ liệu
+Không cần migration. Collection mới tự tạo khi dùng lần đầu: `productionFinishedExports` (phiếu xuất), `productionFinishedLedger` (sổ cái theo đơn, id = id đơn, dùng làm khóa giao dịch). `productionFinishedTransfers` (v74 cũ) không dùng lại, dữ liệu cũ nguyên vẹn. Nếu dùng Firestore: cập nhật `docs/firestore.rules`.
+
+## 7. Kết quả kiểm thử (chạy trên bản đã sửa)
+`verify-repo` 51/51 · `accept83` 16/16 · `accept74` 16/16 · `check_assets` 13/13 · `render` 16/16 · toàn bộ `accept*`, `e2e*`, `roles`, `ota_client`, `ota_app` đạt.
+Không đạt nhưng **giống hệt bản gốc trước khi sửa**: `e2e_ops52` (KPI "Lệnh máy đang mở", 1 lỗi), `accept78_force_update`, `ota_core`, `ota_android` (lỗi môi trường chạy thử, không do patch).
+**Chưa kiểm tra bằng trình duyệt thật / thiết bị thật / nhiều máy thật** (mới dùng jsdom + CSDL giả lập): hãy xem thử giao diện desktop, tablet, điện thoại và thử 2 máy cùng xuất sau khi triển khai.
+
+## 8. Triển khai & cập nhật GitHub
+```bash
+cd /đường/dẫn/aomaga                       # thư mục source hiện tại
+unzip -o AOMAGA_MES_PATCH_NHAP_LIEU_XUAT_THANH_PHAM.zip   # cho phép ghi đè
+git status && git diff --stat               # kiểm tra các file thay đổi
+git add -A
+git commit -m "v83: gỡ Kho cũ (lô), thiết kế lại Nhập liệu nguyên liệu, thêm Xuất thành phẩm sang kho"
+git push origin main
+```
+Sau khi triển khai: mở ứng dụng 2 lần hoặc Ctrl+F5 để nạp bản `?v=83.0`.
+
+---
+# (Lịch sử) PATCH v82 trước đó
 # PATCH v82 — Kế hoạch sản xuất: Ủ nhiệt một máy chạy nhiều đơn hàng · gỡ Gối đầu / Mẻ ủ cũ / Bàn giao
 
 ## 1. Tóm tắt nghiệp vụ

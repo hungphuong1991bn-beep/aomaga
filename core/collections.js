@@ -12,5 +12,8 @@ const AMG_COLLECTIONS = {
   training:    { mod: "nhansu",   prefix: "DT",  label: "Đào tạo / đánh giá kỹ năng" },
   overtime:    { mod: "nhansu",   prefix: "TC",  label: "Tăng ca" },
   // v74 — Nhập liệu nguyên liệu: luồng MỚI, tách hẳn khỏi lots/stockMoves (giữ nguyên dữ liệu kho cũ). v82 đã gỡ Bàn giao ca và Xuất/bàn giao thành phẩm.
-  productionMaterialReceipts:  { mod: "kho", prefix: "NL", label: "Phiếu nhập liệu nguyên liệu" }
+  productionMaterialReceipts:  { mod: "kho", prefix: "NL", label: "Phiếu nhập liệu nguyên liệu" },
+  // v83 — Xuất thành phẩm sang kho: phiếu xuất (mỗi lần xuất một phiếu) + sổ cái theo đơn (khóa giao dịch chống xuất vượt). Tách hẳn productionFinishedTransfers cũ (v74, đã gỡ ở v82, dữ liệu cũ giữ nguyên).
+  productionFinishedExports:   { mod: "kho", prefix: "XTP", label: "Phiếu xuất thành phẩm sang kho" },
+  productionFinishedLedger:    { mod: "kho", prefix: "XL", label: "Sổ cái xuất thành phẩm theo đơn" }
 };

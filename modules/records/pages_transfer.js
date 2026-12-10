@@ -1,5 +1,6 @@
-/* ===================== NHẬP LIỆU NGUYÊN LIỆU (v74; v82 đã gỡ phần xuất/bàn giao thành phẩm) — GIAO DIỆN =====================
-   Thay tab "Kho & nguyên liệu". Dữ liệu kho cũ (lots, stockMoves) KHÔNG bị đụng tới và vẫn xem được ở tab "Kho cũ (lô)".
+/* ===================== NHẬP LIỆU NGUYÊN LIỆU + XUẤT THÀNH PHẨM SANG KHO (v74; v83 thiết kế lại 4 khu vực) — GIAO DIỆN =====================
+   v83: đã GỠ HẲN mục quản lý kho theo lô. Dữ liệu cũ (lots, stockMoves) KHÔNG bị xóa — chỉ không còn giao diện quản lý lô (QA/QC vẫn dùng lô khi kiểm tra đầu vào).
+   Khu vực: (1) Tổng quan KPI + bộ lọc kỳ/đơn · (2) Nhập nguyên liệu · (3) Xuất thành phẩm sang kho (pages_fgexport.js) · (4) Lịch sử giao dịch.
    Nghiệp vụ: domain/transfers.js · ghi dữ liệu: data/transferdata.js · quyền: core/policy.js (phân hệ "kho"). */
 
 const AMG_TX_CSS = `
@@ -50,20 +51,27 @@ function TxBars({ title, data, color, unit, limit, sortByKey }) {
     items.length === 0 ? rkh("div", { style: { fontSize: FZ(13), color: COLORS.textDim } }, "Chưa có dữ liệu.") : items.map(([k, v]) => rkh("div", { key: k, className: "amg-tx-bar", title: `${k}: ${fmtNum(v)} ${unit || "kg"}` },
       rkh("span", null, k), rkh("i", { style: { width: Math.max(2, v / max * 55) + "%", background: color } }), rkh("b", { className: "mes-mono" }, fmtNum(v)))));
 }
-// Bảng có phân trang + chế độ thẻ trên mobile
-function TxTable({ columns, rows, onRow, pageSize = 20, resetKey }) {
-  const [page, setPage] = useState(0);
+// Bảng có phân trang + sắp xếp (bấm tiêu đề cột) + chế độ thẻ trên mobile
+function TxTable({ columns, rows, onRow, pageSize = 20, resetKey, unitLabel, defaultSort }) {
+  const [page, setPage] = useState(0), [sort, setSort] = useState(defaultSort || null);
   useEffect(() => setPage(0), [resetKey]);
-  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const sorted = useMemo(() => {
+    if (!sort) return rows;
+    const col = columns.find(c => c.key === sort.key); if (!col || !col.sortValue) return rows;
+    const dir = sort.dir === "asc" ? 1 : -1;
+    return rows.slice().sort((a, b) => { const A = col.sortValue(a), B = col.sortValue(b); const c = typeof A === "number" && typeof B === "number" ? A - B : String(A ?? "").localeCompare(String(B ?? ""), "vi"); return c * dir; });
+  }, [rows, sort, columns]);
+  const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const cur = Math.min(page, pages - 1);
-  const slice = rows.slice(cur * pageSize, cur * pageSize + pageSize);
+  const slice = sorted.slice(cur * pageSize, cur * pageSize + pageSize);
+  const toggle = c => { if (!c.sortValue) return; setSort(p => p && p.key === c.key ? { key: c.key, dir: p.dir === "asc" ? "desc" : "asc" } : { key: c.key, dir: "asc" }); };
   return rkh("div", null,
     rkh("div", { className: "mes-scroll-x" }, rkh("table", { className: "mes-table amg-tx-cards" },
-      rkh("thead", null, rkh("tr", null, columns.map(c => rkh("th", { key: c.key, style: { textAlign: c.align || "left", whiteSpace: "nowrap" } }, c.label)))),
+      rkh("thead", null, rkh("tr", null, columns.map(c => rkh("th", { key: c.key, "aria-sort": sort && sort.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined, onClick: c.sortValue ? () => toggle(c) : undefined, style: { textAlign: c.align || "left", whiteSpace: "nowrap", cursor: c.sortValue ? "pointer" : "default", userSelect: "none" } }, c.label + (sort && sort.key === c.key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""))))),
       rkh("tbody", null, slice.map((r, i) => rkh("tr", { key: r.id, style: { cursor: onRow ? "pointer" : "default" }, onClick: onRow ? () => onRow(r) : undefined },
         columns.map(c => rkh("td", { key: c.key, "data-label": c.label, style: { textAlign: c.align || "left" } }, c.render ? c.render(r, cur * pageSize + i) : (r[c.key] ?? "—")))))))),
     rkh("div", { className: "amg-tx-pager mes-no-print" },
-      rkh("span", { style: { fontSize: FZ(13), color: COLORS.textDim } }, `${rows.length === 0 ? 0 : cur * pageSize + 1}–${Math.min(rows.length, cur * pageSize + pageSize)} / ${rows.length} phiếu`),
+      rkh("span", { style: { fontSize: FZ(13), color: COLORS.textDim } }, `${sorted.length === 0 ? 0 : cur * pageSize + 1}–${Math.min(sorted.length, cur * pageSize + pageSize)} / ${sorted.length} ${unitLabel || "phiếu"}`),
       rkh(Button, { size: "sm", variant: "ghost", disabled: cur === 0, onClick: () => setPage(cur - 1) }, "‹ Trước"),
       rkh("span", { style: { fontSize: FZ(13) } }, `Trang ${cur + 1}/${pages}`),
       rkh(Button, { size: "sm", variant: "ghost", disabled: cur >= pages - 1, onClick: () => setPage(cur + 1) }, "Sau ›")));
@@ -80,10 +88,11 @@ const amgTxActiveOrders = (orders, keepId) => (orders || []).filter(o => amgIsAc
 
 /* ---------- Form phiếu nhập liệu ---------- */
 function ReceiptForm({ rec, orders, staff, user, known, onClose, onSaved }) {
-  const [v, setV] = useState(() => rec ? Object.assign({}, rec) : { date: amgTodayKey(), shift: amgTxShiftValue(), giver: "", receiver: (user && (user.fullName || user.username)) || "", materialType: "loai_a", wireSpec: "fi 2.6", diameter: "2.6", kg: "", lotNo: "", note: "", orderId: "", purpose: "", stageKey: "" });
+  const [v, setV] = useState(() => rec ? Object.assign({}, rec) : { date: amgTodayKey(), shift: amgTxShiftValue(), giver: "", receiver: (user && (user.fullName || user.username)) || "", materialType: "day_fi_2_6", materialName: "", wireSpec: "fi 2.6", diameter: "2.6", kg: "", lotNo: "", note: "", orderId: "", purpose: "", stageKey: "" });
   const [errs, setErrs] = useState({}), [busy, setBusy] = useState(false), [top, setTop] = useState("");
   const set = (k, x) => setV(p => Object.assign({}, p, { [k]: x }));
   const order = v.orderId ? (orders || []).find(o => o.id === v.orderId) : null;
+  const typeChange = val => { const t = AMG_TX_MATERIAL_TYPES.find(x => x.value === val); setV(p => Object.assign({}, p, { materialType: val }, t && t.dia ? { wireSpec: "fi " + t.dia, diameter: String(t.dia) } : {})); };
   const specChange = val => { const s = AMG_TX_WIRE_SPECS.find(x => x.value === val); setV(p => Object.assign({}, p, { wireSpec: val, diameter: s ? String(s.dia) : p.diameter })); };
   async function submit(e) {
     e.preventDefault(); if (busy) return;
@@ -105,8 +114,9 @@ function ReceiptForm({ rec, orders, staff, user, known, onClose, onSaved }) {
         rkh(TxField, { label: "Người nhận (xưởng) *", err: errs.receiver }, I("receiver", { list: "amg-tx-staff", maxLength: 60 })),
         rkh(TxField, { label: "Trạng thái" }, rkh("div", { className: "amg-tx-fixed" }, rec ? AMG_TX_RECEIPT_STATUS[rec.status].label : "Chờ xác nhận"))),
       rkh(TxGroup, { title: "B. Thông tin nguyên liệu" },
-        rkh(TxField, { label: "Loại nguyên liệu *", err: errs.materialType }, rkh("select", { className: "mes-input", value: v.materialType || "", onChange: e => set("materialType", e.target.value) }, rkh("option", { value: "" }, "— Chọn —"), AMG_TX_MATERIAL_TYPES.map(o => rkh("option", { key: o.value, value: o.value }, o.label)))),
-        rkh(TxField, { label: "Quy cách dây *", err: errs.wireSpec }, rkh("select", { className: "mes-input", value: AMG_TX_WIRE_SPECS.some(s => s.value === v.wireSpec) ? v.wireSpec : (v.wireSpec ? "__khac" : ""), onChange: e => e.target.value === "__khac" ? set("wireSpec", " ") : specChange(e.target.value) }, rkh("option", { value: "" }, "— Chọn —"), AMG_TX_WIRE_SPECS.map(o => rkh("option", { key: o.value, value: o.value }, o.label)), rkh("option", { value: "__khac" }, "Quy cách khác..."))),
+        rkh(TxField, { label: "Loại nguyên liệu *", err: errs.materialType }, rkh("select", { className: "mes-input", value: v.materialType || "", onChange: e => typeChange(e.target.value) }, rkh("option", { value: "" }, "— Chọn —"), AMG_TX_MATERIAL_TYPES.map(o => rkh("option", { key: o.value, value: o.value }, o.label)))),
+        v.materialType === "khac" && rkh(TxField, { label: "Tên nguyên liệu *", err: errs.materialName }, I("materialName", { maxLength: 60, placeholder: "VD: Phôi đồng Ø8" })),
+        rkh(TxField, { label: "Quy cách nguyên liệu *", err: errs.wireSpec }, rkh("select", { className: "mes-input", value: AMG_TX_WIRE_SPECS.some(s => s.value === v.wireSpec) ? v.wireSpec : (v.wireSpec ? "__khac" : ""), onChange: e => e.target.value === "__khac" ? set("wireSpec", " ") : specChange(e.target.value) }, rkh("option", { value: "" }, "— Chọn —"), AMG_TX_WIRE_SPECS.map(o => rkh("option", { key: o.value, value: o.value }, o.label)), rkh("option", { value: "__khac" }, "Quy cách khác..."))),
         !AMG_TX_WIRE_SPECS.some(s => s.value === v.wireSpec) && v.wireSpec && rkh(TxField, { label: "Ghi quy cách khác" }, I("wireSpec", { maxLength: 40, placeholder: "VD: fi 1.2" })),
         rkh(TxField, { label: "Đường kính (mm)", err: errs.diameter }, I("diameter", { type: "number", step: "any", min: 0 })),
         rkh(TxField, { label: "Số kg thực nhập *", err: errs.kg }, I("kg", { type: "number", step: "any", min: 0, inputMode: "decimal" })),
@@ -145,7 +155,7 @@ function TxDetail({ kind, rec, orders, entries, transfers, receipts, auditLog, u
   const kv = (a, b) => rkh("div", { key: a }, rkh("div", { style: { fontSize: FZ(12), color: COLORS.textFaint } }, a), rkh("div", { style: { fontSize: FZ(14), whiteSpace: "pre-wrap" } }, b === undefined || b === null || b === "" ? "—" : b));
   const items = [
     ["Mã phiếu", rec.code || rec.id], ["Ngày nhập liệu", amgFmtDate(rec.date)], ["Ca", AMG_SHIFT_LABEL[rec.shift]], ["Người giao", rec.giver], ["Người nhận", rec.receiver],
-    ["Loại nguyên liệu", AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, rec.materialType)], ["Quy cách dây", rec.wireSpec], ["Đường kính", rec.diameter ? rec.diameter + " mm" : ""], ["Số kg thực nhập", fmtNum(rec.kg) + " kg"], ["Mã lô nguyên liệu", rec.lotNo],
+    ["Loại nguyên liệu", AMG_TX_MATERIALNAME(rec)], ["Quy cách nguyên liệu", rec.wireSpec], ["Đường kính", rec.diameter ? rec.diameter + " mm" : ""], ["Số kg thực nhập", fmtNum(rec.kg) + " kg"], ["Mã lô nguyên liệu", rec.lotNo],
     ["Đơn hàng", rec.orderId ? amgOrderLabel(order || rec.orderId) : "Cấp chung"], ["Khách hàng", rec.customer], ["Sản phẩm / quy cách", rec.orderSpec], ["Mã nguyên liệu", rec.materialCode], ["Công đoạn dự kiến", rec.stageKey ? amgStageLabel(rec.stageKey) : ""], ["Mục đích", rec.purpose], ["Ghi chú", rec.note]
   ];
   const stamps = [rec.confirmedAt && ["Xác nhận", `${amgFmtDateTime(rec.confirmedAt)} · ${rec.confirmedBy || ""}`], rec.issuedAt && ["Xác nhận đã cấp", `${amgFmtDateTime(rec.issuedAt)} · ${rec.issuedBy || ""}`], rec.cancelledAt && ["Hủy phiếu", `${amgFmtDateTime(rec.cancelledAt)} · ${rec.cancelledBy || ""} — ${rec.cancelReason || ""}`], ["Lập phiếu", `${amgFmtDateTime(rec.createdAt)} · ${rec.createdBy || ""}`], ["Cập nhật cuối", `${amgFmtDateTime(rec.updatedAt)} · ${rec.updatedBy || ""} (phiên bản ${rec.version || 1})`]].filter(Boolean);
@@ -175,12 +185,13 @@ function TxDetail({ kind, rec, orders, entries, transfers, receipts, auditLog, u
 }
 
 /* ---------- Danh sách + bộ lọc (dùng cho cả hai luồng) ---------- */
-function TxListPage({ kind, rows, orders, machines, staff, entries, transfers, receipts, auditLog, user, runs }) {
+function TxListPage({ kind, rows, orders, machines, staff, entries, transfers, receipts, auditLog, user, runs, openId, onOpened }) {
   useAmgTxStyle();
   const isR = true, ST = AMG_TX_RECEIPT_STATUS, accent = "#2563EB"; // v82: chỉ còn phiếu nhập liệu nguyên liệu
   const col = "productionMaterialReceipts";
   const [f, setF] = useState({ q: "", from: "", to: "", status: "", shift: "", type: "", stage: "", machine: "", customer: "", orderId: "" });
   const [form, setForm] = useState(null), [viewId, setViewId] = useState(null), [toast, setToast] = useState("");
+  useEffect(() => { if (openId) { setViewId(openId); onOpened && onOpened(); } }, [openId]);
   const today = amgTodayKey(), month = today.slice(0, 7);
   const setFv = (k, val) => setF(p => Object.assign({}, p, { [k]: val }));
   const tn = amgTxNorm(f.q);
@@ -193,30 +204,18 @@ function TxListPage({ kind, rows, orders, machines, staff, entries, transfers, r
     if (f.orderId && r.orderId !== f.orderId) return false;
     return !tn || [r.code, r.id, r.customer, r.orderSpec, r.orderId && amgOrderLabel(r.orderId), r.giver, r.receiver, r.lotNo, r.machineId, r.wireSpec].some(x => amgTxNorm(x).includes(tn));
   }).sort((a, b) => String(b.createdAt || b.date || "").localeCompare(String(a.createdAt || a.date || ""))), [rows, f, tn, isR]);
-  const live = rows.filter(r => r.status !== "huy");
-  const sumKg = (arr, k) => amgTxR2(arr.reduce((s, r) => s + (Number(r[k]) || 0), 0));
-  const kEntriesToday = (entries || []).filter(e => !e.voided && e.unit !== "m" && e.enteredAt && amgTodayKey(new Date(e.enteredAt)) === today);
-  const activeOrders = (orders || []).filter(amgIsActiveOrder);
-  const tiles = [
-    { label: "Tổng số phiếu nhập liệu", value: live.length, sub: rows.length - live.length ? `${rows.length - live.length} phiếu hủy` : undefined, tone: "info" },
-    { label: "Kg nhập hôm nay", value: fmtNum(sumKg(live.filter(r => r.date === today), "kg")), tone: "info" },
-    { label: "Kg nhập trong tháng", value: fmtNum(sumKg(live.filter(r => amgTxMonthKey(r.date) === month), "kg")), tone: "info" },
-    { label: "Đơn hàng được cấp nguyên liệu", value: new Set(live.filter(r => r.orderId).map(r => r.orderId)).size, tone: "none" },
-    { label: "Phiếu chờ xác nhận", value: rows.filter(r => r.status === "cho_xn").length, tone: rows.some(r => r.status === "cho_xn") ? "warn" : "none" },
-    { label: "Kg đã cấp cho sản xuất", value: fmtNum(amgTxIssuedKg(rows)), tone: "ok" }
-  ];
   const cols = [
     { key: "stt", label: "STT", render: (r, i) => i + 1 },
-    { key: "code", label: "Mã phiếu", render: r => rkh("b", { className: "mes-mono" }, r.code || r.id) },
-    { key: "date", label: "Ngày nhập", render: r => amgFmtDate(r.date), export: r => amgFmtDate(r.date) },
+    { key: "code", label: "Mã phiếu", sortValue: r => r.code || r.id, render: r => rkh("b", { className: "mes-mono" }, r.code || r.id) },
+    { key: "date", label: "Ngày nhập", sortValue: r => r.date || "", render: r => amgFmtDate(r.date), export: r => amgFmtDate(r.date) },
     { key: "shift", label: "Ca", render: r => AMG_SHIFT_LABEL[r.shift] || "—", export: r => AMG_SHIFT_LABEL[r.shift] || "" },
-    { key: "materialType", label: "Loại nguyên liệu", render: r => AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, r.materialType), export: r => AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, r.materialType) },
-    { key: "wireSpec", label: "Quy cách dây" },
+    { key: "materialType", label: "Loại nguyên liệu", sortValue: r => AMG_TX_MATERIALNAME(r), render: r => AMG_TX_MATERIALNAME(r), export: r => AMG_TX_MATERIALNAME(r) },
+    { key: "wireSpec", label: "Quy cách nguyên liệu" },
     { key: "diameter", label: "Đường kính (mm)", align: "right", render: r => r.diameter ?? "—" },
-    { key: "kg", label: "Số kg", align: "right", render: r => rkh("b", { className: "mes-mono" }, fmtNum(r.kg)) },
-    { key: "orderId", label: "Đơn hàng", render: r => r.orderId ? amgOrderLabel(r.orderId) : "Cấp chung", export: r => r.orderId ? amgOrderLabel(r.orderId) : "Cấp chung" },
-    { key: "customer", label: "Khách hàng" }, { key: "giver", label: "Người giao" }, { key: "receiver", label: "Người nhận" },
-    { key: "status", label: "Trạng thái", render: r => rkh(StatusPill, { map: ST, value: r.status }), export: r => ST[r.status].label }
+    { key: "kg", label: "Số kg", align: "right", sortValue: r => Number(r.kg) || 0, render: r => rkh("b", { className: "mes-mono" }, fmtNum(r.kg)) },
+    { key: "orderId", label: "Đơn hàng", sortValue: r => r.orderId ? amgOrderLabel(r.orderId) : "", render: r => r.orderId ? amgOrderLabel(r.orderId) : "Cấp chung", export: r => r.orderId ? amgOrderLabel(r.orderId) : "Cấp chung" },
+    { key: "customer", label: "Khách hàng", sortValue: r => r.customer || "" }, { key: "giver", label: "Người giao" }, { key: "receiver", label: "Người nhận" },
+    { key: "status", label: "Trạng thái", sortValue: r => r.status, render: r => rkh(StatusPill, { map: ST, value: r.status }), export: r => ST[r.status].label }
   ];
   const exportCols = cols.map(c => c.key === "stt" ? { label: "STT", export: r => list.indexOf(r) + 1 } : c);
   const customers = [...new Set(rows.map(r => r.customer).filter(Boolean))].sort();
@@ -226,7 +225,6 @@ function TxListPage({ kind, rows, orders, machines, staff, entries, transfers, r
   const sel = (k, label, opts) => rkh("select", { className: "mes-input", "aria-label": label, value: f[k], onChange: e => setFv(k, e.target.value) }, rkh("option", { value: "" }, label), opts.map(o => rkh("option", { key: o.value, value: o.value }, o.label)));
   return rkh("div", { className: "amg-tx" },
     rkh("div", { className: "amg-tx-band", style: { background: accent } }),
-    rkh(KpiRow, { tiles }),
     toast && rkh("div", { className: "mes-fade-in", role: "status", style: { padding: "10px 14px", borderRadius: 10, marginBottom: 10, color: "#fff", background: COLORS.green, fontWeight: 600 } }, toast),
     rkh("div", { className: "mes-card", style: { padding: 14, marginBottom: 16 } },
       rkh("div", { className: "amg-tx-toolbar mes-no-print" },
@@ -237,40 +235,93 @@ function TxListPage({ kind, rows, orders, machines, staff, entries, transfers, r
         sel("shift", "Ca: tất cả", AMG_SHIFT_OPTS),
         sel("status", "Trạng thái: tất cả", Object.keys(ST).map(k => ({ value: k, label: ST[k].label }))),
         rkh(Button, { variant: "ghost", onClick: () => setF({ q: "", from: "", to: "", status: "", shift: "", type: "", stage: "", machine: "", customer: "", orderId: "" }) }, "Xóa lọc"),
-        amgTxCanAdd(user) && rkh(Button, { className: "amg-tx-btn", style: { background: accent, borderColor: accent, color: "#fff" }, onClick: () => setForm({ rec: null }) }, "+ Nhập liệu"),
+        amgTxCanAdd(user) && rkh(Button, { className: "amg-tx-btn", style: { background: accent, borderColor: accent, color: "#fff" }, onClick: () => setForm({ rec: null }) }, "+ Tạo phiếu nhập"),
         rkh(Button, { variant: "ghost", className: "amg-tx-btn", disabled: list.length === 0, onClick: () => amgExportExcel("nhap-lieu-nguyen-lieu", exportCols, list, "Nhập liệu") }, "Xuất Excel")),
-      rkh("div", { style: { fontWeight: 700, fontSize: FZ(14), marginBottom: 8 } }, `Phiếu nhập liệu (${list.length})`),
+      rkh("div", { style: { fontWeight: 700, fontSize: FZ(14), marginBottom: 8 } }, `Phiếu nhập nguyên liệu (${list.length})`),
       list.length === 0 ? rkh(EmptyState, { icon: ClipboardList, title: rows.length === 0 ? "Chưa có phiếu nhập liệu" : "Không có phiếu phù hợp bộ lọc", hint: rows.length === 0 ? "Bấm nút thêm phía trên để lập phiếu đầu tiên. Hệ thống không tạo dữ liệu mẫu." : "Thử đổi từ khóa hoặc bộ lọc." })
         : rkh(TxTable, { columns: cols, rows: list, onRow: r => setViewId(r.id), resetKey: JSON.stringify(f) })),
     form && rkh(ReceiptForm, { rec: form.rec, orders, staff, user, known: rows, onClose: () => setForm(null), onSaved: s => { setForm(null); note(`Đã lưu phiếu ${s.code || s.id}`); if (!form.rec) setViewId(s.id); } }),
     viewRec && rkh(TxDetail, { kind, rec: viewRec, orders, entries, transfers: isR ? transfers : rows, receipts: isR ? rows : receipts, auditLog, user, onClose: () => setViewId(null), onEdit: r => { setViewId(null); setForm({ rec: r }); } }));
 }
 
-/* ---------- Lịch sử luân chuyển (gộp hai luồng) ---------- */
+/* ---------- Trang tab "Nhập liệu nguyên liệu": 4 khu vực ---------- */
 function TransferPage({ extra, orders, machines, staff, runs, entries, auditLog, currentUser }) {
-  useAmgTxStyle();
-  const receipts = (extra && extra.productionMaterialReceipts) || [];
-  const common = { orders, machines, staff, runs, entries, auditLog, user: currentUser, receipts, transfers: [] };
+  useAmgFxStyle();
+  const allReceipts = (extra && extra.productionMaterialReceipts) || [];
+  const allVouchers = (extra && extra.productionFinishedExports) || [];
+  const [tab, setTab] = useState("in");
+  const [pf, setPf] = useState({ kind: "month", day: "", month: "", from: "", to: "", orderId: "" });
+  const [focusIn, setFocusIn] = useState(null), [focusOut, setFocusOut] = useState(null);
+  const today = amgTodayKey();
+  const setP = (k, v) => setPf(p => Object.assign({}, p, { [k]: v }));
+  const rg = amgFxRange(Object.assign({}, pf, { day: pf.day || today, month: pf.month || today.slice(0, 7) }), today);
+  const inPeriod = d => amgTxInDateRange(d || "", rg.from, rg.to);
+  // Bộ lọc kỳ + đơn áp dụng cho KPI, danh sách phiếu nhập và lịch sử
+  const receipts = useMemo(() => allReceipts.filter(r => inPeriod(r.date) && (!pf.orderId || r.orderId === pf.orderId)), [allReceipts, pf]);
+  const vouchers = useMemo(() => allVouchers.filter(v => inPeriod(v.date) && (!pf.orderId || v.orderId === pf.orderId)), [allVouchers, pf]);
+  const fgRows = useMemo(() => amgFxOrderRows(orders, allVouchers, entries).filter(r => !pf.orderId || r.id === pf.orderId), [orders, allVouchers, entries, pf.orderId]);
+  const rin = receipts.filter(r => r.status !== "huy"), vout = vouchers.filter(amgFxLive);
+  const kgIn = amgTxR2(rin.reduce((s, r) => s + (Number(r.kg) || 0), 0));
+  const kgOut = amgFxR2(vout.filter(v => amgFxUnitOf(v) === "kg").reduce((s, v) => s + (Number(v.kg) || 0), 0));
+  const tiles = [
+    { label: "Nguyên liệu đã nhập trong kỳ", value: fmtNum(kgIn) + " kg", tone: "info" },
+    { label: "Thành phẩm đã xuất sang kho", value: fmtNum(kgOut) + " kg", tone: "ok" },
+    { label: "Đơn hàng đã nhập nguyên liệu", value: new Set(rin.filter(r => r.orderId).map(r => r.orderId)).size, tone: "info" },
+    { label: "Đơn hàng đã xuất thành phẩm", value: new Set(vout.map(v => v.orderId)).size, tone: "ok" },
+    { label: "Số phiếu nhập", value: rin.length, sub: receipts.length - rin.length ? `${receipts.length - rin.length} phiếu hủy` : undefined, tone: "info" },
+    { label: "Số phiếu xuất", value: vout.length, sub: vouchers.length - vout.length ? `${vouchers.length - vout.length} phiếu hủy` : undefined, tone: "ok" }
+  ];
+  const orderOpts = (orders || []).filter(o => allReceipts.some(r => r.orderId === o.id) || allVouchers.some(v => v.orderId === o.id) || amgFxEligible(o).kg > 0 || amgIsActiveOrder(o));
+  const common = { orders, machines, staff, runs, entries, auditLog, user: currentUser, transfers: [] };
+  const openHistory = r => { if (r.kind === "in") { setTab("in"); setFocusIn(r.rec.id); } else { setTab("out"); setFocusOut(r.rec.orderId); } };
   return rkh(PageFrame, {
-    eyebrow: "Luân chuyển", title: "Nhập liệu nguyên liệu", subtitle: "Nguyên liệu từ kho vào xưởng", icon: Package,
-    guide: ["Nhập liệu: ghi số kg nguyên liệu kho cấp vào xưởng (loại A, Osan, fi 1.6 / 2.6 / 3.1...), có thể gắn đơn hàng hoặc cấp chung kèm mục đích.", "Dữ liệu kho cũ (lô) vẫn xem được ở tab “Kho cũ (lô)”."]
-  }, rkh(SectionTabs, {
-    sections: [
-      { key: "in", label: "Nhập liệu", render: () => rkh(TxListPage, Object.assign({ kind: "receipt", rows: receipts }, common)) },
-      { key: "legacy", label: "Kho cũ (lô)", render: () => rkh(WarehousePage, { extra, orders, auditLog, currentUser }) }
-    ]
-  }));
+    eyebrow: "Luân chuyển", title: "Nhập liệu nguyên liệu & Xuất thành phẩm", subtitle: "Nguyên liệu từ kho vào sản xuất · thành phẩm từ sản xuất sang kho", icon: Package,
+    guide: ["Khu vực 1: số liệu tổng quan theo kỳ — lọc theo ngày, tháng, khoảng ngày và đơn hàng (áp dụng cho KPI, phiếu nhập và lịch sử).", "Khu vực 2 — Nhập nguyên liệu: ghi số kg kho cấp vào sản xuất (dây fi tròn 2.6 / 3.1 / 1.6, loại A, Osan...), mỗi lần nhập là một phiếu riêng.", "Khu vực 3 — Xuất thành phẩm: chọn đơn đã có thành phẩm ở công đoạn cuối, nhập khối lượng thực tế bàn giao; một đơn xuất được nhiều lần, hệ thống chặn xuất vượt.", "Khu vực 4 — Lịch sử: toàn bộ phiếu nhập và phiếu xuất. Phiếu sai thì HỦY (kèm lý do), không xóa — để số liệu luôn truy vết được."]
+  },
+    rkh("div", { className: "mes-card amg-tx", style: { padding: 14, marginBottom: 14 } },
+      rkh("div", { style: { fontWeight: 700, fontSize: FZ(13), marginBottom: 8, textTransform: "uppercase", letterSpacing: ".04em", opacity: .75 } }, "Khu vực 1 · Tổng quan"),
+      rkh("div", { className: "amg-fx-period mes-no-print", style: { marginBottom: 12 } },
+        rkh("select", { className: "mes-input", "aria-label": "Kỳ báo cáo", value: pf.kind, onChange: e => setP("kind", e.target.value) },
+          rkh("option", { value: "month" }, "Theo tháng"), rkh("option", { value: "day" }, "Theo ngày"), rkh("option", { value: "range" }, "Khoảng thời gian"), rkh("option", { value: "all" }, "Tất cả")),
+        pf.kind === "day" && rkh("input", { className: "mes-input", type: "date", "aria-label": "Ngày", value: pf.day || today, onChange: e => setP("day", e.target.value) }),
+        pf.kind === "month" && rkh("input", { className: "mes-input", type: "month", "aria-label": "Tháng", value: pf.month || today.slice(0, 7), onChange: e => setP("month", e.target.value) }),
+        pf.kind === "range" && rkh("input", { className: "mes-input", type: "date", "aria-label": "Từ ngày", title: "Từ ngày", value: pf.from, onChange: e => setP("from", e.target.value) }),
+        pf.kind === "range" && rkh("input", { className: "mes-input", type: "date", "aria-label": "Đến ngày", title: "Đến ngày", value: pf.to, onChange: e => setP("to", e.target.value) }),
+        rkh("select", { className: "mes-input", "aria-label": "Đơn hàng", value: pf.orderId, onChange: e => setP("orderId", e.target.value) }, rkh("option", { value: "" }, "Đơn hàng: tất cả"), orderOpts.map(o => rkh("option", { key: o.id, value: o.id }, amgOrderLabel(o)))),
+        rkh(Button, { variant: "ghost", onClick: () => setPf({ kind: "month", day: "", month: "", from: "", to: "", orderId: "" }) }, "Đặt lại")),
+      rkh(KpiRow, { tiles })),
+    rkh(DetailTabs, { tabs: [{ key: "in", label: "Khu vực 2 · Nhập nguyên liệu" }, { key: "out", label: "Khu vực 3 · Xuất thành phẩm sang kho" }, { key: "history", label: "Khu vực 4 · Lịch sử giao dịch" }], active: tab, onChange: setTab }),
+    tab === "in" && rkh(TxListPage, Object.assign({ kind: "receipt", rows: receipts, receipts: allReceipts, openId: focusIn, onOpened: () => setFocusIn(null) }, common)),
+    tab === "out" && rkh(FxPanel, { rows: fgRows, orders, vouchers: allVouchers, staff, auditLog, user: currentUser, openOrderId: focusOut, onOpened: () => setFocusOut(null) }),
+    tab === "history" && rkh(HistoryPanel, { receipts, vouchers, onOpen: openHistory }));
 }
 
 /* ---------- Truy xuất NGƯỢC từ đơn hàng: phiếu nhập liệu nguyên liệu của đơn ---------- */
-function TxOrderTrace({ order, receipts }) {
-  useAmgTxStyle();
+function TxOrderTrace({ order, receipts, exports }) {
+  useAmgFxStyle();
   const rc = (receipts || []).filter(r => r.orderId === order.id).sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  const live = rc.filter(r => r.status !== "huy");
+  const byType = {}; live.forEach(r => { const k = AMG_TX_MATERIALNAME(r) + (r.wireSpec ? " · " + r.wireSpec : ""); byType[k] = amgTxR2((byType[k] || 0) + (Number(r.kg) || 0)); });
+  const total = amgTxR2(live.reduce((s, r) => s + (Number(r.kg) || 0), 0));
+  const xs = (exports || []).filter(v => v.orderId === order.id).sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  const el = amgFxEligible(order), exportedKg = amgFxR2(xs.filter(amgFxLive).reduce((s, v) => s + (Number(v.kg) || 0), 0));
   const th = hs => rkh("thead", null, rkh("tr", null, hs.map(h => rkh("th", { key: h, style: { whiteSpace: "nowrap" } }, h))));
+  const h = t => rkh("div", { style: { fontWeight: 700, fontSize: FZ(13), margin: "10px 0 6px" } }, t);
   return rkh("div", { className: "amg-tx" },
-    rkh("div", { style: { fontWeight: 700, fontSize: FZ(13), margin: "4px 0 6px" } }, `Phiếu nhập liệu nguyên liệu gắn với đơn (${rc.length})`),
-    rc.length === 0 ? rkh("div", { style: { fontSize: FZ(13), color: COLORS.textDim } }, "Chưa có phiếu nhập liệu gắn với đơn này.") : rkh("div", { className: "mes-scroll-x" }, rkh("table", { className: "mes-table", style: { fontSize: FZ(13) } }, th(["Mã phiếu", "Ngày", "Loại", "Quy cách dây", "Số kg", "Người giao → nhận", "Trạng thái"]),
-      rkh("tbody", null, rc.map(r => rkh("tr", { key: r.id }, rkh("td", null, r.code || r.id), rkh("td", null, amgFmtDate(r.date)), rkh("td", null, AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, r.materialType)), rkh("td", null, r.diameter ? "fi " + r.diameter : "—"), rkh("td", null, fmtNum(r.kg)), rkh("td", null, (r.giver || "—") + " → " + (r.receiver || "—")), rkh("td", null, (AMG_TX_RECEIPT_STATUS[r.status] || {}).label || r.status)))))));
+    h(`Nguyên liệu đã nhập cho đơn (${live.length} lần nhập)`),
+    rkh("div", { className: "amg-fx-strip", style: { background: "rgba(37,99,235,.08)", borderColor: "rgba(37,99,235,.25)" } },
+      rkh("span", null, "Tổng đã nhập: ", rkh("b", { className: "amg-fx-kg in" }, `${fmtNum(total)} kg`)),
+      Object.keys(byType).map(k => rkh("span", { key: k, style: { color: COLORS.textDim } }, `${k}: `, rkh("b", null, `${fmtNum(byType[k])} kg`)))),
+    rc.length === 0 ? rkh("div", { style: { fontSize: FZ(13), color: COLORS.textDim } }, "Chưa có phiếu nhập nguyên liệu gắn với đơn này.") : rkh("div", { className: "mes-scroll-x" }, rkh("table", { className: "mes-table", style: { fontSize: FZ(13) } }, th(["Mã phiếu", "Ngày nhập", "Loại nguyên liệu", "Quy cách", "Số kg", "Người thực hiện", "Trạng thái", "Điều chỉnh"]),
+      rkh("tbody", null, rc.map(r => rkh("tr", { key: r.id }, rkh("td", null, r.code || r.id), rkh("td", null, amgFmtDate(r.date)), rkh("td", null, AMG_TX_MATERIALNAME(r)), rkh("td", null, r.wireSpec || (r.diameter ? "fi " + r.diameter : "—")), rkh("td", null, fmtNum(r.kg)), rkh("td", null, (r.giver || "—") + " → " + (r.receiver || "—")), rkh("td", null, (AMG_TX_RECEIPT_STATUS[r.status] || {}).label || r.status), rkh("td", null, r.version > 1 ? `Đã sửa (v${r.version})` : "—")))))),
+    h(`Thành phẩm đã xuất sang kho (${xs.filter(amgFxLive).length} lần xuất)`),
+    rkh("div", { className: "amg-fx-strip" },
+      rkh("span", null, "Hoàn thành: ", rkh("b", { className: "amg-fx-kg out" }, `${fmtNum(el.kg)} ${el.unit}`)),
+      rkh("span", null, "Đã xuất kho: ", rkh("b", { className: "amg-fx-kg" }, `${fmtNum(exportedKg)} ${el.unit}`)),
+      rkh("span", null, "Còn chờ xuất: ", rkh("b", { className: "amg-fx-kg out" }, `${fmtNum(Math.max(0, amgFxR2(el.kg - exportedKg)))} ${el.unit}`)),
+      rkh(StatusPill, { map: AMG_FX_ORDER_STATUS, value: amgFxStatusOf(el.kg, exportedKg) })),
+    xs.length === 0 ? rkh("div", { style: { fontSize: FZ(13), color: COLORS.textDim } }, "Chưa có phiếu xuất thành phẩm cho đơn này.") : rkh("div", { className: "mes-scroll-x" }, rkh("table", { className: "mes-table", style: { fontSize: FZ(13) } }, th(["Mã phiếu", "Ngày xuất", "Số lượng", "Người giao → nhận kho", "Trạng thái", "Điều chỉnh"]),
+      rkh("tbody", null, xs.map(v => rkh("tr", { key: v.id }, rkh("td", null, v.code || v.id), rkh("td", null, amgFmtDate(v.date)), rkh("td", null, `${fmtNum(v.kg)} ${amgFxUnitOf(v)}`), rkh("td", null, (v.giver || "—") + " → " + (v.receiver || "—")), rkh("td", null, (AMG_FX_VOUCHER_STATUS[v.status] || {}).label || v.status), rkh("td", null, (v.adjustments || []).length ? `${v.adjustments.length} lần` : "—")))))));
 }
 
 /* ---------- Báo cáo nhập liệu nguyên liệu (nhúng vào Báo cáo nâng cao) ---------- */
@@ -278,7 +329,7 @@ function TxReportSection({ extra, from, to }) {
   const [inBy, setInBy] = useState("day");
   const rc = ((extra && extra.productionMaterialReceipts) || []).filter(r => r.status !== "huy" && amgTxInDateRange(r.date || "", from, to));
   const bucket = (d, m) => m === "month" ? String(d || "").slice(0, 7) : d || "—";
-  const inG = { day: ["Ngày", r => bucket(r.date, "day")], month: ["Tháng", r => bucket(r.date, "month")], type: ["Loại nguyên liệu", r => AMG_TX_LABEL(AMG_TX_MATERIAL_TYPES, r.materialType)], diameter: ["Đường kính / quy cách", r => r.diameter ? "fi " + r.diameter : "—"] };
+  const inG = { day: ["Ngày", r => bucket(r.date, "day")], month: ["Tháng", r => bucket(r.date, "month")], type: ["Loại nguyên liệu", r => AMG_TX_MATERIALNAME(r)], diameter: ["Đường kính / quy cách", r => r.diameter ? "fi " + r.diameter : "—"] };
   const m = {}; rc.forEach(r => { const k = inG[inBy][1](r); const o = m[k] = m[k] || { id: k, name: k, n: 0, kg: 0 }; o.n++; o.kg = amgTxR2(o.kg + (Number(r.kg) || 0)); });
   return rkh("div", null,
     rkh(KpiRow, { tiles: [{ label: "Kg nguyên liệu nhập (không tính hủy)", value: fmtNum(amgTxR2(rc.reduce((s, r) => s + (Number(r.kg) || 0), 0))), tone: "info" }, { label: "Kg nguyên liệu đã cấp cho sản xuất", value: fmtNum(amgTxIssuedKg(rc)), tone: "ok" }] }),

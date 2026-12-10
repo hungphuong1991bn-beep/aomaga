@@ -27,9 +27,9 @@ service cloud.firestore {
     // v45: phân hệ mới. Quyền chi tiết theo chức vụ do ứng dụng kiểm tra (core/policy.js);
     // rules chỉ chặn người chưa đăng nhập và việc xóa/đổi log. Xóa chỉ quản trị.
     match /{col}/{id} {
-      allow read: if signedIn() && col in ['lots','stockMoves','inspections','ncr','checklists','maintenance','plans','handovers','training','overtime','productionMaterialReceipts','productionFinishedTransfers','documents','machineProfiles'];
-      allow create, update: if signedIn() && col in ['lots','stockMoves','inspections','ncr','checklists','maintenance','plans','handovers','training','overtime','productionMaterialReceipts','productionFinishedTransfers','documents','machineProfiles'];
-      allow delete: if isAdmin() && col in ['lots','stockMoves','inspections','ncr','checklists','maintenance','plans','handovers','training','overtime','productionMaterialReceipts','productionFinishedTransfers','documents','machineProfiles'];
+      allow read: if signedIn() && col in ['lots','stockMoves','inspections','ncr','checklists','maintenance','plans','handovers','training','overtime','productionMaterialReceipts','productionFinishedTransfers','productionFinishedExports','productionFinishedLedger','documents','machineProfiles'];
+      allow create, update: if signedIn() && col in ['lots','stockMoves','inspections','ncr','checklists','maintenance','plans','handovers','training','overtime','productionMaterialReceipts','productionFinishedTransfers','productionFinishedExports','productionFinishedLedger','documents','machineProfiles'];
+      allow delete: if isAdmin() && col in ['lots','stockMoves','inspections','ncr','checklists','maintenance','plans','handovers','training','overtime','productionMaterialReceipts','productionFinishedTransfers','productionFinishedExports','productionFinishedLedger','documents','machineProfiles'];
     }
     match /{col}/{id} {
       allow read: if signedIn();
