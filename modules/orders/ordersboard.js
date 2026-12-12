@@ -224,14 +224,22 @@ function OrderRow({ r, no, wide, runs, isAdmin, manage, picked, onView, onEdit, 
   const dueColor = r.life.overdue ? COLORS.red : COLORS.text;
   const unit = amgOrderUnit(o), due = amgDueChip(r.life), tm = amgOrderTimeOf(o);
   const prio = rkh("span", { className: "od-prio", style: { background: pm.color + "17", color: pm.color, borderColor: pm.color + "40" } }, rkh(FlagIcon, { size: 12 }), pm.label);
-  const stat = rkh("div", { className: "od-flags" }, rkh("span", { className: "od-st", style: { background: sm.color + "1a", color: sm.color, borderColor: sm.color + "40" } }, sm.label), r.life.overdue && rkh("span", { className: "od-chip od-chip--over" }, "Quá hạn"), r.life.dueSoon && !r.life.overdue && rkh("span", { className: "od-chip od-chip--soon" }, "Sắp giao"));
+  // v84: trạng thái theo LỆNH THẬT của đơn (đang chạy / tạm dừng) + máy và công đoạn đang phụ trách
+  const openRuns = amgRunsOfOrder(runs, o.id).filter(amgIsOpenRun);
+  const liveSt = openRuns.some(x => x.productionStatus === "running") ? "running" : openRuns.some(x => x.productionStatus === "paused") ? "paused" : null;
+  const baseSt = { new: "pending", waiting: "assigned", producing: "running", completed: "completed" }[r.life.key] || "pending";
+  const stState = r.life.key === "completed" ? "completed" : (liveSt || (r.life.key === "producing" ? "assigned" : baseSt));
+  const stLabel = liveSt === "paused" ? "Tạm dừng" : sm.label;
+  const stat = rkh("div", { className: "od-flags" }, rkh("span", { className: "od-st", "data-order-live": liveSt || "", style: { display: "inline-flex" } }, rkh(ProductionStatusBadge, { state: stState, label: stLabel, compact: true })), r.life.overdue && rkh("span", { className: "od-chip od-chip--over" }, "Quá hạn"), r.life.dueSoon && !r.life.overdue && rkh("span", { className: "od-chip od-chip--soon" }, "Sắp giao"));
   const prog = rkh("div", { className: "od-done" }, rkh("b", null, fmtNum(r.prog.completedQty), rkh("em", null, r.prog.pct === null ? "" : Math.round(r.prog.pct) + "%")), rkh(ProgressBar, { pct: r.prog.pct }));
   const pickable = manage && isAdmin;
   const acts = rkh("div", { className: "od-act", onClick: e => e.stopPropagation() },
     pickable ? rkh("button", { type: "button", className: "amg-pick" + (picked ? " amg-pick--on" : ""), onClick: onPick, "aria-pressed": picked, title: picked ? "Bỏ chọn đơn này" : "Chọn đơn này" }, rkh(CheckCircleIcon, { size: 20 })) :
       rkh(KebabMenu, { label: "Thao tác với đơn " + (o.customer || ""), items: [{ label: "Xem chi tiết", icon: Eye, onClick: onView }, { label: "Sửa đơn", icon: Pencil, onClick: onEdit, hidden: !isAdmin }, { sep: true, hidden: !isAdmin }, { label: "Xóa đơn", icon: Trash2, onClick: onDel, danger: true, hidden: !isAdmin }] }));
   const cust = rkh("div", { style: { minWidth: 0 } }, rkh(Clamp, { text: o.customer || "—", lines: 2, className: "od-cust" }), wide && o.note ? rkh("div", { className: "od-note", title: o.note }, o.note) : null);
-  const chips = rkh("div", { style: { minWidth: 0 } }, rkh(StageChips, { order: o, runs, compact: true }), !amgIsFlowOrder(o) && rkh("div", { className: "od-sub", style: { marginTop: 3 } }, "quy trình suy từ quy cách"));
+  const curStages = [...new Set(openRuns.map(x => x.stageKey))];
+  const chips = rkh("div", { style: { minWidth: 0 } }, rkh(StageChips, { order: o, runs, compact: true }),
+    openRuns.length > 0 && rkh("div", { className: "od-sub", "data-order-machines": o.id, style: { marginTop: 4, display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } }, rkh("span", null, "Đang ở: " + curStages.map(amgStageLabel).join(", ")), rkh(RunChips, { openRuns })), !amgIsFlowOrder(o) && rkh("div", { className: "od-sub", style: { marginTop: 3 } }, "quy trình suy từ quy cách"));
   const dateOf = (v, color, sub) => rkh("div", { className: "od-date" }, rkh("b", { style: color ? { color } : undefined }, v ? amgFmtDate(v) : "—"), sub);
   const orderDate = dateOf(o.orderDate, null, tm ? rkh("span", { className: "od-time" }, rkh(ClockIcon, { size: 12 }), tm) : null);
   const delivery = dateOf(o.deliveryDate, dueColor, due ? rkh("span", { className: "od-chip" + due.cls }, due.text) : null);

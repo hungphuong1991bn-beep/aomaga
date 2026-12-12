@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.89-23b991c",
-  "version": "1.1.89",
-  "build": 60,
-  "commit": "23b991c",
-  "builtAt": "2026-12-10T07:42:55.180Z",
+  "id": "1.1.90-3c1daa6",
+  "version": "1.1.90",
+  "build": 61,
+  "commit": "3c1daa6",
+  "builtAt": "2026-12-12T08:49:46.694Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 8 mục khác (21 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 4 mục khác (19 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Quản trị hệ thống và 1 mục khác (9 tệp)",
     "Cập nhật Tài liệu, Điều hành sản xuất, Kế hoạch sản xuất và 1 mục khác (6 tệp)",
@@ -17,8 +18,7 @@
     "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
     "Cập nhật tài liệu",
     "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (48 tệp)",
-    "Cập nhật Quy trình phát hành (1 tệp)",
-    "Cập nhật Quy trình phát hành (2 tệp)"
+    "Cập nhật Quy trình phát hành (1 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -164,8 +164,8 @@
     },
     {
       "p": "domain/constants.js",
-      "h": "16422ae67e611cddcd91915c4837fa185a3f2dd773af8c2bdcf1265948c3ccd9",
-      "s": 9688
+      "h": "afcec22cb8187bc22163db997db39a36f1f3c19456134f39cae8d5b12e4a66d1",
+      "s": 9959
     },
     {
       "p": "domain/downtime.js",
@@ -229,8 +229,8 @@
     },
     {
       "p": "index.html",
-      "h": "da405118ff6a5dde92ee11c1f36375e9ce13805f67313afe598ae37f73813c0a",
-      "s": 37072
+      "h": "3dfd5c9932033b19d4fda3c257b562a70aee84d013cf11d3d21f0735bde619be",
+      "s": 37242
     },
     {
       "p": "manifest.json",
@@ -284,8 +284,8 @@
     },
     {
       "p": "modules/dashboard/overview.js",
-      "h": "56338f25c4aaf9cbab75e133334845786f35e3c60922d6e0fa58b7272130c7dd",
-      "s": 50027
+      "h": "63333b551b23617e49eff3aa4b49b436d24d65b25fbdf43f8827316a6d326626",
+      "s": 52831
     },
     {
       "p": "modules/dashboard/roleoverview.js",
@@ -304,8 +304,8 @@
     },
     {
       "p": "modules/downtime/downtime_mes.js",
-      "h": "635c9f91472de2b407fe5b891c423afd8acd7d13692b9551bea25a57063fdb5a",
-      "s": 56127
+      "h": "c00789192d63bbc89c086a29d93c3a8b5780189eec10e44338febdd10c98a06a",
+      "s": 57171
     },
     {
       "p": "modules/hr/hr.js",
@@ -339,18 +339,18 @@
     },
     {
       "p": "modules/machines/machines.js",
-      "h": "ef9b4d7bb933ee26d03f60f8c0c4a9c7c738af0a3e4d2308fd45ba3cff3a41cc",
-      "s": 8041
+      "h": "fdd3b86144a9371bb20e8d97371ad0fa6859d2213bc2d94c3095e94aff572648",
+      "s": 8055
     },
     {
       "p": "modules/ops/opsboard.js",
-      "h": "605494ee7bce88b59def156b6c1f1925ee6269bc65952b32368d8c328af1eddd",
-      "s": 38907
+      "h": "1413a000587175e694489e686fe1a03d3765d072effd33d7317bf600dfc71237",
+      "s": 39866
     },
     {
       "p": "modules/orders/completed.js",
-      "h": "2713975b96a495ebe9a20bbba5d539763fb4236ce631a3c516d77def1dfa35c8",
-      "s": 39379
+      "h": "d363b29915b0ab7fc4158cb9ca604e780330c300d631f477cebb828ad1550b07",
+      "s": 40568
     },
     {
       "p": "modules/orders/orderdetail.js",
@@ -364,18 +364,18 @@
     },
     {
       "p": "modules/orders/ordersboard.js",
-      "h": "d73f1c9936887cfb09e6024fbaf509be4f39988791173915681b17fa502c60a5",
-      "s": 55513
+      "h": "f3466ed212e17303466160327a60dcd182ccab7527afec33f9300e37bef6e300",
+      "s": 56589
     },
     {
       "p": "modules/plan/anneal_machines.js",
-      "h": "9db6df6b1364320775efc038320b7be34de824d7bcc08afd15d8310555322c90",
-      "s": 13571
+      "h": "e890544156f16eaca197766b2b345d1f84b153ede2e6f4e59a498d4399c68993",
+      "s": 13406
     },
     {
       "p": "modules/plan/command_center.js",
-      "h": "6a3ccfea1e1f8febb82127b6bea30bc400a233c8d323e1d7264e8ada4e715994",
-      "s": 52388
+      "h": "ef9653fa4af42aacd98860a67d416c95d2597d5cb5cbff4b165bf03b568ad01f",
+      "s": 52182
     },
     {
       "p": "modules/plan/multimachine_ui.js",
@@ -389,8 +389,8 @@
     },
     {
       "p": "modules/plan/plan.js",
-      "h": "c227c17fb30db577d5d83ee4db93c1c2dbb0990149293b9f36501128aa2641c0",
-      "s": 60750
+      "h": "ebba3ce80a87ccc32c4b652762d5eba2dbeee878cb8d14d737babe85898c138a",
+      "s": 61183
     },
     {
       "p": "modules/plan/plan_modals.js",
@@ -454,7 +454,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "67241ec49299a37a3398f037dd6d9340c92c4e0d43b2815f289c6cf70f2e32ee",
+      "h": "a2849d4967fff4ed09dad77b7645683759587dfa47950be61f1711b8a9252edf",
       "s": 5584
     },
     {
@@ -464,7 +464,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "15e344ec4a5a7c9570dd73c898de4d17e14e1b01738d1c092b111a192414ad8b",
+      "h": "fadf9f2a1f3be189015f62252722794d1d4f964887b58f50e193e0b1d4b6ae51",
       "s": 507
     },
     {
@@ -474,8 +474,8 @@
     },
     {
       "p": "sw.js",
-      "h": "22f7b904e008bdbbae502df6b6a10e0419fe8e05c9ae8714e35d2618f031be6f",
-      "s": 8253
+      "h": "9e029607448f3b94780e7a861cff48d4a61757473e651baad752334b16c5428e",
+      "s": 8277
     },
     {
       "p": "ui/components.js",
@@ -489,8 +489,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "885d29188369005ce57c3bb3ec31e8db4a7ef63fb565e86846257eacdf601516",
-      "s": 162507
+      "h": "9152dcab4913182d3a464cd175d8b0f68a3a7c3a1759ebf170af6c74ea826643",
+      "s": 162918
     },
     {
       "p": "ui/grid.js",
@@ -511,6 +511,11 @@
       "p": "ui/layout.js",
       "h": "602d8b70c69f71daf81e8f39a5f2ebfdf677fe28765815ab704945993347d376",
       "s": 32582
+    },
+    {
+      "p": "ui/livestatus.js",
+      "h": "4e449b0199faade5a3d14322c9db15b6a6891e46d67bebb3cc18d64ce8f455b4",
+      "s": 31106
     },
     {
       "p": "ui/recordkit.js",
@@ -549,8 +554,8 @@
     },
     {
       "p": "version.json",
-      "h": "bf60045764cd9819c063dca3a82ffdad2001e09f3a5110c84d7a1a8d19f7b326",
-      "s": 1513
+      "h": "3e78edb6cdbdb571550dff99941624119ff0c5777efdd52a9951aa6768a11dae",
+      "s": 1562
     }
   ]
 }

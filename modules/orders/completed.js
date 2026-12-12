@@ -144,6 +144,18 @@ function CompletedDetailModal({ order, runs, entries, auditLog, extra, scrap, on
     rkh("div", { className: "mes-no-print", style: { marginTop: 12, display: "flex", justifyContent: "flex-end" } }, rkh(Button, { onClick: onClose }, "Đóng")));
 }
 
+// v84: trạng thái ĐƠN đã hoàn thành (dấu tích) tách bạch với trạng thái XUẤT THÀNH PHẨM sang kho (chờ xuất / một phần / đủ / chờ kho nhận). Chỉ đọc dữ liệu phiếu thật.
+function amgCompletedCell(o, extra) {
+  const vs = ((extra && extra.productionFinishedExports) || []).filter(v => v.orderId === o.id && v.status !== "huy");
+  const exported = vs.reduce((s, v) => s + (Number(v.qty != null ? v.qty : v.kg) || 0), 0);
+  const fx = typeof amgFxEligible === "function" ? amgFxEligible(o) : { kg: 0 };
+  const st = typeof amgFxStatusOf === "function" ? amgFxStatusOf(fx.kg, exported) : null;
+  const pending = vs.some(v => v.status === "cho_nhan");
+  const lm = o.completedShort ? "paused" : "completed";
+  return rkh("div", { style: { display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }, "data-completed-cell": o.id },
+    rkh(ProductionStatusBadge, { state: lm, label: amgCompletedStatusText(o), check: true, compact: true, pulse: false }),
+    st ? rkh(ProductionStatusBadge, { state: st === "du" ? "completed" : st === "mot_phan" ? "assigned" : "unassigned", label: AMG_FX_ORDER_STATUS[st].label + (pending ? " · chờ kho nhận" : ""), compact: true, pulse: false }) : null);
+}
 function CompletedOrdersPage({ orders, runs, entries, auditLog, extra, scrap, currentUser, onForceDelete }) {
   const [q, setQ] = useState("");
   const [cust, setCust] = useState("all");
@@ -214,7 +226,7 @@ function CompletedOrdersPage({ orders, runs, entries, auditLog, extra, scrap, cu
           rkh("td", { className: "mes-mono" }, fmtNum(o.quantity), rkh("span", { className: "amg-unit" }, un)), rkh("td", { className: "mes-mono", style: { color: COLORS.green, fontWeight: 700 } }, fmtNum(rd.finished), rkh("span", { className: "amg-unit" }, un)),
           rkh("td", { className: "mes-mono" }, rd.qty ? Math.round(rd.finished / rd.qty * 100) + "%" : "—"),
           rkh("td", null, amgFmtDate(o.orderDate)), rkh("td", null, o.deliveryDate ? amgFmtDate(o.deliveryDate) : "—"), rkh("td", null, amgFmtDateTime(o.completedAt)), rkh("td", null, amgDurationText(sp.from, o.completedAt || sp.to)), rkh("td", null, o.completedBy || "—"),
-          rkh("td", null, rkh(Badge, { color: o.completedShort ? COLORS.amber : COLORS.violet }, amgCompletedStatusText(o))),
+          rkh("td", null, amgCompletedCell(o, extra)),
           rkh("td", { onClick: e => e.stopPropagation() }, rkh("div", { style: { display: "flex", gap: 5 } }, rkh(Button, { size: "sm", onClick: () => setModal({ kind: "detail", orderId: o.id }) }, "Chi tiết"), manager && rkh(Button, { size: "sm", onClick: () => setModal({ kind: "reopen", orderId: o.id }) }, "Mở lại"), amgIsRoot(currentUser) && onForceDelete && rkh(Button, { size: "sm", variant: "danger", title: "Xóa đơn (chỉ Admin)", "data-testid": "completed-del", onClick: () => setModal({ kind: "delete", orderId: o.id }) }, rkh(Trash2, { size: 13 }))))); }))))),
     modal && modal.kind === "detail" && ordObj && rkh(CompletedDetailModal, { order: ordObj, runs, entries, auditLog, extra, scrap, onClose: () => setModal(null) }),
     modal && modal.kind === "delete" && ordObj && rkh(OrderForceDeleteModal, { orders: [ordObj], runs, entries: entries || [], extra, onConfirm: onForceDelete, onClose: ok => { setModal(null); if (ok) note("Đã xóa đơn hoàn thành (kèm lệnh máy và sản lượng)."); } }),

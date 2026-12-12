@@ -1,19 +1,20 @@
 {
   "schema": 2,
   "name": "AOMAGA MES",
-  "version": "1.1.89",
-  "buildId": "1.1.89-23b991c",
-  "id": "1.1.89-23b991c",
-  "build": 60,
-  "commit": "23b991c",
-  "builtAt": "2026-12-10T07:42:55.180Z",
-  "releaseDate": "2026-12-10T07:42:55.180Z",
+  "version": "1.1.90",
+  "buildId": "1.1.90-3c1daa6",
+  "id": "1.1.90-3c1daa6",
+  "build": 61,
+  "commit": "3c1daa6",
+  "builtAt": "2026-12-12T08:49:46.694Z",
+  "releaseDate": "2026-12-12T08:49:46.694Z",
   "releaseType": "mandatory",
   "mandatory": true,
   "title": "Đã có phiên bản mới!",
   "message": "Hệ thống vừa phát hành phiên bản mới. Vui lòng cập nhật để tiếp tục sử dụng AOMAGA MES.",
   "releaseNotes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 8 mục khác (21 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 4 mục khác (19 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Quản trị hệ thống và 1 mục khác (9 tệp)",
     "Cập nhật Tài liệu, Điều hành sản xuất, Kế hoạch sản xuất và 1 mục khác (6 tệp)",
@@ -23,11 +24,10 @@
     "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
     "Cập nhật tài liệu",
     "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (48 tệp)",
-    "Cập nhật Quy trình phát hành (1 tệp)",
-    "Cập nhật Quy trình phát hành (2 tệp)"
+    "Cập nhật Quy trình phát hành (1 tệp)"
   ],
   "minimumVersion": "",
-  "seq": 1796888650,
-  "publishedAt": "2026-12-10T07:44:10.568Z",
+  "seq": 1797065453,
+  "publishedAt": "2026-12-12T08:50:53.608Z",
   "reason": "deploy"
 }

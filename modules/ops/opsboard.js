@@ -16,10 +16,12 @@ const AMG_OPS_STATE_FILTERS = [
 ];
 // Trạng thái thẻ máy → nhãn + nhóm màu (run xanh lá · wait vàng · info xanh dương · pause cam · stop đỏ)
 const AMG_OPS_META = {
-  running: { label: "ĐANG CHẠY", cls: "run", icon: "play" }, assigned: { label: "CHỜ CHẠY", cls: "info", icon: "clock" }, idle: { label: "CHỜ LỆNH", cls: "wait", icon: "clock" },
-  paused: { label: "TẠM DỪNG", cls: "pause", icon: "pause" }, broken: { label: "DỪNG MÁY", cls: "stop", icon: "stop" }, maintenance: { label: "BẢO TRÌ", cls: "stop", icon: "wrench" }
+  running: { label: "ĐANG CHẠY", cls: "run", icon: "play" }, assigned: { label: "CHỜ CHẠY", cls: "info", icon: "clock" }, idle: { label: "RẢNH", cls: "idle", icon: "clock" },
+  paused: { label: "TẠM DỪNG", cls: "pause", icon: "pause" }, broken: { label: "SỰ CỐ", cls: "stop", icon: "stop" }, maintenance: { label: "BẢO TRÌ", cls: "maint", icon: "wrench" }
 };
-const AMG_OPS_BUCKET_CLS = { running: "run", paused: "pause", assigned: "info", unassigned: "wait", waiting_next: "wait", stage_done: "info" };
+const AMG_OPS_BUCKET_CLS = { running: "run", paused: "pause", assigned: "info", unassigned: "idle", waiting_next: "info", stage_done: "info" };
+// Nhóm trạng thái của đơn (bucket) → trạng thái hiển thị dùng chung. stage_done = xong CÔNG ĐOẠN (chưa phải xong đơn) nên chỉ có dấu tích, không dùng trạng thái HOÀN THÀNH.
+const AMG_OPS_BUCKET_LIVE = { running: "running", paused: "paused", assigned: "assigned", unassigned: "unassigned", waiting_next: "assigned", stage_done: "assigned" };
 const AMG_OPS_DAYS = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 function amgOpsFmtU(map) { const k = Object.keys(map || {}).filter(u => map[u] > 0); return k.length ? k.map(u => `${fmtNum(map[u])} ${u}`).join(" · ") : "0"; }
 function amgOpsMatchState(c, f) { return f === "all" || (f === "wait" ? c.cat === "wait" : f === "stop" ? c.cat === "stop" : c.state === f); }
@@ -99,12 +101,13 @@ function OpsClock() {
 function OpsRunClock({ run, order }) {
   const live = !!run.startedAt && (run.productionStatus === "running" || run.productionStatus === "paused");
   const now = amgUseNow(live), t = amgRunTiming(run, now, order);
-  return rkh("span", { className: "ops-rc mes-mono", title: "Thời gian sản xuất thực tế (đã trừ thời gian dừng)" }, run.startedAt ? amgClock(t.netMs) : "—");
+  const openPause = run.productionStatus === "paused" ? (run.pauses || []).filter(p => !p.cancelled && !p.resumedAt).map(p => amgMs(p.at)).filter(x => !Number.isNaN(x)).pop() : null;
+  return rkh("span", { className: "ops-rc mes-mono", title: "Thời gian sản xuất thực tế (đã trừ thời gian dừng)" }, run.startedAt ? amgClock(t.netMs) : "—", openPause ? rkh("em", { className: "lv-since", title: "Đã tạm dừng lần này", style: { marginLeft: 6, color: "#FFB874" } }, "dừng " + amgClock(now - openPause)) : null);
 }
 function OpsKpi({ cls, label, value, sub, icon, onClick, active, kpi }) {
   return rkh(onClick ? "button" : "div", { type: onClick ? "button" : undefined, className: "ops-kpi ops-kpi--" + cls + (active ? " is-on" : ""), "data-kpi": kpi, onClick, "aria-pressed": onClick ? !!active : undefined },
     rkh("span", { className: "ops-kpi-ic" }, rkh(OpsIcon, { k: icon, size: 22 })),
-    rkh("span", { className: "ops-kpi-b" }, rkh("span", { className: "ops-kpi-l" }, label), rkh("span", { className: "ops-kpi-v" }, value), sub ? rkh("span", { className: "ops-kpi-s" }, sub) : null));
+    rkh("span", { className: "ops-kpi-b" }, rkh("span", { className: "ops-kpi-l" }, label), rkh("span", { className: "ops-kpi-v" }, typeof value === "number" ? rkh(LiveNumber, { value }) : value), sub ? rkh("span", { className: "ops-kpi-s" }, sub) : null));
 }
 function OpsHeader({ tv, onTv, onExit, sync, pager }) {
   const shift = amgCurrentShift(new Date()), sv = amgSyncView(sync, Date.now());
@@ -143,7 +146,7 @@ const OpsTile = React.memo(function OpsTile({ c, orders, runs, can, go, tv, plai
     onClick: open, onKeyDown: e => { if (e.key === "Enter" && e.target === e.currentTarget) open(); } },
     rkh("div", { className: "ops-t-top" },
       rkh("span", { className: "ops-t-code mes-mono" }, c.id), rkh("span", { className: "ops-t-name", title: c.name }, c.name),
-      rkh("span", { className: "ops-chip ops-chip--" + m.cls + (c.state === "running" ? " is-live" : "") }, rkh(OpsIcon, { k: m.icon, size: 12 }), m.label),
+      rkh(MachineStatusIndicator, { state: c.state, label: m.label, dark: true, tv, compact: !tv }),
       items ? rkh("span", { className: "ops-t-menu", onClick: e => e.stopPropagation() }, rkh(KebabMenu, { items, label: "Thao tác máy " + c.id, size: 26 })) : null),
     c.multi && c.openRuns && c.openRuns.length > 0 ? rkh("div", { className: "ops-t-multi", "data-testid": "ops-multi-" + c.id, style: { display: "flex", flexDirection: "column", gap: 4, minHeight: 0, overflow: "hidden" } },
       rkh(AnnealRunLines, { runs: maxLines && c.openRuns.length > maxLines ? c.openRuns.slice(0, Math.max(1, maxLines - 1)) : c.openRuns, orders, tv, dark: true }),
@@ -159,7 +162,7 @@ const OpsTile = React.memo(function OpsTile({ c, orders, runs, can, go, tv, plai
           rkh("span", { className: "ops-stage", style: { color: stageC, borderColor: stageC + "88", background: stageC + "22" } }, amgStageLabel(run.stageKey)),
           rkh("span", { className: "ops-t-op", title: "Nhân viên vận hành" }, rkh(OpsIcon, { k: "user", size: 12 }), run.operator || "Chưa gán NV")),
         rkh("div", { className: "ops-t-prog", title: `Đã sản xuất ${fmtNum(produced)} / ${fmtNum(planned)} ${unit}` },
-          rkh("div", { className: "ops-bar" }, rkh("div", { className: "ops-bar-f ops-bar-f--" + m.cls, style: { width: Math.min(100, pct || 0) + "%" } })), rkh("b", { className: "mes-mono" }, pct === null ? "—" : pct + "%")),
+          rkh("div", { style: { flex: 1, minWidth: 0 } }, rkh(ProductionProgressBar, { produced, planned, unit, state: c.state, dark: true, compact: true, hideQty: true }))),
         rkh("div", { className: "ops-t-foot" },
           rkh("span", { className: "ops-t-qty mes-mono" }, `${fmtNum(produced)}/${fmtNum(planned)} ${unit}`),
           rkh("span", { className: "ops-t-time" }, run.startedAt ? rkh("em", null, "từ " + opsHM(amgMs(run.startedAt))) : rkh("em", null, "chưa chạy"), rkh(OpsRunClock, { run, order: o }))),
@@ -221,11 +224,11 @@ function OpsOrders({ rows, tv, narrow, can, go, completeNow, page }) {
             cell("Sản phẩm", rkh("span", { className: "ops-clamp", title: r.product }, r.product || "—")),
             cell("Quy cách", String(o.spec == null ? "—" : o.spec), "mes-mono"),
             cell("Công đoạn", stages.length ? rkh("span", { className: "ops-sc" }, stages.map(k => rkh("span", { key: k, className: "ops-stage", style: { color: amgStageColor(k), borderColor: amgStageColor(k) + "88", background: amgStageColor(k) + "22" } }, amgStageLabel(k)))) : (pb.stageKey ? amgStageLabel(pb.stageKey) : "—")),
-            cell("Máy thực hiện", r.runsView.length ? rkh("span", { className: "ops-mc" }, r.runsView.map(x => rkh("span", { key: x.id, className: "ops-mchip ops-mchip--" + (x.status === "running" ? "run" : x.status === "paused" ? "pause" : "info"), title: `${amgStageLabel(x.stageKey)} · ${x.operator || "chưa gán NV"} · ${amgRunStatusMeta(x.status).label}` }, x.machineId))) : "—", "mes-mono"),
+            cell("Máy thực hiện", r.runsView.length ? rkh("span", { className: "ops-mc" }, r.runsView.map(x => rkh("span", { key: x.id, className: "ops-mchip ops-mchip--" + (x.status === "running" ? "run" : x.status === "paused" ? "pause" : "info"), "data-lv-state": amgLiveKey(x.status), title: `${amgStageLabel(x.stageKey)} · ${x.operator || "chưa gán NV"} · ${amgRunStatusMeta(x.status).label}` }, rkh(LivePulseIndicator, { state: x.status, dark: true }), " ", x.machineId))) : "—", "mes-mono"),
             cell("Số lượng", info ? rkh("span", { className: "mes-mono" }, `${fmtNum(info.done)}/${fmtNum(info.qty)} ${unit}`) : `${fmtNum(o.quantity)} ${unit}`),
-            cell("Tiến độ", rkh("div", { className: "ops-t-prog" }, rkh("div", { className: "ops-bar" }, rkh("div", { className: "ops-bar-f ops-bar-f--" + (r.life.overdue ? "stop" : "run"), style: { width: Math.min(100, r.progress || 0) + "%" } })), rkh("b", { className: "mes-mono" }, r.progress === null ? "—" : r.progress + "%"))),
+            cell("Tiến độ", rkh("div", { className: "ops-t-prog" }, rkh("div", { style: { flex: 1, minWidth: 0 } }, rkh(ProductionProgressBar, { produced: r.progress === null ? 0 : r.progress, planned: r.progress === null ? 0 : 100, unit: "%", state: r.life.overdue ? "broken" : (r.openRuns.some(x => x.productionStatus === "running") ? "running" : pb.bucket === "paused" ? "paused" : "assigned"), dark: true, compact: true, hideQty: true, tv })))),
             cell("Thời gian chạy", r.runningSinceMs === null ? "—" : amgHm(r.runningSinceMs), "mes-mono"),
-            cell("Trạng thái", rkh("span", { className: "ops-chip ops-chip--" + bcls }, rkh("i", { className: "ops-dot" }), bm.label), r.life.overdue ? "is-over" : ""),
+            cell("Trạng thái", rkh(ProductionStatusBadge, { state: AMG_OPS_BUCKET_LIVE[pb.bucket] || "unassigned", label: bm.label, check: pb.bucket === "stage_done", dark: true, tv }), r.life.overdue ? "is-over" : ""),
             !tv && cell("Thao tác", rkh("div", { className: "ops-acts", onClick: e => e.stopPropagation() },
               can.plan && pb.stageKey && pb.bucket !== "stage_done" && rkh("button", { type: "button", className: "ops-btn", onClick: () => go("machines", { screen: "plan", assign: { orderId: o.id, stageKey: pb.stageKey } }) }, "Phân máy"),
               can.manager && r.ready && rkh("button", { type: "button", className: "ops-btn ops-btn--ok", onClick: () => completeNow(o) }, "HOÀN THÀNH ĐƠN"),
@@ -328,7 +331,7 @@ function OpsLiveBoard({ orders, machines, runs, entries, extra, currentUser, onN
       rkh("button", { type: "button", className: "ops-btn ops-btn--g", onClick: () => setHold(h => !h), title: "Tạm dừng / tiếp tục tự chuyển trang (Space)" }, hold ? "▶ Chạy" : "❚❚ Giữ"),
       rkh("span", { className: "ops-dots", "aria-hidden": true }, Array.from({ length: mcount }, (_, i) => rkh("i", { key: i, className: i === cur ? "is-on" : "" }))));
     const activeKeys = new Set(pinfo.keys ? pinfo.keys.split(",") : []); // nhóm đang hiển thị → tô sáng trong Bản đồ máy
-    return rkh("div", { ref: rootRef, className: "ops ops--tv", style: { "--k": String(s) } },
+    return rkh("div", { ref: rootRef, className: "ops ops--tv lv-lite", style: { "--k": String(s) } },
       rkh(OpsHeader, { tv: true, onExit, sync, pager }), kpis,
       rkh("div", { className: "ops-main" },
         rkh(OpsTvMachines, { groups: L.groups, cards: L.cards, orders, runs, s, page: cur, onPages: (n, keys) => setPinfo(p => (p.n === n && p.keys === keys ? p : { n, keys })) }),
