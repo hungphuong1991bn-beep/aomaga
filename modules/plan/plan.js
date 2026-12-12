@@ -10,18 +10,19 @@ function PriorityBadge({ value }) {
   return rkh(Badge, { color: m.color }, m.label);
 }
 function StageChips({ order, runs, compact }) {
+  // v84: chip công đoạn theo bộ trạng thái dùng chung — hoàn thành = dấu tích · đang chạy = xanh lá có chấm sáng · tạm dừng = vàng cam · đã phân/chờ = xanh dương · chưa phân máy = xám
   const route = amgOrderRoute(order);
-  return rkh("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 } }, route.map((k, i) => {
+  return rkh("div", { className: "lv-chips", style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 } }, route.map((k, i) => {
     const st = amgStageInfo(order, runs, k), c = amgStageColor(k);
-    const solid = st.state === "complete", live = st.state === "running";
+    const key = st.state === "complete" ? "completed" : st.state;
+    const lm = amgLiveMeta(key);
     return rkh(React.Fragment, { key: k },
       i > 0 && rkh("span", { style: { color: COLORS.textFaint, fontSize: FZ(12) } }, "›"),
-      rkh("span", { title: `${amgStageLabel(k)} — ${st.state === "complete" ? "đã hoàn thành" : st.state === "running" ? "đang chạy" : st.state === "paused" ? "tạm dừng" : st.state === "assigned" ? "đã phân máy" : "chưa phân máy"} · ${fmtNum(st.done)}${st.qty ? " / " + fmtNum(st.qty) : ""}`,
-        className: live ? "pulse-dot" : undefined,
-        style: { fontSize: compact ? 10.5 : 11.5, fontWeight: 700, padding: compact ? "2px 6px" : "3px 8px", borderRadius: 999, whiteSpace: "nowrap", border: `1px solid ${c}`, background: solid ? c : `${c}${st.state === "unassigned" ? "10" : "26"}`, color: solid ? "#fff" : c } },
-        (solid ? "✓ " : "") + amgStageLabel(k)));
+      rkh("span", { "data-stage": k, "data-stage-state": key, style: { display: "inline-flex", borderLeft: `3px solid ${c}`, borderRadius: 999 } },
+        rkh(ProductionStatusBadge, { state: key, label: amgStageLabel(k), compact, title: `${amgStageLabel(k)} — ${lm.title} · ${fmtNum(st.done)}${st.qty ? " / " + fmtNum(st.qty) : ""}` })));
   }));
 }
+
 function amgKpiTile(label, value, color, active, onClick, sub) {
   return rkh(onClick ? "button" : "div", { key: label, type: onClick ? "button" : undefined, onClick, className: "amg-kpi" + (active ? " amg-kpi--on" : ""), "aria-pressed": onClick ? !!active : undefined,
     style: { "--amg-kpi-c": color, borderLeftColor: color, background: active ? `${color}12` : COLORS.bgPanel } },
@@ -32,10 +33,11 @@ function amgKpiTile(label, value, color, active, onClick, sub) {
 
 // Máy đang phụ trách đơn: mỗi lệnh mở = một chip "KT-01 · Đang chạy" (rê chuột xem công đoạn/người vận hành/sản lượng)
 function RunChips({ openRuns }) {
+  // v84: mỗi lệnh mở = chip máy kèm chấm trạng thái (chạy = xanh lá sáng nhẹ · tạm dừng = vàng cam · chờ = xanh dương)
   if (!openRuns || openRuns.length === 0) return rkh("span", { style: { color: COLORS.textFaint, fontSize: FZ(12) } }, "Chưa có máy");
   return rkh("div", { style: { display: "flex", gap: 4, flexWrap: "wrap" } }, openRuns.map(r => {
-    const m = amgRunStatusMeta(r.productionStatus);
-    return rkh("span", { key: r.id, className: "amg-pill mes-mono", title: `${r.machineId} · ${amgStageLabel(r.stageKey)} · ${m.label} · ${r.operator || "—"} · ${fmtNum(r.producedQuantity || 0)}/${fmtNum(r.plannedQuantity)}`, style: { background: m.color + "1f", color: m.color, border: `1px solid ${m.color}55` } }, r.machineId);
+    const m = amgLiveMeta(r.productionStatus), rm = amgRunStatusMeta(r.productionStatus);
+    return rkh("span", { key: r.id, className: "amg-pill mes-mono", "data-lv-state": m.key, title: `${r.machineId} · ${amgStageLabel(r.stageKey)} · ${rm.label} · ${r.operator || "—"} · ${fmtNum(r.producedQuantity || 0)}/${fmtNum(r.plannedQuantity)}`, style: { background: m.color + "1f", color: m.color, border: `1px solid ${m.color}55`, display: "inline-flex", alignItems: "center", gap: 5 } }, rkh(LivePulseIndicator, { state: r.productionStatus }), r.machineId);
   }));
 }
 /* ---------- v54: bảng Kế hoạch sản xuất — bố cục cột chuyên nghiệp ----------
@@ -304,9 +306,10 @@ function MachineCard({ machine, runs, orders, can, openModal, act, tv }) {
   return rkh("div", { className: "amg-mcard", style: { borderRadius: 14, overflow: "hidden", background: bg, border: `${state === "broken" || state === "maintenance" ? 3 : 2}px solid ${meta.color}`, boxShadow: `0 2px 10px ${meta.color}33`, display: "flex", flexDirection: "column" } },
     rkh("div", { style: { background: meta.color, color: "#fff", padding: `${tv ? 10 : 7}px ${S.pad}px`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
       rkh("div", null, rkh("div", { className: "mes-mono", style: { fontSize: S.id, fontWeight: 800, lineHeight: 1 } }, machine.id), rkh("div", { style: { fontSize: tv ? 16 : 11.5, opacity: 0.92 } }, machine.typeLabel || "")),
-      rkh("div", { className: state === "running" ? "pulse-dot" : undefined, style: { fontSize: tv ? 20 : 12.5, fontWeight: 800, letterSpacing: ".03em", textAlign: "right" } }, meta.label)),
+      rkh("div", { style: { textAlign: "right" } }, rkh(MachineStatusIndicator, { state, label: amgCcMeta(state).band, solid: true, tv, compact: !tv }))),
     rkh("div", { style: { padding: S.pad, display: "flex", flexDirection: "column", gap: tv ? 12 : 9, flex: 1 } },
       down && rkh("div", { style: { padding: tv ? 14 : 9, borderRadius: 8, background: `${meta.color}`, color: "#fff", fontWeight: 800, fontSize: tv ? 22 : 13.5, textAlign: "center" } }, state === "broken" ? "⛔ MÁY HỎNG — KHÔNG NHẬN LỆNH MỚI" : "🔧 ĐANG BẢO TRÌ — KHÔNG NHẬN LỆNH MỚI"),
+      down && (machine.statusAt || machine.updatedAt) && rkh(LiveStateSince, { at: machine.statusAt || machine.updatedAt, tv }),
       !run && multi && openRuns.length > 0 ? rkh(AnnealRunLines, { runs: openRuns, orders, tv, dark: tv }) : !run ? rkh("div", { style: { textAlign: "center", padding: tv ? "26px 0" : "14px 0", fontWeight: 800, fontSize: tv ? 34 : 19, color: tv ? "#7C93B8" : COLORS.textFaint, letterSpacing: ".04em" } }, multi ? "MÁY TRỐNG — CHƯA CÓ ĐƠN" : "MÁY TRỐNG — CHƯA CÓ LỆNH") :
         rkh(React.Fragment, null,
           rkh("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } },
@@ -318,11 +321,12 @@ function MachineCard({ machine, runs, orders, can, openModal, act, tv }) {
             field(`Đã sản xuất (${unit})`, fmtNum(produced), true), field(`Còn lại (${unit})`, fmtNum(remain), true)),
           rkh("div", null,
             rkh("div", { style: { display: "flex", justifyContent: "space-between", fontSize: S.label + 1, fontWeight: 700, color: tv ? "#B7C6E0" : COLORS.textDim, marginBottom: 3 } }, rkh("span", null, "Tiến độ lệnh"), rkh("span", { className: "mes-mono" }, pct === null ? "—" : Math.round(pct) + "%")),
-            rkh("div", { style: { height: tv ? 16 : 10, borderRadius: 8, background: tv ? "#1B3358" : COLORS.bgInset, overflow: "hidden" } }, rkh("div", { style: { width: Math.min(100, pct || 0) + "%", height: "100%", background: pct !== null && pct >= 100 ? COLORS.green : meta.color, transition: "width .4s" } })),
+            rkh("div", { className: tv ? "lv-card--tv" : undefined, style: tv ? { background: "transparent" } : undefined }, rkh(ProductionProgressBar, { produced, planned, unit, state, tv, dark: tv, hideNumbers: true })),
             stInfo && rkh("div", { style: { fontSize: S.label + 1, color: tv ? "#8EA3C2" : COLORS.textFaint, marginTop: 3 } }, `Công đoạn của đơn: ${fmtNum(stInfo.done)} / ${fmtNum(stInfo.qty)} ${unit}`)),
           run.startedAt && rkh("div", { className: "amg-clockrow" + (tv ? " amg-clockrow--tv" : "") },
             rkh("div", { className: "mes-mono amg-clock" + (tv ? " amg-clock--tv" : ""), style: { color: run.productionStatus === "running" ? (tv ? "#7CF2A6" : COLORS.green) : run.productionStatus === "paused" ? COLORS.amber : undefined } }, amgClock(tm.netMs)),
             rkh("div", { className: "amg-clock-l" + (tv ? " amg-clock-l--tv" : "") }, run.productionStatus === "paused" ? "thời gian sản xuất thực tế · ĐANG TẠM DỪNG" : "thời gian sản xuất thực tế")),
+          !run.startedAt && run.productionStatus === "assigned" && rkh(LiveRunClock, { run, order: oi && oi.order, tv }),
           run.startedAt && rkh(RunMetrics, { run, order: oi && oi.order, now, tv, compact: true }),
           rkh("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: tv ? 10 : 7 } },
             field("Người vận hành", run.operator || "—"), field("Tổ", run.team || amgTeamOfStage(run.stageKey) || "—"), field("Ca", run.shift || "—"), field("Trạng thái lệnh", run.startedAt ? amgRunStatusMeta(run.productionStatus).label : "Chưa bắt đầu chạy"))),
@@ -363,7 +367,7 @@ function TVWall({ machines, runs, orders, onClose, initialGroup }) {
     rkh("div", { style: { display: "flex", alignItems: "center", gap: 18, padding: "12px 22px", background: "#0B2A4A", borderBottom: "3px solid #D6111C", flexWrap: "wrap" } },
       rkh("div", { style: { fontSize: FZ(28), fontWeight: 800, letterSpacing: ".02em" } }, "AOMAGA · THẺ MÁY SẢN XUẤT"),
       rkh("div", { style: { display: "flex", gap: 12, flexWrap: "wrap", fontSize: FZ(18), fontWeight: 700 } },
-        ["running", "assigned", "paused", "idle", "broken", "maintenance"].map(k => { const m = amgCardStatusMeta(k); return rkh("span", { key: k, style: { color: m.color === COLORS.violet ? "#C4B0FF" : m.color, background: "#0A1424", padding: "3px 12px", borderRadius: 999, border: `2px solid ${m.color}` } }, `${m.label.toLowerCase()}: ${cnt[k]}`); })),
+        ["running", "assigned", "paused", "idle", "broken", "maintenance"].map(k => rkh("span", { key: k, "data-legend": k, style: { background: "#0A1424", padding: "3px 12px", borderRadius: 999, display: "inline-flex", alignItems: "center", gap: 8 } }, rkh(ProductionStatusBadge, { state: k, label: amgCcMeta(k).band, tv: true, dark: true }), rkh("b", { className: "mes-mono", style: { color: "#F1F6FF" } }, cnt[k])))),
       rkh("div", { style: { marginLeft: "auto", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" } },
         rkh("select", { style: sel, value: group, onChange: e => { setGroup(e.target.value); setPage(0); } }, rkh("option", { value: "all" }, "Tất cả nhóm máy"), MACHINE_TYPES.map(t => rkh("option", { key: t.key, value: t.key }, t.label))),
         rkh("label", { style: { fontSize: FZ(16), display: "flex", alignItems: "center", gap: 6 } }, rkh("input", { type: "checkbox", checked: onlyActive, onChange: e => { setOnlyActive(e.target.checked); setPage(0); }, style: { width: 18, height: 18 } }), "Chỉ máy có lệnh/sự cố"),

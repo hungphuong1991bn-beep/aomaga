@@ -44,8 +44,8 @@ async function assign(orderId,machineId,op){
   ok('3. A không còn "CHƯA PHÂN MÁY"', !/chưa phân/iu.test(txt(rowOf('A-001'))), txt(rowOf('A-001')).slice(0,200));
   ok('3b. A hiển thị ĐÃ PHÂN MÁY + KT-01', /đã phân máy/iu.test(txt(rowOf('A-001')))&&/KT-01/.test(txt(rowOf('A-001'))), txt(rowOf('A-001')).slice(0,250));
   await go(/Giám sát máy móc/);
-  ok('4. KT-01 hiện A-001 / ĐÃ PHÂN MÁY', cardOf('KT-01')&&/A-001/.test(txt(cardOf('KT-01')))&&/ĐÃ PHÂN MÁY/.test(txt(cardOf('KT-01'))), cardOf('KT-01')&&txt(cardOf('KT-01')).slice(0,200));
-  ok('4b. Máy khác vẫn MÁY TRỐNG', /MÁY TRỐNG/.test(txt(cardOf('KT-02')||cardOf('KT-03')||doc.body)));
+  ok('4. KT-01 hiện A-001 / CHỜ CHẠY (v84: nhãn thống nhất)', cardOf('KT-01')&&/A-001/.test(txt(cardOf('KT-01')))&&/CHỜ CHẠY/.test(txt(cardOf('KT-01'))), cardOf('KT-01')&&txt(cardOf('KT-01')).slice(0,200));
+  ok('4b. Máy khác vẫn RẢNH (v84)', /RẢNH/.test(txt(cardOf('KT-02')||cardOf('KT-03')||doc.body)));
   await clickText(/^Bắt đầu chạy$/,cardOf('KT-01')); await sleep(400);
   ok('5a. Bắt đầu chạy hỏi xác nhận trước khi chạy', !!findBtn(/Xác nhận bắt đầu chạy máy/,modal()));
   await click(findBtn(/Xác nhận bắt đầu chạy máy/,modal())); await sleep(700);
@@ -95,6 +95,6 @@ async function assign(orderId,machineId,op){
   const ta=txt(rowOf('A-001')); console.log('A after finish:',ta.slice(0,260));
   ok('10c. A chuyển công đoạn tiếp theo (Kéo tinh), chưa phân máy, không còn gắn KT-01', /Kéo tinh/.test(ta)&&/chưa phân máy|chờ/iu.test(ta)&&!/KT-01/.test(ta));
   await go(/Giám sát máy móc/);
-  ok('10d. KT-01 trở về MÁY TRỐNG', /MÁY TRỐNG/.test(txt(cardOf('KT-01'))), txt(cardOf('KT-01')).slice(0,120));
+  ok('10d. KT-01 trở về RẢNH (v84)', /RẢNH/.test(txt(cardOf('KT-01'))), txt(cardOf('KT-01')).slice(0,120));
   console.log(R.join('\n')); console.log('errs',errs.slice(0,5)); process.exit(0);
 })().catch(e=>{console.log(R.join('\n'));console.log('FAIL',e.message);console.log('errs',errs.slice(0,5));process.exit(1)});

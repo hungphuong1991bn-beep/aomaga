@@ -262,6 +262,8 @@ function GlobalStyle() {
     .ops [class*="--info"]{--c:#4DA3FF;--bg:rgba(77,163,255,.16);--bd:rgba(77,163,255,.5);}
     .ops [class*="--pause"]{--c:#FB923C;--bg:rgba(251,146,60,.16);--bd:rgba(251,146,60,.55);}
     .ops [class*="--stop"]{--c:#FF5C5C;--bg:rgba(255,92,92,.16);--bd:rgba(255,92,92,.6);}
+    .ops [class*="--idle"]{--c:#94A3B8;--bg:rgba(148,163,184,.12);--bd:rgba(148,163,184,.45);}
+    .ops [class*="--maint"]{--c:#B197FC;--bg:rgba(177,151,252,.16);--bd:rgba(177,151,252,.55);}
     .ops--tv{position:fixed;inset:0;z-index:200;border-radius:0;border:0;padding:calc(12px*var(--k)) calc(18px*var(--k));display:grid;grid-template-rows:auto auto minmax(0,1fr) calc(252px*var(--k));overflow:hidden;}
     .ops-head{display:flex;align-items:center;gap:calc(14px*var(--k));flex-wrap:wrap;}
     .ops-brand{display:flex;align-items:center;gap:calc(10px*var(--k));}
@@ -318,6 +320,8 @@ function GlobalStyle() {
     .ops-t{position:relative;display:flex;flex-direction:column;gap:calc(3px*var(--k));min-width:0;min-height:0;overflow:hidden;padding:calc(8px*var(--k)) calc(11px*var(--k)) calc(8px*var(--k)) calc(10px*var(--k));border-radius:calc(11px*var(--k));border:1px solid var(--nb);border-left:calc(5px*var(--k)) solid var(--c);background:linear-gradient(180deg,#12294F,#0E2142);font-size:calc(12px*var(--k));line-height:1.25;}
     .ops-t--stop{background:linear-gradient(180deg,rgba(120,30,40,.55),#1A1F3C);border-color:var(--bd);}
     .ops-t--wait{background:linear-gradient(180deg,#152A4C,#0F2142);}
+    .ops-t--idle{background:linear-gradient(180deg,#13233F,#0F1D36);border-style:dashed;border-left-style:solid;}
+    .ops-t--maint{background:linear-gradient(180deg,rgba(90,60,150,.45),#1A1F3C);border-color:var(--bd);}
     .ops-grid--auto .ops-t{cursor:pointer;transition:border-color .12s ease,transform .12s ease;}.ops-grid--auto .ops-t:hover{border-color:var(--c);transform:translateY(-1px);}
     .ops-t-top{display:flex;align-items:center;gap:calc(6px*var(--k));min-width:0;}
     .ops-t-code{font-size:calc(15px*var(--k));font-weight:800;color:#fff;letter-spacing:.01em;flex:0 0 auto;}

@@ -28,7 +28,7 @@ const closeModal=async()=>{ const b=doc.querySelector('.mes-mobile-modal-backdro
   const needCols=['STT','Khách hàng','Quy trình','Vật liệu','Quy cách','SL đặt','Đã sản xuất','Còn lại','Ngày nhận','Ngày giao','Ưu tiên','Trạng thái'];
   ok('L1. Bảng có đủ cột (STT, khách, quy trình, vật liệu, quy cách, SL đặt, đã SX, còn lại, ngày nhận/giao, ưu tiên, trạng thái) và KHÔNG còn cột Công đoạn hiện tại / Máy đang SX / Thao tác chữ (v66)', needCols.every(c=>hdr.includes(c))&&!/Công đoạn hiện tại|Máy đang SX/.test(hdr), hdr);
   const r1=row('OR-1'), t1=txt(r1);
-  ok('L2. Dòng OR-1 hiện đủ thông tin thật: khách, vật liệu, quy cách, SL + ĐVT, đã SX 400, còn lại 600, chip quy trình Kéo tinh, ưu tiên; menu ⋮ thay cho nút Xem/Sửa/Xóa', /Công ty Alpha/.test(t1)&&/0\.254BC/.test(t1)&&/1\.?000/.test(t1)&&/kg/.test(t1)&&/400/.test(t1)&&/600/.test(t1)&&/Kéo tinh/i.test(t1)&&!!r1.querySelector('.amg-kebab')&&!/KTI-01/.test(t1), t1.slice(0,300));
+  ok('L2. Dòng OR-1 hiện đủ thông tin thật: khách, vật liệu, quy cách, SL + ĐVT, đã SX 400, còn lại 600, chip quy trình Kéo tinh, ưu tiên; menu ⋮ thay cho nút Xem/Sửa/Xóa', /Công ty Alpha/.test(t1)&&/0\.254BC/.test(t1)&&/1\.?000/.test(t1)&&/kg/.test(t1)&&/400/.test(t1)&&/600/.test(t1)&&/Kéo tinh/i.test(t1)&&!!r1.querySelector('.amg-kebab')&&/KTI-01/.test(t1)&&/Đang ở: Kéo tinh/.test(t1), t1.slice(0,300)); // v84: hiện máy + công đoạn đang phụ trách
   ok('L3. Cột Ngày nhận / Ngày giao đúng định dạng dd/mm/yyyy', /\d\d\/\d\d\/2026/.test(t1)&&(t1.match(/\d\d\/\d\d\/2026/g)||[]).length>=2, t1.slice(0,300));
   ok('L4. Đơn quá hạn có cảnh báo "Quá hạn"', /Quá hạn/.test(txt(row('OR-2'))));
   ok('L5. Phân trang: trang 1 chỉ 20 đơn trên tổng 26; có bộ chuyển trang', rowIds().length===20&&/26/.test(txt(doc.body)));

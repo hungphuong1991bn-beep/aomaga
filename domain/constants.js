@@ -155,27 +155,13 @@ const MACHINE_TYPES = [{
   stage: null,
   color: "#64748B"
 }];
+// v84: màu thống nhất với bộ trạng thái dùng chung (ui/livestatus.js): chạy = xanh lá · rảnh = xám · bảo trì = tím · sự cố = đỏ. Getter để theo giao diện sáng/tối.
 const MACHINE_STATUS = {
-  running: {
-    label: "Đang chạy",
-    color: COLORS.green
-  },
-  idle: {
-    label: "Tạm nghỉ",
-    color: COLORS.amber
-  },
-  maintenance: {
-    label: "Bảo trì",
-    color: COLORS.blue
-  },
-  broken: {
-    label: "Hỏng/Dừng",
-    color: COLORS.red
-  },
-  unknown: {
-    label: "Chưa xác định",
-    color: COLORS.textFaint
-  }
+  running: { label: "Đang chạy", get color() { return amgLiveColor("ok"); } },
+  idle: { label: "Rảnh", get color() { return amgLiveColor("mute"); } },
+  maintenance: { label: "Bảo trì", get color() { return amgLiveColor("maint"); } },
+  broken: { label: "Hỏng/Sự cố", get color() { return amgLiveColor("err"); } },
+  unknown: { label: "Chưa xác định", get color() { return COLORS.textFaint; } }
 };
 const TEAMS = ["KÉO", "Ủ NHIỆT", "MẠ THIẾC", "BỆN", "BỌC", "SANG LÔ", "QC", "KHO", "QĐỐC", "CƠ ĐIỆN"];
 

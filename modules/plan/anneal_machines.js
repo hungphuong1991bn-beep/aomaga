@@ -53,10 +53,10 @@ function AnnealRunLines({ runs, orders, tv, dark }) {
       const planned = Number(r.plannedQuantity) || 0, produced = Number(r.producedQuantity) || 0, pct = amgRunProgressPct(r);
       return rkh("div", { key: r.id, className: "an-line", "data-run": r.id, "data-status": r.productionStatus, "data-order": r.orderId, style: { "--an-rc": st.color, background: tv || dark ? "#0B1A30" : COLORS.bgInset } },
         rkh("div", { style: { minWidth: 0, overflowWrap: "anywhere", fontWeight: 800, fontSize: tv ? 20 : 13, color: txt, lineHeight: 1.25 } }, amgAnnCode(oi.order) + (oi.customer || "—"), rkh("span", { style: { fontWeight: 600, color: dim } }, " · " + (oi.spec || "—"))),
-        rkh("span", { style: { fontSize: tv ? 15 : 11, fontWeight: 800, padding: "1px 9px", borderRadius: 999, color: st.color, border: `1px solid ${st.color}`, background: `${st.color}22`, whiteSpace: "nowrap", alignSelf: "start" } }, st.label),
+        rkh("span", { style: { alignSelf: "start" } }, rkh(ProductionStatusBadge, { state: r.productionStatus, tv, compact: !tv, dark: tv || dark })),
         rkh("div", { className: "mes-mono", style: { gridColumn: "1 / -1", fontSize: tv ? 17 : 12, color: dim, display: "flex", alignItems: "center", gap: 8 } },
           rkh("span", { style: { flexShrink: 0 } }, `${fmtNum(produced)} / ${fmtNum(planned)} ${unit}${pct === null ? "" : " · " + Math.round(pct) + "%"}`),
-          rkh("div", { className: "an-bar", style: { flex: 1, minWidth: 30, "--an-track": tv || dark ? "#1B3358" : COLORS.border } }, rkh("i", { style: { width: Math.min(100, pct || 0) + "%", background: st.color } }))));
+          rkh("div", { style: { flex: 1, minWidth: 30 }, className: tv || dark ? "lv-card--tv" : undefined }, rkh(ProductionProgressBar, { produced, planned, unit, state: r.productionStatus, tv, compact: !tv, dark: tv || dark, hideNumbers: true }))));
     }));
 }
 
@@ -71,7 +71,7 @@ function AnnRunItem({ run, orders, can, openModal, act, down }) {
   return rkh("div", { className: "an-run", "data-run": run.id, "data-status": run.productionStatus, "data-order": run.orderId, style: { "--an-rc": st.color, "--an-bd": COLORS.border } },
     rkh("div", { className: "an-run-top" },
       rkh("div", { className: "an-run-name" }, amgAnnCode(o) + (oi.customer || "—"), rkh("span", { style: { fontWeight: 600, color: COLORS.textDim } }, " · " + (oi.spec || "—"))),
-      rkh(Badge, { color: st.color }, st.label)),
+      rkh(ProductionStatusBadge, { state: run.productionStatus })),
     rkh("div", { className: "an-run-meta" },
       oi.materialCode && rkh("span", null, "Nguyên liệu " + oi.materialCode),
       o && typeof o.quantity === "number" && rkh("span", null, `SL đặt hàng ${fmtNum(o.quantity)} ${amgOrderUnit(o)}`),
@@ -82,12 +82,12 @@ function AnnRunItem({ run, orders, can, openModal, act, down }) {
       rkh("span", null, "Thực tế ", rkh("b", { className: "mes-mono", "data-testid": "an-actual", style: { color: over > 0 ? COLORS.orange : COLORS.text } }, `${fmtNum(produced)} ${unit}`)),
       rkh("span", null, "Còn lại ", rkh("b", { className: "mes-mono" }, `${fmtNum(amgRunRemainPlan(run))} ${unit}`)),
       over > 0 && rkh("span", { style: { color: COLORS.orange, fontWeight: 800 } }, `vượt KH +${fmtNum(over)}`)),
-    rkh("div", { className: "an-bar", style: { "--an-track": COLORS.border } }, rkh("i", { style: { width: Math.min(100, pct || 0) + "%", background: st.color } })),
+    rkh(ProductionProgressBar, { produced, planned, unit, state: run.productionStatus, hideQty: true }),
     rkh("div", { className: "an-run-meta" },
       rkh("span", null, run.startedAt ? "Bắt đầu " + amgFmtDateTime(run.startedAt) : "Chưa bắt đầu"),
       run.endedAt && rkh("span", null, "Hoàn thành " + amgFmtDateTime(run.endedAt)),
       rkh("span", null, (run.operator || "—") + " · " + (run.shift || "—")),
-      tm && live && rkh("span", { className: "mes-mono", style: { fontWeight: 700 } }, "⏱ " + amgClock(tm.netMs)),
+      run.startedAt && rkh(LiveRunClock, { run, order: o }),
       run.productionStatus === "paused" && (run.pauses || []).slice(-1)[0] && rkh("span", { style: { color: COLORS.amber, fontWeight: 700 } }, "Tạm dừng: " + ((run.pauses || []).slice(-1)[0].reason || ""))),
     rkh("div", { className: "an-act mes-no-print" },
       open && can.plan && !down && run.productionStatus === "assigned" && rkh(Button, { size: "sm", variant: "primary", "data-testid": "an-start-" + run.id, onClick: () => openModal({ kind: "start", runId: run.id }) }, "Bắt đầu"),

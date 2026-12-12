@@ -42,7 +42,7 @@ const closeKebab=async()=>{ doc.dispatchEvent(new w.KeyboardEvent('keydown',{key
   ok('M2. Đồng hồ chạy thực tế trên thẻ máy chạy liên tục', /\d+:\d\d/.test(k1)&&k1!==k2, k1+' → '+k2);
   const wr0=w.__server.writes; await sleep(2200); ok('M3. Đồng hồ không ghi Firebase', w.__server.writes===wr0);
   ok('M4. Trạng thái theo từng máy: chạy / tạm dừng / hỏng / bảo trì / trống',
-    card('KTI-01').getAttribute('data-state')==='running'&&card('KTI-02').getAttribute('data-state')==='paused'&&card('KTI-04').getAttribute('data-state')==='broken'&&card('KTI-05').getAttribute('data-state')==='maintenance'&&card('KTI-07').getAttribute('data-state')==='idle'&&/TẠM DỪNG/.test(txt(card('KTI-02')))&&/DỪNG MÁY/.test(txt(card('KTI-04')))&&/BẢO TRÌ/.test(txt(card('KTI-05')))&&/CHỜ LỆNH/.test(txt(card('KTI-07'))));
+    card('KTI-01').getAttribute('data-state')==='running'&&card('KTI-02').getAttribute('data-state')==='paused'&&card('KTI-04').getAttribute('data-state')==='broken'&&card('KTI-05').getAttribute('data-state')==='maintenance'&&card('KTI-07').getAttribute('data-state')==='idle'&&/TẠM DỪNG/.test(txt(card('KTI-02')))&&/SỰ CỐ/.test(txt(card('KTI-04')))&&/BẢO TRÌ/.test(txt(card('KTI-05')))&&/RẢNH/.test(txt(card('KTI-07'))));
   ok('M5. Mỗi máy một thẻ riêng (không trùng)', [...doc.querySelectorAll('[data-machine]')].length===new Set([...doc.querySelectorAll('[data-machine]')].map(e=>e.getAttribute('data-machine'))).size);
   // bảng đơn + cảnh báo
   const rows=[...doc.querySelectorAll('[data-order]')].map(r=>r.getAttribute('data-order'));
@@ -80,7 +80,7 @@ const closeKebab=async()=>{ doc.dispatchEvent(new w.KeyboardEvent('keydown',{key
   await click(doc.querySelector('.mes-mobile-modal-backdrop')||findBtn(/^Đóng$/)); await sleep(200); await clickText(/^Điều hành sản xuất/); await sleep(600);
   // chế độ TV
   await click(findBtn(/^Chế độ TV$/)); await sleep(500);
-  ok('V1. Chế độ TV: không có nút thao tác; hiện CẢ máy chờ lệnh (KTI-07 = CHỜ LỆNH) và máy đang chạy; có tiêu đề, đồng hồ, KPI, bản đồ máy, bảng đơn, cảnh báo', !findBtn(/^Phân máy$/)&&!findBtn(/^HOÀN THÀNH ĐƠN$/)&&!!card('KTI-07')&&/CHỜ LỆNH/.test(txt(card('KTI-07')))&&!!card('KTI-01')&&!!findBtn(/^Thoát chế độ TV/)&&!!doc.querySelector('.ops--tv .ops-clock')&&doc.querySelectorAll('.ops--tv .ops-kpis [data-kpi]').length===5&&!!doc.querySelector('.ops--tv .ops-ov')&&!!doc.querySelector('.ops--tv .ops-or')&&!!doc.querySelector('.ops--tv .ops-al'));
+  ok('V1. Chế độ TV: không có nút thao tác; hiện CẢ máy chờ lệnh (KTI-07 = RẢNH, v84) và máy đang chạy; có tiêu đề, đồng hồ, KPI, bản đồ máy, bảng đơn, cảnh báo', !findBtn(/^Phân máy$/)&&!findBtn(/^HOÀN THÀNH ĐƠN$/)&&!!card('KTI-07')&&/RẢNH/.test(txt(card('KTI-07')))&&!!card('KTI-01')&&!!findBtn(/^Thoát chế độ TV/)&&!!doc.querySelector('.ops--tv .ops-clock')&&doc.querySelectorAll('.ops--tv .ops-kpis [data-kpi]').length===5&&!!doc.querySelector('.ops--tv .ops-ov')&&!!doc.querySelector('.ops--tv .ops-or')&&!!doc.querySelector('.ops--tv .ops-al'));
   const tvTotal=doc.querySelectorAll('.ops--tv .ops-d').length, kpiTotal=Number(txt(doc.querySelector('[data-kpi=total] .ops-kpi-v')));
   ok('V3. Bản đồ máy trên TV có đủ MỌI máy (mỗi máy một ô), khớp KPI Tổng số máy', tvTotal===kpiTotal&&kpiTotal>0, tvTotal+' vs '+kpiTotal);
   doc.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true})); w.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'})); await sleep(300);

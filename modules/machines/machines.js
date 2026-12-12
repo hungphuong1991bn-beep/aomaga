@@ -186,12 +186,11 @@ function MachineStatusModal({
       display: "flex",
       justifyContent: "space-between"
     }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 700,
-      color: MACHINE_STATUS[ev.status]?.color
-    }
-  }, ev.statusLabel || MACHINE_STATUS[ev.status]?.label), /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement(MachineStatusIndicator, {
+    state: ev.status === "unknown" ? "idle" : ev.status,
+    label: ev.statusLabel || MACHINE_STATUS[ev.status]?.label,
+    compact: true
+  }), /*#__PURE__*/React.createElement("span", {
     className: "mes-mono",
     style: {
       color: COLORS.textFaint

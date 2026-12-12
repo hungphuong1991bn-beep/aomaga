@@ -29,6 +29,15 @@ function dtStateInfo(e) {
   const map = { open: [COLORS.red, "ĐANG DỪNG"], closed: [COLORS.green, e.closedByFinish ? "Đóng khi kết thúc lệnh" : "Đã kết thúc"], unclosed: [COLORS.amber, "Chưa đóng"], cancelled: [COLORS.textFaint, "Đã hủy"], removed: [COLORS.textFaint, "Nguồn đã xóa"] };
   return map[e.state] || map.closed;
 }
+// v84: phân biệt DỪNG CÓ KẾ HOẠCH / SỰ CỐ / BẢO TRÌ bằng màu + biểu tượng + chữ (bộ trạng thái dùng chung); dừng ≥ ngưỡng cảnh báo của hệ thống → "kéo dài"
+function dtLiveKind(e) {
+  const cat = e && e.cat ? e.cat : {};
+  if (cat.key === "maintenance") return { state: "maintenance", label: "Bảo trì" };
+  if (cat.cls === "breakdown") return { state: "broken", label: "Sự cố" };
+  if (cat.cls === "planned") return { state: "assigned", label: "Kế hoạch" };
+  return { state: "paused", label: "Chờ/khác" };
+}
+function dtIsLong(e) { return !!e && e.state === "open" && (e.durMs || 0) >= (typeof AMG_OPS_PAUSE_LONG_MS === "number" ? AMG_OPS_PAUSE_LONG_MS : 3600000); }
 function DtStateBadge({ e }) {
   const m = dtStateInfo(e);
   return dth(Badge, { color: m[0] }, m[1]);
@@ -297,7 +306,7 @@ function DowntimeMesPage({ machines, orders, runs, ledger, settings, ledgerError
   const openStrip = openNow.length > 0 ? dth("div", { className: "dt-open", role: "status", "aria-live": "polite" },
     dth("div", { className: "dt-open-l" }, dth("i", { "aria-hidden": "true" }), `ĐANG DỪNG · ${openNow.length} SỰ KIỆN`),
     dth("div", { className: "dt-open-c" }, openNow.map(e => dth("button", { key: e.id, type: "button", className: "dt-chip", onClick: () => setSel(e.id), title: `${e.reason || "Chưa ghi nguyên nhân"} · từ ${amgFmtDateTime(dtIso(e.startMs))}` },
-      dth("b", { className: "mes-mono" }, e.machineId), dth("span", { className: "dt-chip-r" }, dtCut(e.reason || "Chưa ghi nguyên nhân", 26)), dth("em", { className: "mes-mono" }, amgHm(e.durMs)))))) : null;
+      dth("b", { className: "mes-mono" }, e.machineId), dth(ProductionStatusBadge, { state: dtLiveKind(e).state, label: dtLiveKind(e).label, compact: true }), dtIsLong(e) ? dth("span", { className: "dt-long", "data-dt-long": "1", title: "Máy dừng kéo dài vượt ngưỡng cảnh báo", style: { color: COLORS.red, fontWeight: 800 } }, "⚠ kéo dài") : null, dth("span", { className: "dt-chip-r" }, dtCut(e.reason || "Chưa ghi nguyên nhân", 26)), dth("em", { className: "mes-mono" }, amgHm(e.durMs)))))) : null;
 
   const alertList = alerts.list.slice().sort((a, b) => (a.level === "err" ? 0 : 1) - (b.level === "err" ? 0 : 1));
   const errN = alertList.filter(a => a.level === "err").length;

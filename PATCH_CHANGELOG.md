@@ -1,3 +1,68 @@
+# PATCH v84 — HIỆU ỨNG TRẠNG THÁI MÁY & SẢN XUẤT REALTIME (Live Status Effects)
+
+## 1. Mục tiêu
+Một bộ hiển thị trạng thái thống nhất (phong cách MES/SCADA) cho máy / lệnh / công đoạn / đơn hàng: nhìn vào là biết đơn nào, công đoạn nào, máy nào đang chạy hay tạm dừng, sản lượng và tiến độ. **Chỉ thay đổi hiển thị.** Không đổi logic nghiệp vụ, không đổi/ghi dữ liệu, không tạo dữ liệu mẫu; trạng thái luôn lấy từ `amgMachineCardState`, `amgComputeOpsLive`, `amgRunTiming`… (dữ liệu thật).
+
+## 2. File MỚI
+| File | Nội dung |
+|---|---|
+| `ui/livestatus.js` | Bộ trạng thái thống nhất `AMG_LIVE_STATUS` + CSS (tiền tố `.lv-`) + thành phần dùng chung: **MachineStatusIndicator, ProductionStatusBadge, LivePulseIndicator, ProductionProgressBar, MachineProductionCard, OrderRunningInfo** (+ LiveNumber, LiveRunClock, LiveStateSince, amgLiveEntriesOfRuns) |
+| `docs/kiem-thu/accept84_live_status.js` | Bộ nghiệm thu mới (16 kiểm tra) |
+
+## 3. File ĐÃ SỬA
+| File | Thay đổi |
+|---|---|
+| `index.html`, `sw.js` | Nạp `ui/livestatus.js`; phiên bản `?v=84.0`; cache `mes-v84-0-live-status` |
+| `domain/constants.js` | `MACHINE_STATUS` dùng màu thống nhất (chạy xanh lá · rảnh xám · bảo trì tím · sự cố đỏ); nhãn "Tạm nghỉ"→"Rảnh", "Hỏng/Dừng"→"Hỏng/Sự cố". Ảnh hưởng đồng bộ: Quản lý máy, Dừng máy, Báo cáo, Bảo trì |
+| `ui/globalstyle.js` | Thêm nhóm màu `--idle` (xám), `--maint` (tím) cho bảng Điều hành/TV |
+| `modules/plan/anneal_machines.js` | Thẻ nhiều đơn (Ủ nhiệt): badge, thanh tiến độ, đồng hồ dùng chung |
+| `modules/plan/command_center.js` | `amgCcMeta` theo bộ màu chung; thẻ + dòng danh sách dùng indicator/thanh tiến độ chung |
+| `modules/plan/plan.js` | Chip công đoạn (✓ hoàn thành · xanh lá đang chạy · vàng cam tạm dừng · xanh dương chờ · xám chưa phân máy); thẻ máy + TV cũ; `RunChips` |
+| `modules/ops/opsboard.js` | Điều hành / TV Mode: thẻ máy, bảng đơn, KPI chuyển số, đồng hồ "đã dừng", chế độ nhẹ `lv-lite` cho TV |
+| `modules/dashboard/overview.js` | KPI chuyển số; máy chờ = xanh dương; **khu vực mới "Theo dõi sản xuất trực tiếp"** |
+| `modules/orders/ordersboard.js` | Tab Đơn hàng: trạng thái theo lệnh thật, hiện **máy + công đoạn đang phụ trách** |
+| `modules/orders/completed.js` | Tab Hoàn thành: tách "đơn hoàn thành" (dấu tích) khỏi trạng thái **xuất thành phẩm** (chờ xuất / một phần / đủ / chờ kho nhận) |
+| `modules/downtime/downtime_mes.js` | Phân biệt dừng **Sự cố / Bảo trì / Kế hoạch / Chờ-khác**; cờ "⚠ kéo dài" khi ≥ ngưỡng 60 phút |
+| `modules/machines/machines.js` | Lịch sử chuyển trạng thái máy dùng indicator chung (đã có bắt đầu/kết thúc/thời lượng) |
+| `docs/kiem-thu/*` | `check_assets`, `accept57`, `e2e12`, `e2e_ops52`, `e2e_orders52`, `chay_tat_ca.sh` cập nhật theo nhãn/phiên bản mới + thêm accept84 |
+
+## 4. Quy ước hiệu ứng
+- Luôn có **màu + biểu tượng + chữ**. ĐANG CHẠY: chấm xanh lá có vòng sáng lan chậm + thanh tiến độ quét sáng nhẹ. TẠM DỪNG: vàng cam, chấm "thở" chậm, hiện thời gian đã dừng + lý do. CHỜ CHẠY: xanh dương, đồng hồ. RẢNH: xám, đứng yên. BẢO TRÌ: tím. SỰ CỐ: đỏ, vòng cảnh báo chậm.
+- Mọi hiệu ứng lặp ≥ 1,8 giây/chu kỳ; chỉ `transform/opacity`. **Reduce Motion → tắt hết.** TV Mode thêm `lv-lite` (tắt quét sáng) để nhẹ CPU.
+- Hiệu ứng "dữ liệu vừa đổi" (nháy số, đổi số 0,45 giây) **chỉ chạy khi giá trị thật sự thay đổi**, không chạy khi mở/vẽ lại.
+- Sản lượng vượt kế hoạch hiển thị số thật (vd. 112%), thanh chỉ đầy 100% + nhãn "+12%". Không cắt dữ liệu.
+- "Đủ công đoạn" chỉ có dấu tích, **không** dùng nhãn HOÀN THÀNH (tránh nhầm với hoàn thành đơn).
+
+## 5. Nhãn đổi có chủ ý (nếu bạn có tài liệu/đào tạo cũ)
+`MÁY TRỐNG / CHỜ LỆNH → RẢNH` · `ĐÃ PHÂN MÁY → CHỜ CHẠY` · `DỪNG MÁY / HỎNG → SỰ CỐ` · "Tạm nghỉ" → "Rảnh". Màu: chờ chạy vàng → xanh dương; rảnh vàng/xám nhạt → xám; bảo trì (xanh dương/đỏ) → tím.
+
+## 6. Cơ sở dữ liệu
+Không cần migration, không đổi rules, không thêm collection.
+
+## 7. Kết quả kiểm thử (jsdom + RTDB giả lập, chạy trên bản đã sửa)
+`verify-repo` 51/51 · `check_assets` 13/13 · `accept84` 16/16 · `accept`, `48`, `52`, `55`, `56`, `57`, `58`, `59`–`64`, `71`, `74`, `80`–`83`, `render` đạt · `e2e_admin63`, `e12`, `e48`, `bad`, `header52`, `orders52`, `completed52`, `roles52`, `v70` đạt.
+Không đạt nhưng **giống hệt bản gốc trước khi sửa**: `e2e_ops52` P2 (KPI "Lệnh máy đang mở"), `accept75_pipeline` (14 lỗi) và `accept77_goi_dau_ui` (6 lỗi) do `amgHoReadLedger` đã gỡ từ v82, `accept78_force_update` (môi trường chạy thử).
+**Chưa kiểm tra bằng trình duyệt thật / TV thật / điện thoại thật / nhiều thiết bị thật** (mới jsdom). Chưa đo CPU trên TV. Hãy xem thử desktop, tablet, điện thoại và TV Mode sau khi triển khai.
+
+## 8. Phạm vi CHƯA làm trong patch này
+- `MachineCard`, `CcTile`, `OpsTile` dùng chung các thành phần con (indicator, badge, thanh tiến độ, đồng hồ) nhưng **chưa gộp hẳn** vào một `MachineProductionCard` duy nhất; thẻ mới hiện dùng ở Tổng quan.
+- `roleoverview.js` (tổng quan theo vai trò) chưa chỉnh.
+- Tab Quản lý máy: chưa thêm giao diện mới; chỉ thống nhất màu/biểu tượng + lịch sử trạng thái hiện có.
+- Chưa có cảnh báo riêng cho "máy rảnh quá lâu".
+
+## 9. Triển khai & cập nhật GitHub
+```bash
+cd /đường/dẫn/aomaga
+unzip -o AOMAGA_MES_PATCH_LIVE_STATUS_EFFECTS.zip      # ghi đè trực tiếp lên source hiện tại
+git status && git diff --stat
+git add -A
+git commit -m "v84: hiệu ứng trạng thái máy & sản xuất realtime (Live Status)"
+git push origin main
+```
+Sau khi triển khai: mở ứng dụng 2 lần hoặc Ctrl+F5 để nạp bản `?v=84.0`. Hoàn tác: khôi phục bản v83 từ Git (`git revert`).
+
+---
+
 # PATCH v83 — Nhập liệu nguyên liệu: gỡ "Kho cũ (lô)" · thiết kế lại 4 khu vực · bổ sung XUẤT THÀNH PHẨM SANG KHO
 
 ## 1. Đã XÓA

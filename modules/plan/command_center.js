@@ -17,16 +17,17 @@ const AMG_CC_STATE_RANK = { running: 0, assigned: 1, paused: 2, broken: 3, maint
 
 // Màu/nhãn trạng thái của trung tâm điều hành (đọc COLORS lúc gọi để theo giao diện sáng/tối; mọi màu là hex 6 ký tự)
 function amgCcMeta(state) {
-  const dark = typeof AMG_THEME !== "undefined" && AMG_THEME === "dark";
+  // v84: màu + nhãn dải trạng thái lấy từ bộ trạng thái dùng chung (ui/livestatus.js) — chờ chạy = xanh dương, tạm dừng = vàng cam, rảnh = xám
+  const L = amgLiveMeta(state);
   const m = {
-    running: { label: "Đang chạy", band: "ĐANG CHẠY", color: COLORS.green },
-    assigned: { label: "Chờ sản xuất", band: "ĐÃ PHÂN MÁY · CHỜ CHẠY", color: dark ? "#FACC15" : "#CA8A04" },
-    paused: { label: "Tạm dừng", band: "TẠM DỪNG", color: COLORS.orange },
-    idle: { label: "Chưa phân lệnh", band: "MÁY TRỐNG", color: COLORS.textFaint },
-    broken: { label: "Máy hỏng / sự cố", band: "SỰ CỐ", color: COLORS.red },
-    maintenance: { label: "Bảo trì", band: "BẢO TRÌ", color: COLORS.violet }
+    running: { label: "Đang chạy", band: "ĐANG CHẠY" },
+    assigned: { label: "Chờ sản xuất", band: "CHỜ CHẠY" },
+    paused: { label: "Tạm dừng", band: "TẠM DỪNG" },
+    idle: { label: "Chưa phân lệnh", band: "RẢNH" },
+    broken: { label: "Máy hỏng / sự cố", band: "SỰ CỐ" },
+    maintenance: { label: "Bảo trì", band: "BẢO TRÌ" }
   };
-  return m[state] || m.idle;
+  return Object.assign({ color: L.color }, m[state] || m.idle);
 }
 
 // Chuẩn hóa chuỗi để tìm kiếm: không phân biệt hoa/thường, có dấu/không dấu
@@ -322,7 +323,7 @@ function CcTile({ v, runs, can, openModal, act, hit, onJourney }) {
   return rkh("div", { className: "cc-tile amg-mcard" + (hit ? " cc-hit" : ""), "data-machine": m.id, "data-state": v.state, style: { "--cc-c": meta.color } },
     rkh("div", { className: "cc-tile-band" },
       rkh("div", { style: { minWidth: 0 } }, rkh("div", { className: "cc-tile-id mes-mono" }, m.id), rkh("div", { className: "cc-tile-type", title: m.typeLabel }, m.typeLabel || "")),
-      rkh("div", { className: "cc-tile-st" + (v.state === "running" ? " pulse-dot" : "") }, meta.band)),
+      rkh("div", { className: "cc-tile-st" }, rkh(MachineStatusIndicator, { state: v.state, label: meta.band, solid: true, compact: true }))),
     rkh("div", { className: "cc-tile-body" },
       v.multi && v.openRuns.length > 0 ? rkh(AnnealRunCards, { runs: v.openRuns, orders: v.orders, can, openModal, act, down }) :
       !run ? rkh("div", { className: "cc-tile-empty" }, down ? (v.state === "broken" ? "Máy hỏng — không nhận lệnh mới" : "Đang bảo trì — không nhận lệnh mới") : (amgMachineStage(m) ? "Chưa phân lệnh" : "Chưa gắn công đoạn trong hệ thống")) :
@@ -337,7 +338,7 @@ function CcTile({ v, runs, can, openModal, act, hit, onJourney }) {
             rkh("div", null, rkh("span", { className: "cc-nl" }, "Thực tế"), rkh("b", { className: "mes-mono" }, fmtNum(v.produced))),
             rkh("div", null, rkh("span", { className: "cc-nl" }, "Còn lại"), rkh("b", { className: "mes-mono" }, fmtNum(v.remain))),
             rkh("div", null, rkh("span", { className: "cc-nl" }, "Hoàn thành"), rkh("b", { className: "mes-mono" }, v.pct === null ? "—" : Math.round(v.pct) + "%"))),
-          rkh("div", { className: "cc-bar", title: `${fmtNum(v.produced)} / ${fmtNum(v.planned)} ${v.unit}` }, rkh("div", { style: { width: Math.min(100, v.pct || 0) + "%", background: v.pct !== null && v.pct >= 100 ? COLORS.green : meta.color } })),
+          rkh(ProductionProgressBar, { produced: v.produced, planned: v.planned, unit: v.unit, state: v.state, compact: true, hideNumbers: true }),
           rkh("div", { className: "cc-tile-meta" },
             rkh("span", { title: "Người vận hành" }, v.operator || "Chưa có người vận hành"), rkh("span", null, v.shift || "—"), rkh("span", { className: "mes-mono" }, v.unit),
             tm && rkh("span", { className: "mes-mono", title: "Thời gian sản xuất thực tế" }, amgClock(tm.netMs)),
@@ -354,14 +355,14 @@ function CcRow({ v, runs, can, openModal, act, hit, onJourney }) {
   const num = (x, strong) => rkh("div", { className: "cc-r-num mes-mono", style: strong ? { fontWeight: 800 } : null }, run ? x : "—");
   return rkh("div", { className: "cc-row" + (hit ? " cc-hit" : ""), "data-machine": m.id, "data-state": v.state, style: { "--cc-c": meta.color } },
     rkh("div", { className: "cc-r-id" }, rkh("b", { className: "mes-mono" }, m.id), rkh("div", { className: "cc-r-sub" }, m.typeLabel)),
-    rkh("div", null, rkh("span", { className: "amg-pill", style: { background: meta.color + "1f", color: meta.color } }, meta.label)),
+    rkh("div", null, rkh(MachineStatusIndicator, { state: v.state, label: meta.band, compact: true })),
     rkh("div", { className: "cc-r-order" }, v.multi && v.openRuns.length > 0 ? rkh("span", { className: "cc-r-sub" }, `${v.openRuns.length} đơn đang xử lý trên máy (chi tiết bên dưới)`) : run ? rkh(React.Fragment, null,
       rkh("button", { type: "button", className: "cc-link", title: v.orderLabel, onClick: () => v.order && onJourney(v.order.id) }, v.customer || "—"),
       rkh("div", { className: "cc-r-sub mes-mono", title: v.spec }, (v.spec || "—") + " · " + v.product),
       warns.length > 0 && rkh("div", { className: "cc-r-warn", title: warns.join("\n") }, "⚠ " + warns[0])) : rkh("span", { className: "cc-r-sub" }, warns[0] || (v.state === "idle" ? "Chưa phân lệnh" : meta.label))),
     rkh("div", null, run ? rkh("span", { className: "cc-chip", style: { color: stageC, borderColor: stageC, background: stageC + "1f" } }, amgStageLabel(run.stageKey)) : "—"),
     num(fmtNum(v.planned)), num(fmtNum(v.produced), true), num(fmtNum(v.remain)),
-    rkh("div", { className: "cc-r-prog" }, run ? rkh(React.Fragment, null, rkh("div", { className: "cc-bar" }, rkh("div", { style: { width: Math.min(100, v.pct || 0) + "%", background: v.pct !== null && v.pct >= 100 ? COLORS.green : meta.color } })), rkh("span", { className: "mes-mono" }, v.pct === null ? "—" : Math.round(v.pct) + "%")) : "—"),
+    rkh("div", { className: "cc-r-prog" }, run ? rkh("div", { style: { flex: 1, minWidth: 0 } }, rkh(ProductionProgressBar, { produced: v.produced, planned: v.planned, unit: v.unit, state: v.state, compact: true, hideQty: true })) : "—"),
     rkh("div", { className: "cc-r-who" }, run ? rkh(React.Fragment, null, v.operator || "—", rkh("div", { className: "cc-r-sub" }, v.shift || "—")) : "—"),
     rkh("div", { className: "cc-r-acts mes-no-print" }, acts),
     v.multi && v.openRuns.length > 0 && rkh("div", { style: { gridColumn: "1 / -1", minWidth: 0 } }, rkh(AnnealRunCards, { runs: v.openRuns, orders: v.orders, can, openModal, act, down: v.state === "broken" || v.state === "maintenance" })));
