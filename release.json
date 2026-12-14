@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.90-3c1daa6",
-  "version": "1.1.90",
-  "build": 61,
-  "commit": "3c1daa6",
-  "builtAt": "2026-12-12T08:49:46.694Z",
+  "id": "1.1.91-640bb3d",
+  "version": "1.1.91",
+  "build": 62,
+  "commit": "640bb3d",
+  "builtAt": "2026-12-14T01:23:55.398Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Tổng quan và 3 mục khác (13 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 8 mục khác (21 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 4 mục khác (19 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Quản trị hệ thống và 1 mục khác (9 tệp)",
@@ -229,8 +230,8 @@
     },
     {
       "p": "index.html",
-      "h": "3dfd5c9932033b19d4fda3c257b562a70aee84d013cf11d3d21f0735bde619be",
-      "s": 37242
+      "h": "e32009e34b97c5aeb6752e91d170a8a500c747f7a9d65997e8b09ad47ce4fe1e",
+      "s": 37406
     },
     {
       "p": "manifest.json",
@@ -279,13 +280,13 @@
     },
     {
       "p": "modules/dashboard/dashboard.js",
-      "h": "aec56c4cd9a68f2f2aaba9d45f5e803d60026863b30cb66002e7b45f43d44007",
-      "s": 19421
+      "h": "65e6a8d3cdc08dc2448dc60d0b502e078cbbe40868ce4a33a82fee1a7a846f8c",
+      "s": 19535
     },
     {
       "p": "modules/dashboard/overview.js",
-      "h": "63333b551b23617e49eff3aa4b49b436d24d65b25fbdf43f8827316a6d326626",
-      "s": 52831
+      "h": "906881e99ba8d609b99a2651e3febb4729e1aa34179c981c8aaa2ff6d2e40da7",
+      "s": 52880
     },
     {
       "p": "modules/dashboard/roleoverview.js",
@@ -364,8 +365,8 @@
     },
     {
       "p": "modules/orders/ordersboard.js",
-      "h": "f3466ed212e17303466160327a60dcd182ccab7527afec33f9300e37bef6e300",
-      "s": 56589
+      "h": "fc201d5d85f5ebcf6e058b640ec05fffe80b47a6a5d0942aab426cc8dcb9d97a",
+      "s": 56671
     },
     {
       "p": "modules/plan/anneal_machines.js",
@@ -389,8 +390,8 @@
     },
     {
       "p": "modules/plan/plan.js",
-      "h": "ebba3ce80a87ccc32c4b652762d5eba2dbeee878cb8d14d737babe85898c138a",
-      "s": 61183
+      "h": "5bbb28f7465189199bf984d94c8331f76ea702cfe3deae8bcd262c2e46b44f67",
+      "s": 61260
     },
     {
       "p": "modules/plan/plan_modals.js",
@@ -454,7 +455,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "a2849d4967fff4ed09dad77b7645683759587dfa47950be61f1711b8a9252edf",
+      "h": "8c3fc61ccf55a30923a50ba9c2edcacd87b70304db49dfe159dc096d261f91a3",
       "s": 5584
     },
     {
@@ -464,7 +465,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "fadf9f2a1f3be189015f62252722794d1d4f964887b58f50e193e0b1d4b6ae51",
+      "h": "0d388ea8067afac677417a9c6b96fd1de37ef7777598f26a328037441c76d81c",
       "s": 507
     },
     {
@@ -474,13 +475,13 @@
     },
     {
       "p": "sw.js",
-      "h": "9e029607448f3b94780e7a861cff48d4a61757473e651baad752334b16c5428e",
-      "s": 8277
+      "h": "6440678aac03329c480f694630c9ec55f84a4a29ff922d6f71ac63e0bb3b00a6",
+      "s": 8298
     },
     {
       "p": "ui/components.js",
-      "h": "f3f72c5fb81576d4fc1ae6fe231d3271d998256924fb88c578bf1f943b6b5b88",
-      "s": 8093
+      "h": "14796b8090c1eed593d0afa723c70dbb76f83ea619baa398386d86837695f19c",
+      "s": 7518
     },
     {
       "p": "ui/dialog.js",
@@ -489,8 +490,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "9152dcab4913182d3a464cd175d8b0f68a3a7c3a1759ebf170af6c74ea826643",
-      "s": 162918
+      "h": "9f61b1a88884144e603ae7a164070afc6a3d8f64f266d4558b5a83a5430b4849",
+      "s": 162984
     },
     {
       "p": "ui/grid.js",
@@ -518,9 +519,14 @@
       "s": 31106
     },
     {
+      "p": "ui/premium.js",
+      "h": "0bfdbfcecc7c36fd130d068b607a4f6612ba8b592e1f13f434042fb659d542ec",
+      "s": 22644
+    },
+    {
       "p": "ui/recordkit.js",
-      "h": "e0d696bf79cba278da21e318002d891a11963e3641f5cc8b2f2610a8b52043ce",
-      "s": 16702
+      "h": "b0f55925c6652369ee664569dc94dbce37b08c88adf73414e0a692715bf354d4",
+      "s": 16823
     },
     {
       "p": "ui/tokens.js",
@@ -554,8 +560,8 @@
     },
     {
       "p": "version.json",
-      "h": "3e78edb6cdbdb571550dff99941624119ff0c5777efdd52a9951aa6768a11dae",
-      "s": 1562
+      "h": "3c0a1dae62c7706b6e54a6afb79c6e2a7b1daf9dcdf6596c827e8cbffda1bc0b",
+      "s": 1609
     }
   ]
 }

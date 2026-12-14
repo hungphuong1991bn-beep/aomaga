@@ -2,6 +2,31 @@
   "schema": 1,
   "items": [
     {
+      "ts": "2026-12-14T01:24:51.894Z",
+      "channel": "stable",
+      "reason": "deploy",
+      "version": "1.1.91",
+      "id": "1.1.91-640bb3d",
+      "build": 62,
+      "commit": "640bb3d",
+      "builtAt": "2026-12-14T01:23:55.398Z",
+      "notes": [
+        "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+        "Cập nhật Tài liệu, Cấu hình ứng dụng, Tổng quan và 3 mục khác (13 tệp)",
+        "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 8 mục khác (21 tệp)",
+        "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 4 mục khác (19 tệp)",
+        "Cập nhật Tài liệu, Cấu hình ứng dụng, Quản trị hệ thống và 1 mục khác (9 tệp)",
+        "Cập nhật Tài liệu, Điều hành sản xuất, Kế hoạch sản xuất và 1 mục khác (6 tệp)",
+        "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 10 mục khác (35 tệp)",
+        "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 5 mục khác (18 tệp)",
+        "Cập nhật Tài liệu (1 tệp)",
+        "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
+        "Cập nhật tài liệu",
+        "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (48 tệp)"
+      ],
+      "seq": 1797211491
+    },
+    {
       "ts": "2026-12-14T01:23:56.230Z",
       "channel": "staging",
       "reason": "deploy",
@@ -1858,5 +1883,5 @@
       "seq": 1795918673
     }
   ],
-  "updatedAt": "2026-12-14T01:23:56.230Z"
+  "updatedAt": "2026-12-14T01:24:51.894Z"
 }

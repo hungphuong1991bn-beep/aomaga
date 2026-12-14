@@ -128,7 +128,7 @@ function OvKpiMain({ ov, go, canGo }) {
   return h("div", { className: "ov-kmain", role: "list", "data-testid": "ov-kmain" }, tiles.map(k => {
     const c = OV_TONE(k.tone), Ic = k.icon;
     const body = [
-      h("div", { key: "t", className: "ov-km-top" }, h("span", { className: "ov-km-ic", style: { background: c, boxShadow: `0 4px 10px ${c}55` } }, h(Ic, { size: 18, color: "#fff" })), h("span", { className: "ov-km-l" }, k.label)),
+      h("div", { key: "t", className: "ov-km-top", title: k.label + (k.sub ? " — " + k.sub : "") }, h("span", { className: "ov-km-ic", style: { background: c, boxShadow: `0 4px 10px ${c}55` } }, h(Ic, { size: 18, color: "#fff" })), h("span", { className: "ov-km-l" }, k.label)),
       h("div", { key: "v", className: "ov-km-v", style: { color: c } }, k.parts.map((p, i) => h("span", { key: i, className: "ov-km-vp" }, typeof p.raw === "number" ? h(LiveNumber, { value: p.raw }) : p.n, h("small", null, " " + p.u)))),
       h("div", { key: "s", className: "ov-km-s" }, k.sub),
       k.pct !== null && k.pct !== undefined ? h("div", { key: "b", className: "ov-km-bar" }, h(OvBar, { pct: k.pct, tone: k.tone, thin: true })) : h("div", { key: "b", className: "ov-km-bar ov-km-bar--none" })

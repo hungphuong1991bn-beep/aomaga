@@ -1613,5 +1613,6 @@ function GlobalStyle() {
       .ov-orow>div:nth-child(1),.ov-orow>div:nth-child(9){grid-column:1/-1 !important;}
       .ov-orow>div:nth-child(1){order:-1 !important;}
     }
+    ${typeof amgPremiumCss === "function" ? amgPremiumCss() : ""}
   `);
 }
