@@ -24,6 +24,7 @@ function amgExportExcel(filename, columns, rows, sheetName) {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, (sheetName || "Dữ liệu").slice(0, 28));
   XLSX.writeFile(wb, filename + ".xlsx");
+  if (typeof amgToast === "function") amgToast("Đã xuất file " + filename + ".xlsx", "ok");
 }
 
 // v48: Excel nhiều sheet — sheets = [{ name, columns:[{label, key|export}], rows }]
@@ -57,8 +58,8 @@ function amgPrintHtml(title, bodyHtml) {
 /* ---------- Hướng dẫn ngắn (thu gọn) ---------- */
 function GuideBox({ title = "Hướng dẫn sử dụng", steps }) {
   const [open, setOpen] = useState(false);
-  return rkh("div", { className: "mes-no-print", style: { marginBottom: 14 } },
-    rkh("button", { onClick: () => setOpen(o => !o), style: { background: "transparent", border: "none", color: COLORS.blue, fontSize: FZ(13), fontWeight: 600, cursor: "pointer", padding: 0 } }, (open ? "▾ " : "▸ ") + title),
+  return rkh("div", { className: "mes-no-print", style: { marginBottom: 10 } },
+    rkh("button", { onClick: () => setOpen(o => !o), "aria-expanded": open, style: { background: "transparent", border: "none", color: COLORS.blue, fontSize: FZ(12.5), fontWeight: 600, cursor: "pointer", padding: 0 } }, (open ? "▾ " : "▸ ") + title),
     open && rkh("ol", { style: { margin: "8px 0 0", paddingLeft: 20, fontSize: FZ(13), color: COLORS.textDim, lineHeight: 1.7 } }, steps.map((s, i) => rkh("li", { key: i }, s))));
 }
 

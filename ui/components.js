@@ -120,55 +120,18 @@ function ProgressBar({ pct, color }) {
   }));
 }
 
-/* ---------- SectionHeading (tiêu đề trang chuẩn: gọn, không chiếm diện tích) ---------- */
+/* ---------- SectionHeading = PageHeader chuẩn (v85): icon 36 · tiêu đề 20px · hành động bên phải, tự xuống hàng trên màn hẹp ---------- */
 function SectionHeading({ eyebrow, title, subtitle, action, icon: Icon, iconColor }) {
   const _iconColor = iconColor || COLORS.blue;
-  return /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 16,
-      marginBottom: 16,
-      flexWrap: "wrap"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: 12,
-      minWidth: 0
-    }
-  }, Icon && /*#__PURE__*/React.createElement("div", {
-    style: {
-      width: 42,
-      height: 42,
-      flexShrink: 0,
-      borderRadius: 11,
-      background: `${_iconColor}14`,
-      border: `1px solid ${_iconColor}33`,
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center"
-    }
-  }, /*#__PURE__*/React.createElement(Icon, {
-    size: 21,
-    color: _iconColor
-  })), /*#__PURE__*/React.createElement("div", { style: { minWidth: 0 } }, eyebrow && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: FZ(AMG_TYPE.xs),
-      fontWeight: 700,
-      letterSpacing: ".06em",
-      textTransform: "uppercase",
-      color: COLORS.textFaint,
-      marginBottom: 2
-    }
-  }, eyebrow), /*#__PURE__*/React.createElement("div", {
-    className: "mes-display",
-    style: { fontSize: FZ(AMG_TYPE.x2), fontWeight: 800, color: COLORS.text, letterSpacing: "-.02em", lineHeight: 1.15 }
-  }, title), subtitle && /*#__PURE__*/React.createElement("div", {
-    style: { fontSize: FZ(AMG_TYPE.sm), color: COLORS.textDim, marginTop: 3 }
-  }, subtitle))), action && /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } }, action));
+  return /*#__PURE__*/React.createElement("div", { className: "pm-pagehead" },
+    /*#__PURE__*/React.createElement("div", { className: "pm-pagehead-l" },
+      Icon && /*#__PURE__*/React.createElement("div", { className: "pm-pagehead-ic", style: { background: `${_iconColor}14`, border: `1px solid ${_iconColor}33` } },
+        /*#__PURE__*/React.createElement(Icon, { size: 19, color: _iconColor })),
+      /*#__PURE__*/React.createElement("div", { className: "pm-pagehead-t" },
+        eyebrow && /*#__PURE__*/React.createElement("div", { className: "pm-pagehead-eb", title: typeof eyebrow === "string" ? eyebrow : undefined }, eyebrow),
+        /*#__PURE__*/React.createElement("div", { className: "mes-display pm-pagehead-h" }, title),
+        subtitle && /*#__PURE__*/React.createElement("div", { className: "pm-pagehead-sub" }, subtitle))),
+    action && /*#__PURE__*/React.createElement("div", { className: "pm-pagehead-act" }, action));
 }
 
 /* ---------- EmptyState ---------- */

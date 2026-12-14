@@ -12,7 +12,7 @@ function StatCard({
   return /*#__PURE__*/React.createElement(Tag, {
     className: "dx-kpi",
     onClick,
-    title,
+    title: title || (typeof label === "string" ? label + (typeof sub === "string" && sub ? " — " + sub : "") : undefined),
     type: onClick ? "button" : undefined
   }, /*#__PURE__*/React.createElement("div", {
     className: "dx-kpi-top"

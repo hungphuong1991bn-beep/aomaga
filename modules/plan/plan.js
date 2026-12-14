@@ -24,11 +24,14 @@ function StageChips({ order, runs, compact }) {
 }
 
 function amgKpiTile(label, value, color, active, onClick, sub) {
+  // v85: nhãn 1 dòng (đầy đủ ở tooltip) · số và ghi chú cùng một hàng → thẻ thấp, đồng đều, không xuống dòng vụn
   return rkh(onClick ? "button" : "div", { key: label, type: onClick ? "button" : undefined, onClick, className: "amg-kpi" + (active ? " amg-kpi--on" : ""), "aria-pressed": onClick ? !!active : undefined,
+    title: label + (sub ? " — " + sub : ""),
     style: { "--amg-kpi-c": color, borderLeftColor: color, background: active ? `${color}12` : COLORS.bgPanel } },
-    rkh("div", { style: { fontSize: FZ(12), fontWeight: 800, color: COLORS.textDim, marginBottom: 4, textTransform: "uppercase", letterSpacing: ".04em" } }, label),
-    rkh("div", { className: "mes-mono mes-display", style: { fontSize: FZ(26), fontWeight: 800, color, lineHeight: 1.1 } }, value),
-    sub && rkh("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginTop: 2 } }, sub));
+    rkh("div", { className: "amg-kpi-l" }, label),
+    rkh("div", { className: "amg-kpi-row" },
+      rkh("span", { className: "amg-kpi-v mes-mono mes-display", style: { color } }, value),
+      sub && rkh("span", { className: "amg-kpi-s" }, sub)));
 }
 
 // Máy đang phụ trách đơn: mỗi lệnh mở = một chip "KT-01 · Đang chạy" (rê chuột xem công đoạn/người vận hành/sản lượng)
@@ -183,7 +186,7 @@ function PlanBoard({ orders, machines, runs, can, openModal, isAdmin, initialQ, 
   const dateIn = (v, set, title) => rkh("input", { className: "mes-input", type: "date", title, value: v, onChange: e => set(e.target.value), style: { width: "auto" } });
   const dirty = only || q || bucket !== "all" || stage !== "all" || prio !== "all" || fMachine !== "all" || fCust !== "all" || dFrom || dTo;
   return rkh("div", null,
-    rkh("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(150px,1fr))", gap: 10, marginBottom: 14 } },
+    rkh("div", { className: "pm-kpis", style: { gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,138px),1fr))" } },
       ["unassigned", "assigned", "running", "paused", "stage_done", "waiting_next"].map(k => { const m = amgBucketMeta(k); return amgKpiTile(m.label, counts[k], m.color, bucket === k, () => setBucket(b => (b === k ? "all" : k))); })),
     rkh("div", { className: "amg-toolbar", style: { marginBottom: 10 } },
       rkh("div", { style: { position: "relative", flex: "1 1 220px", minWidth: 200 } }, rkh(Search, { size: 14, style: { position: "absolute", left: 10, top: 10, color: COLORS.textFaint } }),
@@ -193,7 +196,7 @@ function PlanBoard({ orders, machines, runs, can, openModal, isAdmin, initialQ, 
       rkh("select", Object.assign({ value: fCust, onChange: e => setFCust(e.target.value) }, sel), rkh("option", { value: "all" }, "Mọi khách hàng"), customers.map(c => rkh("option", { key: c, value: c }, c))),
       rkh("select", Object.assign({ value: bucket, onChange: e => setBucket(e.target.value) }, sel), rkh("option", { value: "all" }, "Mọi trạng thái"), ["unassigned", "assigned", "running", "paused", "waiting_next", "stage_done"].map(k => rkh("option", { key: k, value: k }, amgBucketMeta(k).label))),
       rkh("select", Object.assign({ value: prio, onChange: e => setPrio(e.target.value) }, sel), rkh("option", { value: "all" }, "Mọi mức ưu tiên"), AMG_PRIORITY_KEYS.map(k => rkh("option", { key: k, value: k }, amgPriorityMeta(k).label)))),
-    rkh("div", { className: "amg-toolbar", style: { marginBottom: 12, fontSize: FZ(12), color: COLORS.textDim } }, "Ngày giao:", dateIn(dFrom, setDFrom, "Giao từ ngày"), "–", dateIn(dTo, setDTo, "Giao đến ngày"),
+    rkh("div", { className: "amg-toolbar", style: { marginBottom: 12, fontSize: FZ(12), color: COLORS.textDim } }, rkh("span", { className: "pm-range" }, "Ngày giao:", dateIn(dFrom, setDFrom, "Giao từ ngày"), "–", dateIn(dTo, setDTo, "Giao đến ngày")),
       dirty && rkh(Button, { size: "sm", variant: "ghost", onClick: () => { setQ(""); setBucket("all"); setStage("all"); setPrio("all"); setFMachine("all"); setFCust("all"); setDFrom(""); setDTo(""); setOnly(""); } }, "Xóa bộ lọc"),
       rkh("span", { style: { marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" } }, rkh("b", null, `${list.length} / ${items.length} đơn`),
         rkh(Button, { disabled: list.length === 0, onClick: () => amgExportExcel("ke-hoach-san-xuat", cols, list, "Kế hoạch") }, rkh(Download, { size: 14 }), " Xuất Excel"))),
