@@ -386,6 +386,7 @@ function CancelRunModal({ run, onClose, onDone }) {
   }
   return rkh(Modal, { title: `Hủy lệnh · máy ${run.machineId}`, onClose, width: 460 },
     rkh(AmgNotice, { tone: "warn" }, "Chỉ hủy được lệnh chưa có sản lượng (phân nhầm máy/đơn). Lệnh đã có sản lượng phải dùng Kết thúc lệnh để giữ dữ liệu."),
+    run.splitMode === "even" && rkh(AmgNotice, { tone: "info" }, `Máy ${run.machineId} thuộc nhóm tự chia đều: khi bỏ máy này, phần ${amgFmtQty2(run.plannedQuantity)} kg của máy được tự chia lại đều cho các máy còn mở của nhóm (tổng không đổi).`),
     rkh(AmgFieldBox, { label: "Lý do hủy lệnh" }, rkh("input", { className: "mes-input", value: reason, onChange: e => setReason(e.target.value), style: amgInputStyle })),
     error && rkh(AmgNotice, { tone: "err" }, error),
     rkh("div", { style: { display: "flex", gap: 10, justifyContent: "flex-end" } }, rkh(Button, { onClick: onClose }, "Đóng"), rkh(Button, { variant: "danger", disabled: busy || reason.trim().length < 3, onClick: submit }, busy ? "Đang lưu..." : "Hủy lệnh")));
