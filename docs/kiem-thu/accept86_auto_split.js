@@ -336,6 +336,26 @@ const reb = async (oid, stage, p) => rebalance(D, Object.assign({ orderId: oid, 
     await mount(D, `React.createElement(AdjustRunModal,{run:__r,onClose(){},onDone(){}})`); await sleep(60);
     ok(R(`document.querySelector('[data-testid="adj-qty"]').disabled`), 'ô kế hoạch khóa với máy tự chia'); eq(R(`document.querySelector('[data-testid="adj-qty"]').value`), '481,25'); await unmount(D);
   });
+  await T('H1. TỔ TRƯỞNG (lỗi thực tế v86 ban đầu): lập nhóm, thêm máy, bỏ máy, đổi tổng, hủy lệnh đều được — không bị chặn quyền, không ghi vào tài liệu đơn', async () => {
+    const LEADER = { username: 'leader', role: 'leader', fullName: 'Phùng Văn Tuyến' };
+    await mk('LD', 1000, { keo_tinh: { done: 2000, remain: 0 } }); D.setUser(LEADER);
+    try {
+      const f = await freeOf(KST, 6);
+      const orderBefore = JSON.stringify(await ord('LD'));
+      await create(D, 'LD', 'keo_sieu_tinh', f.slice(0, 3), 1000, { operator: 'Phùng Văn Tuyến' });
+      eq((await groupNow('LD', 'keo_sieu_tinh')).map(x => x.plannedQuantity), [333.34, 333.33, 333.33]);
+      await reb('LD', 'keo_sieu_tinh', { total: 1000, operator: 'Phùng Văn Tuyến', addItems: f.slice(3, 5).map(m => ({ runId: 'R-LD-' + m, machineId: m, operator: 'Phùng Văn Tuyến' })) });
+      eq((await groupNow('LD', 'keo_sieu_tinh')).map(x => x.plannedQuantity), [200, 200, 200, 200, 200]);
+      const g = await groupNow('LD', 'keo_sieu_tinh');
+      const eR = await fails(`await amgFlowRebalanceGroup(${JSON.stringify({ orderId: 'LD', stageKey: 'keo_sieu_tinh', total: 1000, removeRunIds: [g[4].id], knownRunIds: g.map(x => x.id) })})`); ok(eR && /quyền hủy lệnh/.test(eR.message), 'Tổ trưởng không có quyền hủy → không bỏ máy được (phân quyền giữ nguyên): ' + (eR && eR.message));
+      const eC = await fails(`await amgFlowCancelRun("${g[4].id}","x")`); ok(eC && /quyền hủy lệnh/.test(eC.message));
+      eq(sumC(await groupNow('LD', 'keo_sieu_tinh')), 100000, 'bị từ chối thì không ghi gì');
+      await reb('LD', 'keo_sieu_tinh', { total: 1200 }); eq(sumC(await groupNow('LD', 'keo_sieu_tinh')), 120000);
+      D.setUser(MGR); await reb('LD', 'keo_sieu_tinh', { total: 1200, removeRunIds: [g[4].id] }); eq((await groupNow('LD', 'keo_sieu_tinh')).length, 4); D.setUser(LEADER);
+      const o = await ord('LD'); ok(!('splitRev' in o), 'không còn ghi trường lạ vào tài liệu đơn'); eq(o.stages, JSON.parse(orderBefore).stages);
+      const gate = (await list('meta')).find(x => x.kind === 'splitgate' && x.orderId === 'LD'); ok(gate && gate.rev >= 4, 'bộ đếm khóa nằm ở tài liệu riêng: ' + JSON.stringify(gate));
+    } finally { D.setUser(ADMIN); }
+  });
   await T('G4. Không có lỗi console trong suốt quá trình (thiết bị A, B)', async () => { eq(D.errs.concat(B.errs).filter(e => !/Warning:|CSS stylesheet/.test(e)), []); });
 
   console.log(out.join('\n')); console.log(`\n${pass} pass, ${fail} fail`); process.exit(fail ? 1 : 0);

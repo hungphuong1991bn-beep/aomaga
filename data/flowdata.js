@@ -103,26 +103,30 @@ async function amgFlowTx(fn) {
   // Giao dịch cần kết nối máy chủ. Nếu quá 25 giây chưa xong thì báo lỗi rõ ràng để người dùng thử lại, và không làm kẹt các thao tác sau.
   return amgFlowSerial(() => Promise.race([run().catch(e => { throw amgIsQuotaError(e) ? new Error(AMG_QUOTA_MSG) : e; }), new Promise((_, rej) => setTimeout(() => rej(new Error("Mạng chậm hoặc mất kết nối — chưa lưu được (hệ thống không ghi dở). Kiểm tra mạng rồi bấm lưu lại; nếu đã có lệnh/sản lượng thì sẽ không bị ghi trùng.")), 25000))]));
 }
-/* v86: cổng khóa nhóm máy theo (đơn, công đoạn). order.splitRev[stageKey] tăng 1 sau mỗi lần lập/tính lại/bỏ máy của nhóm tự chia.
-   Thao tác đọc số hiện tại (expectedRev) lúc tính; cổng đọc lại TỪ MÁY CHỦ bằng ETag và chỉ cho qua khi số vẫn khớp rồi tăng lên (nguyên tử). Không có casDoc / ETag / mạng → bỏ qua
-   (đúng như các thao tác phân máy trước đây; xung đột khi đồng bộ lại vẫn được lớp đồng bộ báo). */
+/* v86: cổng khóa nhóm máy theo (đơn, công đoạn). Bộ đếm nằm ở tài liệu RIÊNG meta/splitgate_<đơn>__<công đoạn> (không ghi vào tài liệu đơn, vì Tổ trưởng
+   không được sửa tài liệu đơn — cổng ghi quyền chặn). Thao tác đọc số hiện tại (expectedRev) lúc tính; cổng đọc lại TỪ MÁY CHỦ bằng ETag và chỉ cho qua khi số vẫn khớp
+   rồi tăng lên (nguyên tử). Không có casDoc / ETag / mạng → bỏ qua (đúng như các thao tác phân máy trước đây; xung đột khi đồng bộ lại vẫn được lớp đồng bộ báo). */
 const AMG_GROUP_CONFLICT_MSG = "Danh sách máy hoặc sản lượng phân công của công đoạn này vừa được người khác thay đổi. Làm mới trang rồi thực hiện lại để không ghi đè.";
+const amgGateId = (orderId, stageKey) => "splitgate_" + String(orderId).replace(/[.#$\[\]\/]/g, "_") + "__" + stageKey;
 async function amgFlowGroupGate(orderId, stageKey, expectedRev) {
   const dbx = window.__db;
   if (!dbx || typeof dbx.casDoc !== "function") return;
   try {
-    await dbx.casDoc(FS.orders, orderId, cur => {
-      if (!cur) throw new Error("Không tìm thấy đơn hàng " + orderId);
-      const rv = (cur.splitRev && Number(cur.splitRev[stageKey])) || 0;
+    await dbx.casDoc(FS.meta, amgGateId(orderId, stageKey), cur => {
+      const rv = (cur && Number(cur.rev)) || 0;
       if (rv !== expectedRev) { const e = new Error(AMG_GROUP_CONFLICT_MSG); e.code = "group-conflict"; throw e; }
-      return Object.assign({}, cur, { splitRev: Object.assign({}, cur.splitRev || {}, { [stageKey]: rv + 1 }) });
+      return { id: amgGateId(orderId, stageKey), kind: "splitgate", orderId, stageKey, rev: rv + 1, at: amgNowIso(), by: amgWho() };
     });
   } catch (e) {
     if (e && (e.code === "network" || e.code === "no-etag" || e.code === "network-write")) return;
     throw e;
   }
 }
-const amgGroupRevOf = (order, stageKey) => (order && order.splitRev && Number(order.splitRev[stageKey])) || 0;
+// Số hiện tại của bộ đếm (đọc từ bộ nhớ thiết bị, đã đồng bộ); thiếu → 0
+async function amgGroupRevRead(ctx, orderId, stageKey) {
+  const d = await ctx.get(FS.meta, amgGateId(orderId, stageKey));
+  return (d && Number(d.rev)) || 0;
+}
 // Nhật ký: thời gian (ts), người thao tác (user), nội dung (detail) + máy/lệnh/công đoạn + trạng thái trước → sau
 function amgFlowAudit(ctx, type, detail, targetId, extra) {
   const id = amgNewKey("AL");
@@ -254,7 +258,7 @@ async function amgFlowAssignMulti(p) {
       const clash = cur.find(r => r && r.stageKey === stageKey && r.orderId === order.id && amgRunIsLive(r));
       const mine = await ctx.getAll(items.map(i => [AMG_FLOW_COLS.runs, i.runId]));
       if (clash && !mine.some(Boolean)) throw new Error(`Công đoạn ${amgStageLabel(stageKey)} của đơn này vừa được phân máy bởi người khác (máy ${clash.machineId}…). Làm mới trang rồi dùng "Thêm máy / đổi tổng" để hệ thống tự chia lại.`);
-      if (!mine.some(Boolean)) { const rev0 = amgGroupRevOf(order, stageKey); ctx.gate = () => amgFlowGroupGate(order.id, stageKey, rev0); }
+      if (!mine.some(Boolean)) { const rev0 = await amgGroupRevRead(ctx, order.id, stageKey); ctx.gate = () => amgFlowGroupGate(order.id, stageKey, rev0); }
     }
     for (const it of items) {
       const [dup, machine] = await ctx.getAll([[AMG_FLOW_COLS.runs, it.runId], [FS.machines, it.machineId]]);
@@ -305,6 +309,7 @@ async function amgFlowRebalanceGroup(p) {
   adds.forEach(a => { if (!a.machineId) throw new Error("Có dòng chưa chọn máy"); if (!a.operator) throw new Error(`Máy ${a.machineId}: vui lòng nhập người vận hành`); });
   if (adds.length && !p.shift) throw new Error("Vui lòng chọn ca");
   const removeIds = Array.from(new Set(p.removeRunIds || []));
+  if (removeIds.length) amgFlowRequire("cancel", "hủy lệnh sản xuất (bỏ máy)"); // bỏ máy = hủy lệnh: giữ đúng phân quyền hiện hành
   return amgFlowTx(async ctx => {
     const order = await ctx.get(FS.orders, orderId);
     if (!order) throw new Error("Không tìm thấy đơn hàng " + orderId);
@@ -325,7 +330,7 @@ async function amgFlowRebalanceGroup(p) {
       throw new Error(AMG_GROUP_CONFLICT_MSG);
     }
     const live = cur.filter(r => r.productionStatus !== "completed");
-    const rev0 = amgGroupRevOf(order, stageKey);
+    const rev0 = await amgGroupRevRead(ctx, order.id, stageKey);
     ctx.gate = () => amgFlowGroupGate(order.id, stageKey, rev0);
     removeIds.forEach(id => {
       const r = live.find(x => x.id === id);
@@ -631,7 +636,7 @@ async function amgFlowCancelRun(runId, reason) {
       const sibIds = (ord.openRunIds || []).filter(id => id !== runId);
       const sibs = (await ctx.getAll(sibIds.map(id => [AMG_FLOW_COLS.runs, id]))).filter(r => r && r.orderId === run.orderId && r.stageKey === run.stageKey && r.splitMode === AMG_SPLIT_MODE_EVEN && amgRunIsLive(r) && r.productionStatus !== "completed");
       if (sibs.length) {
-        const revC = amgGroupRevOf(ord, run.stageKey); ctx.gate = () => amgFlowGroupGate(ord.id, run.stageKey, revC);
+        const revC = await amgGroupRevRead(ctx, ord.id, run.stageKey); ctx.gate = () => amgFlowGroupGate(ord.id, run.stageKey, revC);
         const poolCents = amgCents(run.plannedQuantity) + sibs.reduce((s, r) => s + amgCents(r.plannedQuantity), 0);
         const ordered = sibs.slice().sort((a, b) => amgNaturalCmp(a.machineId, b.machineId));
         const parts = amgSplitCents(poolCents, ordered.length);

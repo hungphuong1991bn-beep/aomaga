@@ -15,13 +15,14 @@ Nền: mã nguồn v85 (trong `aomaga-main.zip`). Gói v86 riêng không có tro
 | `modules/plan/multimachine_ui.js` | Hộp thoại phân máy viết lại: một ô tổng, từng máy chỉ đọc, chế độ "Thêm máy / đổi tổng" |
 | `modules/plan/plan_modals.js` | Ghi chú tự chia lại ở hộp thoại Hủy lệnh |
 | `index.html`, `sw.js` | Nâng phiên bản v86 |
-| `docs/kiem-thu/accept86_auto_split.js` (mới) | 34 kiểm thử v86 |
+| `docs/kiem-thu/accept86_auto_split.js` (mới) | 35 kiểm thử v86 |
 | `docs/kiem-thu/chay_tat_ca.sh`, `check_assets.js` | Đưa test v86 vào bộ chạy; nhận mã v86 |
 | `README_CAP_NHAT_V86.md` (mới) | Tệp này |
 
 ## Cách hoạt động
 - Chỉ nhập **tổng sản lượng** một lần. Chọn máy → hệ thống tự chia đều ngay, không có nút "Chia đều".
 - Thêm/bỏ máy hoặc sửa tổng → tự tính lại; tổng phân bổ luôn bằng đúng tổng nhập (tính bằng số nguyên 0,01 kg). Phần dư dồn vào các máy đầu theo mã máy tự nhiên: 3.850 kg / 6 máy = 4 × 641,67 + 2 × 641,66.
+- Phân quyền giữ nguyên: Tổ trưởng phân máy, thêm máy, đổi tổng được; **bỏ máy = hủy lệnh nên vẫn cần quyền hủy lệnh** (Quản đốc/Admin), nút bỏ máy bị khóa với Tổ trưởng.
 - Ô nhập hiểu `3850`, `3.850`, `3.850,5`, `3850,25`; chặn quá 2 chữ số thập phân hoặc tổng nhỏ hơn 0,01 × số máy.
 - Công đoạn đã có máy: nút **"Thêm máy / đổi tổng sản lượng"** (cột Hiện tại → mới). Bỏ máy chỉ khi máy chưa có sản lượng; máy đã hoàn thành giữ nguyên kế hoạch, phần còn lại chia đều cho máy đang mở.
 - Nút "Bỏ máy/Hủy lệnh" cũ vẫn dùng được: phần của máy bị bỏ tự chia lại cho máy còn lại.
@@ -29,13 +30,16 @@ Nền: mã nguồn v85 (trong `aomaga-main.zip`). Gói v86 riêng không có tro
 
 ## Dữ liệu và những gì giữ nguyên
 - Mỗi máy vẫn một `productionRun` ID riêng; ID, trạng thái, người vận hành, ca, sản lượng thực tế, lịch sử của máy cũ không đổi (chỉ kế hoạch + một dòng lịch sử điều chỉnh `auto:true`).
-- Trường mới, tùy chọn, chỉ trên lệnh mới/đã tính lại: `splitMode:"even"`, `groupTotal`, `groupSize`; trên đơn: `splitRev` (bộ đếm khóa nhóm). Lệnh/đơn cũ không bị ghi lại cho tới khi người dùng chủ động "Thêm máy / đổi tổng".
+- Trường mới, tùy chọn, chỉ trên lệnh mới/đã tính lại: `splitMode:"even"`, `groupTotal`, `groupSize`; bộ đếm khóa nhóm nằm ở tài liệu riêng `meta/splitgate_<mã đơn>__<công đoạn>` (không ghi vào tài liệu đơn, nên Tổ trưởng vẫn dùng được). Lệnh/đơn cũ không bị ghi lại cho tới khi người dùng chủ động "Thêm máy / đổi tổng".
 - Không tự hoàn thành đơn, không cộng trùng sản lượng, Ủ nhiệt không đổi, phân quyền không đổi, cơ chế đồng bộ chung không đổi.
-- Hai thiết bị cùng sửa một nhóm: dùng ghi có điều kiện (ETag) sẵn có của lớp dữ liệu trên tài liệu đơn; một bên thắng, bên kia nhận thông báo "làm mới trang rồi thực hiện lại". Nếu không có mạng/ETag thì giữ hành vi cũ (như các thao tác phân máy trước đây).
+- Hai thiết bị cùng sửa một nhóm: dùng ghi có điều kiện (ETag) sẵn có của lớp dữ liệu trên tài liệu khóa riêng nói trên; một bên thắng, bên kia nhận thông báo "làm mới trang rồi thực hiện lại". Nếu không có mạng/ETag thì giữ hành vi cũ (như các thao tác phân máy trước đây).
+
+## Sửa lỗi sau bàn giao lần 1
+Tổ trưởng bấm "Xác nhận phân N máy" bị báo "Tổ trưởng: không được sửa thông tin/quy trình đơn hàng (…, splitRev)". Nguyên nhân: cổng khóa hai thiết bị ghi trường `splitRev` vào tài liệu đơn, bị cổng phân quyền chặn. Đã chuyển bộ đếm sang tài liệu `meta` riêng; thêm test H1 (vai Tổ trưởng) — test này fail trên bản trước và đạt trên bản này.
 
 ## Kết quả kiểm thử
 Chạy bằng `docs/kiem-thu` (jsdom + RTDB giả lập `fakertdb.js`):
-- `accept86_auto_split.js`: **34/34 đạt** (chạy lặp nhiều lần ổn định). Gồm 1 mã / 2, 6, 10, 20 máy; thêm máy; bỏ máy; đổi tổng; phần dư (30.000 ca ngẫu nhiên); ghi sản lượng riêng từng máy; hai thiết bị cùng thao tác; đồng bộ sang thiết bị thứ hai; dữ liệu cũ nguyên vẹn từng byte; Ủ nhiệt; giao diện thật (chọn máy, gõ tổng, bấm xác nhận).
+- `accept86_auto_split.js`: **35/35 đạt** (chạy lặp nhiều lần ổn định). Gồm 1 mã / 2, 6, 10, 20 máy; thêm máy; bỏ máy; đổi tổng; phần dư (30.000 ca ngẫu nhiên); ghi sản lượng riêng từng máy; hai thiết bị cùng thao tác; đồng bộ sang thiết bị thứ hai; dữ liệu cũ nguyên vẹn từng byte; Ủ nhiệt; giao diện thật (chọn máy, gõ tổng, bấm xác nhận).
 - Bộ test cũ: 50 bộ đạt, không hồi quy (kể cả accept81/82/83/84/85). `accept78`, `ota_core`, `ota_android` cần `npm ci` mới chạy; đã chạy lại sau `npm ci`: 58/58, 45/45, 14/14 đạt. `verify-repo.js`: 51/51.
 - Bố cục thật trên Chromium ở 360, 768, 1366 px: không tràn ngang.
 

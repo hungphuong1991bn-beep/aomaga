@@ -89,12 +89,13 @@ function MultiAssignModal({ order, stageKey, orders, machines, runs, staff, onCl
   const [startNow, setStartNow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const canCancel = amgFlowCan(window.__AMG_USER, "cancel");   // bỏ máy = hủy lệnh: giữ đúng phân quyền hiện hành (Tổ trưởng chỉ được phân/thêm máy, đổi tổng)
   const liveOwn = id => liveRuns.find(r => r.machineId === id);
   const isSel = id => sel.indexOf(id) > -1;
   const toggleNew = id => setSel(cur => (cur.indexOf(id) > -1 ? cur.filter(x => x !== id) : cur.concat([id])));
   const toggleOwn = run => setRemoved(cur => (cur.indexOf(run.id) > -1 ? cur.filter(x => x !== run.id) : cur.concat([run.id])));
   const selectAllFree = () => setSel(stageMachines.filter(m => !liveOwn(m.id) && amgMachineAssignable(m, stageKey, runs).ok).map(m => m.id));
-  const clearAll = () => { setSel([]); setRemoved(liveRuns.filter(r => !(Number(r.producedQuantity) > 0)).map(r => r.id)); };
+  const clearAll = () => { setSel([]); setRemoved(canCancel ? liveRuns.filter(r => !(Number(r.producedQuantity) > 0)).map(r => r.id) : []); };
   const plan = amgGroupRebalancePlan({ groupRuns, total, removeRunIds: removed, addMachineIds: sel });
   const totalChk = amgSplitTotalCheck(total);
   const nMachines = plan.rows ? plan.rows.length : 0;
@@ -153,8 +154,8 @@ function MultiAssignModal({ order, stageKey, orders, machines, runs, staff, onCl
           types.map(t => { const list = stageMachines.filter(m => m.typeKey === t.key); if (!list.length) return null;
             return rkh("div", { key: t.key, style: { marginBottom: 10 } }, rkh("div", { style: { fontSize: FZ(12), fontWeight: 800, color: t.color, marginBottom: 6 } }, `${t.label} (${t.prefix}) · ${list.length} máy`),
               rkh("div", { className: "mm-grid-m" }, list.map(m => {
-                const own = liveOwn(m.id), locked = !!own && Number(own.producedQuantity) > 0;
-                const ck = own ? { ok: !locked, reason: locked ? `Máy ${m.id} đã có sản lượng — không bỏ được (hãy Kết thúc lệnh)` : "" } : amgMachineAssignable(m, stageKey, runs);
+                const own = liveOwn(m.id), locked = !!own && (Number(own.producedQuantity) > 0 || !canCancel);
+                const ck = own ? { ok: !locked, reason: locked ? (!canCancel && !(Number(own.producedQuantity) > 0) ? `Bạn không có quyền bỏ máy ${m.id} (cần quyền hủy lệnh — liên hệ Quản đốc)` : `Máy ${m.id} đã có sản lượng — không bỏ được (hãy Kết thúc lệnh)`) : "" } : amgMachineAssignable(m, stageKey, runs);
                 const on = own ? removed.indexOf(own.id) < 0 : isSel(m.id);
                 const c = !ck.ok && !own ? (m.status === "broken" ? COLORS.red : m.status === "maintenance" ? COLORS.violet : COLORS.amber) : t.color;
                 const usable = own ? !locked : ck.ok;
@@ -169,7 +170,7 @@ function MultiAssignModal({ order, stageKey, orders, machines, runs, staff, onCl
               mode === "edit" && rkh("div", { className: "mm-c mm-num mes-mono", "data-l": "Hiện tại", style: { color: COLORS.textDim } }, r.isNew ? "—" : amgFmtQty2(r.before)),
               rkh("div", { className: "mm-c mm-num mes-mono mm-ro", "data-l": `Phân bổ (${unit})`, "data-testid": "mm-qty-" + r.machineId, title: "Tự động — chỉ đọc", style: { fontWeight: 800, fontSize: FZ(16) } }, `${amgFmtQty2(r.qty)} ${unit}`),
               rkh("div", { className: "mm-c", "data-l": "Người vận hành" }, r.isNew ? rkh("input", { className: "mes-input mm-in", list: "amg-operators-mm", value: ops[r.machineId] || "", onChange: e => setOps(cur => Object.assign({}, cur, { [r.machineId]: e.target.value })), placeholder: operator || "Dùng người vận hành chung" }) : (own && own.operator) || "—"),
-              rkh("div", { className: "mm-c" }, r.isNew ? rkh(Button, { size: "sm", variant: "ghost", title: "Bỏ máy này", onClick: () => toggleNew(r.machineId) }, "✕") : own && !(Number(own.producedQuantity) > 0) ? rkh(Button, { size: "sm", variant: "ghost", title: "Bỏ máy này khỏi nhóm", onClick: () => toggleOwn(own) }, "✕") : null)); }),
+              rkh("div", { className: "mm-c" }, r.isNew ? rkh(Button, { size: "sm", variant: "ghost", title: "Bỏ máy này", onClick: () => toggleNew(r.machineId) }, "✕") : own && canCancel && !(Number(own.producedQuantity) > 0) ? rkh(Button, { size: "sm", variant: "ghost", title: "Bỏ máy này khỏi nhóm", onClick: () => toggleOwn(own) }, "✕") : null)); }),
           fixedRuns.map(r => rkh("div", { key: r.id, className: "mm-row", "data-fixed": r.machineId, style: { "--mm-c": COLORS.textFaint, opacity: .8 } },
             rkh("div", { className: "mm-c mes-mono", "data-l": "Máy", style: { fontWeight: 800 } }, r.machineId),
             mode === "edit" && rkh("div", { className: "mm-c mm-num mes-mono", "data-l": "Hiện tại", style: { color: COLORS.textDim } }, amgFmtQty2(r.plannedQuantity)),
