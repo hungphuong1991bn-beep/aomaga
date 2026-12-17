@@ -110,11 +110,30 @@ const APP = [
 const dropCaches = purgeAll => caches.keys().then(ks => Promise.all((purgeAll ? ks : ks.filter(k => k !== V)).map(k => caches.delete(k))));
 // v71: báo tiến trình tải THẬT (số tệp đã tải / tổng) cho các cửa sổ đang mở → thanh thông báo cập nhật hiển thị đúng % (không giả lập)
 const progressTo = (done, total) => self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then(cs => cs.forEach(c => c.postMessage({ type: 'SW_PROGRESS', done, total }))).catch(() => {});
+// v91: tải bản mới KHÔNG còn bắn cả trăm yêu cầu cùng lúc: chỉ POOL tệp song song, mỗi tệp có giới hạn thời gian FETCH_TIMEOUT_MS và tự thử lại TRIES lần
+// (trước đây một tệp bị mạng/proxy/diệt virus giữ lại làm cả đợt cài đặt đứng ở "n-1/tổng"). Tệp tải lỗi vẫn bị bỏ qua như cũ; core/forceupdate.js kiểm tra đủ tệp rồi mới áp dụng.
+const POOL = 6, FETCH_TIMEOUT_MS = 30000, TRIES = 3;
+const fetchOnce = u => {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const t = ac ? setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS) : 0;
+  return fetch(new Request(u, { cache: 'no-cache' }), ac ? { signal: ac.signal } : undefined).finally(() => { if (t) clearTimeout(t); });
+};
+const addWithRetry = (c, u) => {
+  let n = 0;
+  const go = () => fetchOnce(u).then(r => { if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status)); return c.put(u, r); })
+    .catch(() => (++n < TRIES) ? new Promise(res => setTimeout(res, 700 * n)).then(go) : null);
+  return go();
+};
 self.addEventListener('install', e => e.waitUntil(
   caches.open(V).then(c => {
-    const jobs = [...CDN.map(u => () => c.add(u)), ...APP.map(u => () => c.add(new Request(u, { cache: 'no-cache' })))];
-    let done = 0, last = 0;
-    return Promise.allSettled(jobs.map(j => j().catch(() => {}).then(() => { done++; const now = Date.now(); if (done === jobs.length || now - last > 250) { last = now; progressTo(done, jobs.length); } })));
+    const jobs = [...CDN, ...APP];
+    let done = 0, last = 0, i = 0;
+    const lane = () => { // mỗi "làn" lấy tệp kế tiếp khi xong tệp trước
+      if (i >= jobs.length) return Promise.resolve();
+      const u = jobs[i++];
+      return addWithRetry(c, u).catch(() => {}).then(() => { done++; const now = Date.now(); if (done === jobs.length || now - last > 250) { last = now; progressTo(done, jobs.length); } return lane(); });
+    };
+    return Promise.all(Array.from({ length: Math.min(POOL, jobs.length) }, lane));
   })
 ));
 self.addEventListener('message', e => {

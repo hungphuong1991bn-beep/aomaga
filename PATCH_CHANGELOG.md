@@ -62,3 +62,7 @@ Nếu dùng nhánh khác, thay `main` bằng tên nhánh (`git branch --show-cur
 - Xem trước ngay: số lệnh sau khi sửa so với kế hoạch và mức thay đổi; nút "Giảm về đúng kế hoạch" khi lệnh đang vượt.
 - Nút **Sửa** có ngay trong hộp thoại "Ghi sản lượng" (các lượt ghi gần nhất) và trong Chi tiết lệnh; Chi tiết lệnh cảnh báo khi lệnh vượt kế hoạch.
 - Lý do bắt buộc với Tổ trưởng; Admin/Quản đốc không bắt buộc.
+
+## v91 — Chống treo ở "Đang tải phiên bản mới"
+- sw.js: tải bản mới chỉ 6 tệp song song (trước đây cả trăm yêu cầu cùng lúc làm máy yếu/mạng chập chờn/proxy bị nghẽn), mỗi tệp tối đa 30 giây và tự thử lại 3 lần; tệp lỗi bị bỏ qua, đợt cài đặt luôn kết thúc. Bộ kiểm tra đủ tệp của forceupdate.js vẫn chặn áp dụng nếu thiếu.
+- Thêm test accept91_sw_install.js.
