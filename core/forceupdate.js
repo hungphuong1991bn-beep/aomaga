@@ -24,6 +24,10 @@
   var BUILD = window.AMG_BUILD || { id: 'dev', version: 'dev' };
   var platform = (window.AMG_NATIVE && window.AMG_NATIVE.platform) || 'web';
   var TEST = window.__AMG_FORCE_TEST || {};
+  // v87: GIỚI HẠN THỜI GIAN — không bước nào được "xoay mãi". Có thể rút ngắn khi kiểm thử qua __AMG_FORCE_TEST.limits.
+  var LIM = Object.assign({ fetch: 20000, reg: 8000, regUpdate: 20000, swInstall: 90000, nativeCheck: 90000, nativeTotal: 240000, stuckAfter: 40000,
+    step0: 60000, step1web: 150000, step1native: 270000, step2: 60000, step3: 60000, step3native: 300000 }, TEST.limits || {});
+  function raceTo(p, ms, onTimeout) { return new Promise(function (res, rej) { var t = setTimeout(function () { try { res(onTimeout()); } catch (e) { rej(e); } }, ms); Promise.resolve(p).then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); }); }); }
   /* PHIÊN BẢN ĐANG CHẠY phải gắn với MÃ THỰC SỰ ĐƯỢC NẠP, không chỉ với AMG_BUILD: native/ota-config.js không có ?v= nên Service Worker có thể trả bản MỚI của nó
      cho một index.html CŨ lấy từ cache. Tham số ?v=<buildId> trên chính thẻ <script> này do CI ghi theo index.html → đi cùng bộ mã đang chạy. */
   var scriptId = ''; try { var cs = document.currentScript, mm = cs && /[?&]v=([^&#]+)/.exec(cs.src); scriptId = mm ? decodeURIComponent(mm[1]) : ''; } catch (e) { /* bỏ qua */ }
@@ -85,11 +89,11 @@
     var base = serverBase();
     if (!base) return Promise.reject(err('Chưa cấu hình máy chủ phát hành'));
     if (typeof fetch !== 'function') return Promise.reject(err('Trình duyệt không hỗ trợ fetch'));
-    var t0 = Date.now();
+    var t0 = Date.now(), ac = (typeof AbortController === 'function') ? new AbortController() : null, to = ac ? setTimeout(function () { try { ac.abort(); } catch (e) { /* bỏ qua */ } }, LIM.fetch) : 0;
     // _fu=<mili giây + số ngẫu nhiên>: URL LUÔN MỚI → bộ đệm biên/CDN không thể trả bản metadata cũ; Service Worker bỏ qua yêu cầu có _fu; cache:'no-store' bỏ qua cả bộ đệm HTTP
-    return fetch(base + rel + (rel.indexOf('?') < 0 ? '?' : '&') + '_fu=' + t0 + Math.floor(Math.random() * 1000), { cache: 'no-store', credentials: 'omit' })
+    return fetch(base + rel + (rel.indexOf('?') < 0 ? '?' : '&') + '_fu=' + t0 + Math.floor(Math.random() * 1000), { cache: 'no-store', credentials: 'omit', signal: ac ? ac.signal : undefined })
       .then(function (r) { if (!r.ok) throw err('Máy chủ trả về HTTP ' + r.status); return r.text(); })
-      .then(function (t) { stats.requests++; stats.bytes += t.length; return t; });
+      .then(function (t) { clearTimeout(to); stats.requests++; stats.bytes += t.length; return t; }, function (e) { clearTimeout(to); throw (ac && ac.signal.aborted) ? err('Máy chủ phản hồi quá chậm (timeout ' + Math.round(LIM.fetch / 1000) + ' giây)') : e; });
   }
   function normalize(v) {
     if (!v || typeof v !== 'object') return null;
@@ -359,7 +363,7 @@
     els.go = btn('amgf-go', 'force-update-go', IC.refresh, 'CẬP NHẬT NGAY'); els.retry = btn('amgf-go', 'force-update-retry', IC.refresh, 'THỬ LẠI'); els.reload = btn('amgf-alt', 'force-update-reload', '', 'TẢI LẠI ỨNG DỤNG');
     els.reload._ic.style.display = 'none';
     els.go.addEventListener('click', function () { startUpdate(); }); els.retry.addEventListener('click', function () { startUpdate(); });
-    els.reload.addEventListener('click', function () { if (!running) { running = true; hardRefresh().catch(function (e) { running = false; fail(e); }); } });
+    els.reload.addEventListener('click', function () { if (!running || S.phase === 'updating') { running = true; hardRefresh().catch(function (e) { running = false; fail(e); }); } });
     act.appendChild(els.go); act.appendChild(els.retry); act.appendChild(els.reload);
     els.foot = el('p', 'amgf-note', 'Dữ liệu và thao tác chưa lưu được giữ lại an toàn; phiên đăng nhập được giữ nguyên.');
     foot.appendChild(act); foot.appendChild(els.foot);
@@ -410,7 +414,7 @@
       // KHÔNG giả lập phần trăm: thanh % chỉ hiện khi có số tệp tải thực tế; còn lại hiển thị theo từng bước
       els.dl.style.display = real ? '' : 'none';
       if (real) { var pc = Math.round(S.dl.done / S.dl.total * 100); els.dlFill.style.width = pc + '%'; els.dl.setAttribute('aria-valuenow', String(pc)); }
-      els.pnote.textContent = done ? STEPS[4] : (S.note || STEPS[cur] || '');
+      els.pnote.textContent = done ? STEPS[4] : (S.note || STEPS[cur] || '') + (busy && S.t0 ? ' · ' + Math.round((Date.now() - S.t0) / 1000) + ' giây' : '');
       els.pstep.textContent = real ? S.dl.done + '/' + S.dl.total + ' tệp' : done ? '5/5' : (cur + 1) + '/' + STEPS.length;
     }
     els.err.textContent = S.errorText || ''; els.err.classList.toggle('is-on', p === 'error' && !!S.errorText);
@@ -420,7 +424,9 @@
     els.info.textContent = inf.join(' '); els.info.classList.toggle('is-on', inf.length > 0);
     setBtn(els.go, IC.refresh, busy ? 'ĐANG CẬP NHẬT…' : S.peerUpdating ? 'ĐANG CHỜ TAB KHÁC CẬP NHẬT…' : 'CẬP NHẬT NGAY', p !== 'error' && !done, busy || S.peerUpdating);
     setBtn(els.retry, IC.refresh, 'THỬ LẠI', p === 'error', false);
-    setBtn(els.reload, '', 'TẢI LẠI ỨNG DỤNG', p === 'error', false);
+    var stuck = busy && S.t0 && Date.now() - S.t0 > LIM.stuckAfter;   // quá lâu: luôn có đường thoát (xóa cache mã + tải lại; KHÔNG đụng dữ liệu)
+    setBtn(els.reload, '', 'TẢI LẠI ỨNG DỤNG', p === 'error' || stuck, false);
+    if (busy) { clearInterval(S._tick); S._tick = setInterval(function () { if (S.phase !== 'updating') { clearInterval(S._tick); return; } render(); }, 1000); }
     els.foot.style.display = done ? 'none' : '';
     if (p === 'locked' || p === 'error') focusPrimary();
   }
@@ -539,7 +545,11 @@
   function setStep(i, st, note) { S.stepIdx = i; S.stepState[i] = st; if (note != null) S.note = note; render(); }
   function runStep(i, note, fn) {
     setStep(i, 'run', note);
-    return Promise.resolve().then(fn).then(function (v) { setStep(i, 'ok'); return v; }, function (e) { setStep(i, 'err'); throw e; });
+    var web = platform === 'web', ms = i === 0 ? LIM.step0 : i === 1 ? (web ? LIM.step1web : LIM.step1native) : i === 2 ? LIM.step2 : (web ? LIM.step3 : LIM.step3native);
+    var gt, guard = new Promise(function (res, rej) { gt = setTimeout(function () {
+      var e = err('Bước "' + STEPS[i] + '" quá thời gian (' + Math.round(ms / 1000) + ' giây) — mạng chậm hoặc máy chủ không phản hồi.' + (S.diag ? ' Chi tiết: ' + S.diag : '')); e.user = true; e.timeout = true; if (web && (i === 1 || i === 2)) e.fallbackHard = true; rej(e);
+    }, ms); });
+    return Promise.race([Promise.resolve().then(fn), guard]).then(function (v) { clearTimeout(gt); setStep(i, 'ok'); return v; }, function (e) { clearTimeout(gt); setStep(i, 'err'); throw e; });
   }
   function fail(e) {
     var raw = String((e && e.message) || ''), net = /failed to fetch|networkerror|load failed|network request failed|timeout|fetch/i.test(raw) && !(e && e.user);
@@ -559,7 +569,7 @@
     if (running || S.phase === 'idle' || S.phase === 'done') return Promise.resolve();
     if (peerBusy()) { S.peerUpdating = true; render(); armPeerWatch(); return Promise.resolve(); }
     ls(UPD_KEY, JSON.stringify({ tab: TAB_ID, t: Date.now() })); try { bc && bc.postMessage({ type: 'updating', from: TAB_ID }); } catch (x) { /* bỏ qua */ }
-    running = true; clrT('auto'); S.countdown = 0; S.errorText = ''; S.dl = null; S.stepState = []; S.stepIdx = -1; S.note = ''; S.peerUpdating = false; setPhase('updating');
+    running = true; S.t0 = Date.now(); S.diag = ''; clrT('auto'); S.countdown = 0; S.errorText = ''; S.dl = null; S.stepState = []; S.stepIdx = -1; S.note = ''; S.peerUpdating = false; setPhase('updating');
     var target = '', tries = jparse(ls(TRY_KEY), {});
     return runStep(0, 'Đang kết nối máy chủ…', function () {
       try { var a = document.activeElement; saveDrafts(); if (a && a !== document.body && !(ovl && ovl.contains(a))) a.blur(); } catch (e) { /* bỏ qua */ }
@@ -594,13 +604,13 @@
   }
   function onProgressMsg(e) { var d = e && e.data; if (d && d.type === 'SW_PROGRESS' && d.total) { S.dl = { done: d.done, total: d.total }; S.note = 'Đang tải phiên bản mới… (' + d.done + '/' + d.total + ' tệp)'; render(); } }
   function webDownload(target) {
-    return getReg().then(function (reg) {
+    return raceTo(getReg(), LIM.reg, function () { return null; }).then(function (reg) {
       if (!reg || !navigator.serviceWorker.controller) { var e0 = err('no-sw'); e0.fallbackHard = true; throw e0; }
       navigator.serviceWorker.addEventListener('message', onProgressMsg);
-      return reg.update().catch(noop).then(function () {
+      return raceTo(reg.update().catch(noop), LIM.regUpdate, noop).then(function () {
         if (!reg.waiting && !reg.installing) { var e1 = err('no-new-sw'); e1.fallbackHard = true; throw e1; }
         return new Promise(function (resolve, reject) {
-          var done = false, timer = setTimeout(function () { fin(Object.assign(err('timeout'), { fallbackHard: true })); }, 120000);
+          var done = false, timer = setTimeout(function () { fin(Object.assign(err('timeout'), { fallbackHard: true })); }, LIM.swInstall);
           function fin(er) { if (done) return; done = true; clearTimeout(timer); navigator.serviceWorker.removeEventListener('message', onProgressMsg); er ? reject(er) : resolve('sw'); }
           function watch(w) { if (!w) return; if (w.state === 'installed') return fin(); w.addEventListener('statechange', function () { if (w.state === 'installed') fin(); else if (w.state === 'redundant') fin(Object.assign(err('redundant'), { fallbackHard: true })); }); }
           if (reg.waiting) return fin(); watch(reg.installing); reg.addEventListener('updatefound', function () { watch(reg.installing); });
@@ -655,15 +665,22 @@
   /* ---- Windows (Electron) / Android: lớp native tải + kiểm tra chữ ký; chỉ đổi khi dữ liệu đã đẩy hết ---- */
   function nativeDownload(target) {
     var OTA = window.AMG_OTA; if (!OTA) throw err('Lớp cập nhật (core/ota.js) chưa nạp');
-    var t0 = Date.now();
-    function stagedOk() { var s = (OTA.getState() || {}).staged; return s && s.id === target; }
+    var t0 = Date.now(), n = 0, last = '';
+    function stagedOk() { var s = (OTA.getState() || {}).staged; return !!s && (s.id === target || s.buildId === target); }
+    function diag() { var st = OTA.getState() || {}, p = OTA.getProgress ? OTA.getProgress() : null; return [last && ('kết quả: ' + last), st.lastError && ('lỗi: ' + String(st.lastError).slice(0, 140)), p && p.message && String(p.message).slice(0, 100)].filter(Boolean).join('; '); }
     return (function loop() {
-      return OTA.check().catch(noop).then(function () {
+      n++;
+      var left = LIM.nativeTotal - (Date.now() - t0);
+      if (!S.dl) { S.note = 'Đang tải phiên bản mới… (lần thử ' + n + (last ? ', ' + last : '') + ')'; render(); }
+      return raceTo(OTA.check().then(function (r) { last = String((r && (r.status || r.error)) || ''); }, function (e) { last = 'lỗi ' + String((e && e.message) || e).slice(0, 80); }), Math.min(LIM.nativeCheck, Math.max(1000, left)), function () { last = 'quá thời gian chờ máy chủ'; }).then(function () {
         var p = OTA.getProgress ? OTA.getProgress() : null;
-        if (p && p.total) { S.dl = { done: p.done, total: p.total }; S.note = 'Đang tải phiên bản mới… (' + p.done + '/' + p.total + ' tệp)'; render(); }
+        S.diag = diag();
+        if (p && p.total) { S.dl = { done: p.done, total: p.total }; S.note = 'Đang tải phiên bản mới… (' + p.done + '/' + p.total + ' tệp)'; }
+        else S.note = 'Đang tải phiên bản mới… (lần thử ' + n + (last ? ', ' + last : '') + ')';
+        render();
         if (stagedOk()) return 'native';
-        if (Date.now() - t0 > 180000) throw err('Chưa tải được bản cập nhật từ máy chủ phát hành. Kiểm tra kết nối mạng rồi bấm Thử lại.');
-        return sleep(4000).then(loop);
+        if (Date.now() - t0 > LIM.nativeTotal) { var e = err('Chưa tải được bản cập nhật từ máy chủ phát hành sau ' + n + ' lần thử' + (S.diag ? ' (' + S.diag + ')' : '') + '. Kiểm tra kết nối mạng rồi bấm Thử lại.'); e.user = true; throw e; }
+        return sleep(TEST.nativeRetryMs || 4000).then(loop);
       });
     })();
   }
