@@ -5,7 +5,7 @@
    - CHỈ tải lại khi AN TOÀN, dùng đúng điều kiện của trình cập nhật (core/ota.js → isSafe): không còn thay đổi chưa gửi lên máy chủ,
      không mở hộp thoại nhập liệu, không có ô đang gõ dở. Không an toàn → chờ, kiểm tra lại, KHÔNG BAO GIỜ tải lại giữa lúc đang làm việc.
    - Chỉ khi đang có mạng và tab đang hiển thị. Tab bị ẩn lâu rồi quay lại cũng được làm mới (dữ liệu có thể đã cũ).
-   - Giữ phiên đăng nhập và tab đang xem qua lần tải lại (phiếu trao tay của ota.js). Có bản mới đã tải sẵn → áp dụng luôn bản đó.
+   - Giữ phiên đăng nhập qua lần tải lại (phiếu trao tay của ota.js) và LUÔN quay về tab Tổng quan. Có bản mới đã tải sẵn → áp dụng luôn bản đó.
    - Chặn vòng lặp: hai lần tự tải lại cách nhau tối thiểu 60 giây.
    Cấu hình (không bắt buộc): localStorage 'amg_idle_reload_min' = số phút (1–240), 0 = tắt. Hoặc đặt window.AMG_IDLE_RELOAD_MIN trước khi nạp.
    Không đụng vào dữ liệu nghiệp vụ. */

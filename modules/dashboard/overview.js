@@ -250,9 +250,9 @@ function OvOrders({ ov, go, can }) {
     && (!t || [i.customer, i.spec, i.stageLabel, i.machines.join(" "), i.statusLabel].join(" ").toLowerCase().indexOf(t) > -1)).sort(ovCmp(sort.key, sort.dir)), [ov, tab, q, stage, cust, sort]);
   const setS = k => setSort(s => (s.key === k ? { key: k, dir: -s.dir } : { key: k, dir: 1 }));
   const th = (k, l) => h("div", { key: l, role: "columnheader" }, k ? h("button", { type: "button", className: "ov-th", onClick: () => setS(k), "aria-label": "Sắp xếp theo " + l }, l, sort.key === k ? (sort.dir > 0 ? " ▲" : " ▼") : "") : l);
-  return h(OvCard, { id: "orders", title: "Đơn hàng cần chú ý", icon: AlertCircle, note: `${ov.counts.open} đơn đang mở`, flush: true,
+  return h(OvCard, { id: "orders", title: "Đơn hàng cần chú ý", icon: AlertCircle, note: `${ov.counts.open} đơn đang mở`, flush: true, className: "ov-card--orders",
     action: h("button", { type: "button", className: "ov-link", onClick: () => go({ tab: "orders", focus: null }) }, "Xem tất cả ", h(ArrowRight, { size: 13 })) },
-    h("div", { className: "ov-otabs", role: "tablist" }, OV_TABS.map(([k, l, tone]) => h("button", { key: k, type: "button", role: "tab", "aria-selected": tab === k, className: "ov-otab", "data-tab": k, onClick: () => { setTab(k); setLimit(12); }, style: tab === k ? { borderColor: OV_TONE(tone), color: OV_TONE(tone), background: OV_TONE(tone) + "14" } : undefined }, `${l} (${cnt[k]})`))),
+    h("div", { className: "ov-otabs", role: "tablist" }, OV_TABS.map(([k, l, tone]) => h("button", { key: k, type: "button", role: "tab", "aria-selected": tab === k, className: "ov-otab", "data-tab": k, onClick: () => { setTab(k); setLimit(12); }, style: tab === k ? { borderColor: OV_TONE(tone) + "66", color: OV_TONE(tone), background: OV_TONE(tone) + "14" } : undefined }, h("span", { className: "ov-otab-l" }, l), h("span", { className: "ov-otab-n", style: tab === k ? { background: OV_TONE(tone), color: "#fff" } : undefined }, cnt[k])))),
     h("div", { className: "ov-ofilters" },
       h("div", { className: "ov-search" }, h(Search, { size: 15 }), h("input", { type: "search", className: "mes-input", placeholder: "Tìm khách hàng, quy cách, máy, công đoạn…", value: q, onChange: e => { setQ(e.target.value); setLimit(12); }, "aria-label": "Tìm trong danh sách đơn hàng" })),
       h("select", { className: "mes-input", value: stage, onChange: e => setStage(e.target.value), "aria-label": "Lọc theo công đoạn hiện tại" }, h("option", { value: "all" }, "Mọi công đoạn"), STAGES.map(s => h("option", { key: s.key, value: s.key }, s.label))),
@@ -377,27 +377,6 @@ function OvActivity({ ov, go, canGo }) {
 }
 
 /* ---------- Trang ---------- */
-/* ---------- v84: THEO DÕI SẢN XUẤT TRỰC TIẾP — máy đang chạy / tạm dừng / sự cố kèm đơn hàng, công đoạn, tiến độ ----------
-   Dữ liệu 100% từ amgComputeOpsLive (lệnh sản xuất thật). Không có lệnh đang mở → không có thẻ nào (không dựng dữ liệu mẫu). */
-function OvLiveProduction({ orders, machines, runs, extra, go, canGo }) {
-  const h = React.createElement;
-  const [all, setAll] = useState(false);
-  const L = useMemo(() => amgComputeOpsLive({ orders: orders || [], machines: machines || [], runs: runs || [], entries: [], extra: extra || {} }), [orders, machines, runs, extra]);
-  const K = L.kpi;
-  const live = L.cards.filter(c => c.state === "running" || c.state === "paused" || c.state === "broken" || c.state === "maintenance");
-  const shown = all ? live : live.slice(0, 8);
-  const open = id => { const t = { tab: "machines", focus: { screen: "monitor", q: id } }; if (canGo(t)) go(t); };
-  const chip = (state, n) => h("span", { key: state, className: "ov-live-chip", "data-live-count": state }, h(MachineStatusIndicator, { state, compact: true }), h("b", { className: "mes-mono" }, h(LiveNumber, { value: n })));
-  return h(OvCard, { id: "live", title: "Theo dõi sản xuất trực tiếp", icon: Cog, note: "Máy · đơn hàng · công đoạn · tiến độ (dữ liệu thật)" },
-    h("div", { className: "ov-live-sum" }, chip("running", K.machinesRunning), chip("paused", K.machinesPaused), chip("assigned", K.machinesAssigned), chip("idle", K.machinesIdle), chip("maintenance", K.machinesMaintenance), chip("broken", K.machinesStopped)),
-    live.length === 0 ? ovEmpty("Hiện không có máy nào đang chạy, tạm dừng hoặc sự cố.") :
-      h("div", { className: "ov-live-grid", "data-testid": "ov-live-grid" }, shown.map(c => {
-        const runs2 = c.multi ? c.openRuns : (c.run ? [c.run] : []);
-        return h(MachineProductionCard, { key: c.id, machine: c.machine, state: c.state, compact: true, entries: amgLiveEntriesOfRuns(runs2, orders, null), note: c.machine.note, maxEntries: 3, onOpen: () => open(c.id), stateSince: (c.state === "broken" || c.state === "maintenance") && (c.machine.statusAt || c.machine.updatedAt) ? h(LiveStateSince, { at: c.machine.statusAt || c.machine.updatedAt }) : null });
-      })),
-    live.length > 8 ? h("div", { style: { textAlign: "center", marginTop: 10 } }, h("button", { type: "button", className: "ov-link", onClick: () => setAll(a => !a) }, all ? "Thu gọn" : `Xem tất cả ${live.length} máy`)) : null);
-}
-
 function ProductionOverview({ currentUser, orders, machines, staff, scrap, attendance, auditLog, runs, extra, onNavigate, onNavigateFocus }) {
   const h = React.createElement;
   const [period, setPeriodRaw] = useState(() => { const p = ovLS.get("period", "month"); return AMG_OV_PERIODS[p] ? p : "month"; });
@@ -425,7 +404,6 @@ function ProductionOverview({ currentUser, orders, machines, staff, scrap, atten
   return h("div", { className: "ov-page", "data-testid": "ov-page" },
     h(OvBanner, { user: currentUser, ov, onRefresh: refresh, refreshing }),
     h(OvKpiMain, { ov, go, canGo }),
-    can.machines && h(OvLiveProduction, { orders, machines, runs, extra, go, canGo }),
     (can.orders || can.plan || can.machines) && h("div", { className: "ov-grid ov-grid--stage" },
       (can.orders || can.plan) && h(OvStageTable, { ov, go, can }),
       can.machines && h(OvMachines, { ov, go, can })),

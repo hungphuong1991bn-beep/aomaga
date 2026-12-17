@@ -45,3 +45,9 @@ git commit -m "Upgrade AOMAGA MES Enterprise Premium UI"
 git push origin main
 ```
 Nếu dùng nhánh khác, thay `main` bằng tên nhánh (`git branch --show-current`). Sau khi deploy, người dùng cần tải lại trang một lần để Service Worker nhận cache v85.
+
+## v88 — Tổng quan & tự tải lại
+- Tự tải lại / cập nhật phiên bản: sau khi tải lại luôn về tab **Tổng quan** (không còn giữ tab cũ). Phiên đăng nhập vẫn được giữ.
+- Tổng quan: bỏ thẻ "Theo dõi sản xuất trực tiếp".
+- "Đơn hàng cần chú ý" cao bằng cột "Hoạt động gần đây" + "Cảnh báo & việc cần xử lý" (màn ≥1500px); danh sách tự cuộn trong thẻ, tiêu đề bảng dính trên.
+- Giao diện mới: tab lọc có huy hiệu số lượng, vạch màu trạng thái từng dòng, tiêu đề thẻ có biểu tượng nền, hàng cảnh báo/hoạt động thoáng hơn.

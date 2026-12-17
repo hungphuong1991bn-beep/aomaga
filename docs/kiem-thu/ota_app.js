@@ -21,7 +21,7 @@ async function boot(handoff){
   ok('H2. Có phiếu hợp lệ → vào thẳng, không hiện đăng nhập, đúng người dùng', !r.w.__rootEl.querySelector('input[type=password]') && r.w.__AMG_USER && r.w.__AMG_USER.username==='nv1', JSON.stringify(r.w.__AMG_USER));
   ok('H3. Không để lại mật khẩu/băm trong phiên khôi phục', r.w.__AMG_USER && !('pwHash' in r.w.__AMG_USER) && !('password' in r.w.__AMG_USER));
   ok('H4. Phiếu bị xoá sau khi dùng (không dùng lại được)', r.w.sessionStorage.getItem('amg_ota_handoff')===null);
-  ok('H5. Vào đúng tab đang xem trước khi đổi phiên bản', r.w.__AMG_TAB==='machines', r.w.__AMG_TAB);
+  ok('H5. Sau khi đổi phiên bản luôn về tab Tổng quan (không giữ tab cũ)', r.w.__AMG_TAB==='dashboard', r.w.__AMG_TAB);
   r=await boot({u:'khoa',tab:'',t:Date.now(),from:'a'});
   ok('H6. Tài khoản đã bị khoá → KHÔNG khôi phục, hiện đăng nhập', !!r.w.__rootEl.querySelector('input[type=password]') && !r.w.__AMG_USER);
   r=await boot({u:'khong-co',tab:'',t:Date.now(),from:'a'});

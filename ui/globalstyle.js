@@ -1613,6 +1613,65 @@ function GlobalStyle() {
       .ov-orow>div:nth-child(1),.ov-orow>div:nth-child(9){grid-column:1/-1 !important;}
       .ov-orow>div:nth-child(1){order:-1 !important;}
     }
+
+    /* ═══ v88 — Tổng quan: Đơn hàng cần chú ý cao bằng cột Hoạt động + Cảnh báo; giao diện hiện đại ═══ */
+    .ov-card--orders,.ov-side>.ov-card{border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -12px rgba(15,23,42,.14);}
+    .ov-card--orders .ov-card-h,.ov-side>.ov-card .ov-card-h{padding:14px 20px;border-bottom:1px solid var(--c-border);background:linear-gradient(180deg,var(--c-panel),var(--c-panel2));}
+    .ov-card--orders .ov-card-t>svg,.ov-side>.ov-card .ov-card-t>svg{width:30px;height:30px;padding:6px;border-radius:9px;background:color-mix(in srgb,var(--c-blue) 12%,transparent);color:var(--c-blue);box-sizing:border-box;}
+    .ov-card--orders .ov-card-n,.ov-side>.ov-card .ov-card-n{font-size:var(--fs-xs);padding:2px 9px;border-radius:99px;background:var(--c-inset);border:1px solid var(--c-border);color:var(--c-dim);}
+    /* tab lọc dạng viên thuốc có huy hiệu số lượng */
+    .ov-card--orders .ov-otabs{gap:6px;padding:12px 20px 4px;border-bottom:0;}
+    .ov-card--orders .ov-otab{display:inline-flex;align-items:center;gap:7px;padding:6px 8px 6px 12px;border:1px solid var(--c-border);background:var(--c-panel);transition:background .15s,border-color .15s,color .15s;}
+    .ov-card--orders .ov-otab:hover{background:var(--c-panel2);border-color:var(--c-border2);}
+    .ov-otab-n{min-width:22px;height:20px;padding:0 6px;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;font-size:var(--fs-xs);font-weight:800;background:var(--c-inset);color:var(--c-dim);font-variant-numeric:tabular-nums;}
+    .ov-card--orders .ov-ofilters{padding:10px 20px 12px;border-bottom:1px solid var(--c-border);}
+    .ov-card--orders .ov-ofilters .mes-input{border-radius:10px;}
+    .ov-card--orders .ov-pill{border-radius:10px;}
+    /* bảng: tiêu đề dính trên đầu, mỗi dòng có vạch trạng thái bên trái */
+    .ov-card--orders .ov-card-b{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;}
+    .ov-card--orders .ov-otbl{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;max-height:clamp(420px,62vh,720px);scrollbar-gutter:stable;}
+    .ov-card--orders .ov-orow--h{position:sticky;top:0;z-index:2;background:var(--c-inset);border-bottom:1px solid var(--c-border2);padding-top:10px;padding-bottom:10px;}
+    .ov-card--orders .ov-orow{padding:12px 20px 12px 17px;border-left:3px solid transparent;transition:background .15s,border-color .15s;}
+    .ov-card--orders button.ov-orow:hover{background:color-mix(in srgb,var(--c-blue) 5%,var(--c-panel));}
+    .ov-card--orders .ov-orow--overdue{border-left-color:var(--c-red);}
+    .ov-card--orders .ov-orow--risk{border-left-color:var(--c-violet,#7C3AED);}
+    .ov-card--orders .ov-orow--soon,.ov-card--orders .ov-orow--paused{border-left-color:var(--c-amber);}
+    .ov-card--orders .ov-orow--producing,.ov-card--orders .ov-orow--waiting{border-left-color:var(--c-blue);}
+    .ov-card--orders .ov-o-name b{font-size:var(--fs-md);font-weight:700;}
+    .ov-card--orders .ov-chip{font-size:var(--fs-xs);white-space:nowrap;}
+    .ov-card--orders .ov-more{position:sticky;bottom:0;background:var(--c-panel);border-top:1px solid var(--c-border);padding:10px 20px;}
+    /* cột bên: danh sách là các hàng thoáng, huy hiệu & thời gian rõ ràng */
+    .ov-side>.ov-card .ov-alert{padding:12px 20px;gap:12px;transition:background .15s;}
+    .ov-side>.ov-card .ov-alert:last-child{border-bottom:0;}
+    .ov-side>.ov-card .ov-at{font-size:var(--fs-md);font-weight:700;}
+    .ov-side>.ov-card .ov-badge{height:26px;min-width:26px;box-shadow:0 2px 6px -2px rgba(0,0,0,.3);}
+    .ov-card--alerts .ov-alert{border-left:3px solid transparent;}
+    .ov-card--alerts button.ov-alert:hover{border-left-color:var(--c-red);}
+    .ov-card--alerts .ov-ago{padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--c-blue) 10%,transparent);}
+    .ov-card--tl .ov-alert{padding:12px 20px;}
+    .ov-card--tl .ov-alert::before{left:calc(20px + 48px*var(--amg-fs,1) + 10px + 5px);}
+    .ov-side .ov-alist{scrollbar-gutter:stable;}
+    /* Màn rộng (≥1500px): hai cột đặt cạnh nhau → ba thẻ CAO BẰNG NHAU.
+       Thẻ Đơn hàng quyết định chiều cao hàng; cột bên bị "contain:size" nên không làm hàng cao thêm, rồi giãn đầy bằng hàng; Hoạt động và Cảnh báo chia đôi, mỗi thẻ tự cuộn bên trong. */
+    @media (min-width:1500px){
+      .ov-grid--ops{align-items:stretch;}
+      .ov-grid--ops>.ov-card--orders{height:100%;}
+      .ov-grid--ops>.ov-side{contain:size;min-height:0;}
+      .ov-grid--ops>.ov-side>.ov-card{flex:1 1 0;min-height:0;}
+      .ov-grid--ops>.ov-side>.ov-card>.ov-card-b{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+      .ov-grid--ops>.ov-side .ov-alist{flex:1 1 auto;min-height:0;max-height:none;}
+    }
+    /* Màn hẹp: cột bên thành lưới 2 cột — hai thẻ cao bằng nhau */
+    @media (max-width:1499px) and (min-width:861px){
+      .ov-side{align-items:stretch;}
+      .ov-side>.ov-card{height:100%;}
+      .ov-side .ov-alist{max-height:clamp(300px,44vh,460px);}
+      .ov-card--orders .ov-otbl{max-height:clamp(380px,56vh,620px);}
+    }
+    @media (max-width:860px){
+      .ov-card--orders .ov-otabs,.ov-card--orders .ov-ofilters{padding-left:14px;padding-right:14px;}
+      .ov-card--orders .ov-otbl{max-height:none;}
+    }
     ${typeof amgPremiumCss === "function" ? amgPremiumCss() : ""}
   `);
 }
