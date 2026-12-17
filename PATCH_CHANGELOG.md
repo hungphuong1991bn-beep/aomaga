@@ -51,3 +51,14 @@ Nếu dùng nhánh khác, thay `main` bằng tên nhánh (`git branch --show-cur
 - Tổng quan: bỏ thẻ "Theo dõi sản xuất trực tiếp".
 - "Đơn hàng cần chú ý" cao bằng cột "Hoạt động gần đây" + "Cảnh báo & việc cần xử lý" (màn ≥1500px); danh sách tự cuộn trong thẻ, tiêu đề bảng dính trên.
 - Giao diện mới: tab lọc có huy hiệu số lượng, vạch màu trạng thái từng dòng, tiêu đề thẻ có biểu tượng nền, hàng cảnh báo/hoạt động thoáng hơn.
+
+## v89 — Tổ trưởng sửa/hủy sản lượng ở Kế hoạch SX
+- Chi tiết lệnh (tab Kế hoạch SX → Lịch sử ghi sản lượng): mỗi lượt có nút **Sửa** (đổi số lượng đúng) và **Hủy** (ghi nhầm/ghi trùng/quá sản lượng). Admin, Quản đốc và Tổ trưởng dùng được; Nhân viên thì không.
+- Tổ trưởng bắt buộc ghi lý do; lịch sử sửa + lý do được lưu và vào nhật ký. Sản lượng của lệnh và của công đoạn trong đơn tự điều chỉnh theo chênh lệch (một giao dịch).
+- Cổng ghi (core/policy.js): Tổ trưởng chỉ đổi được số lượng/trạng thái hủy của lượt, không đổi đơn/máy/công đoạn/người ghi; lượt đã hủy bị khóa; không xóa hẳn lượt. Đơn đã hoàn thành vẫn phải mở lại trước khi sửa.
+
+## v90 — Sửa sản lượng ghi nhầm: đơn giản hơn
+- Hộp thoại "Sửa sản lượng đã ghi" gọn: chọn **Sửa số lượng / Xóa lượt**, chọn lý do bằng một chạm (Nhập nhầm số · Ghi trùng lượt · Quá sản lượng · Nhập nhầm máy/đơn), Enter để lưu.
+- Xem trước ngay: số lệnh sau khi sửa so với kế hoạch và mức thay đổi; nút "Giảm về đúng kế hoạch" khi lệnh đang vượt.
+- Nút **Sửa** có ngay trong hộp thoại "Ghi sản lượng" (các lượt ghi gần nhất) và trong Chi tiết lệnh; Chi tiết lệnh cảnh báo khi lệnh vượt kế hoạch.
+- Lý do bắt buộc với Tổ trưởng; Admin/Quản đốc không bắt buộc.

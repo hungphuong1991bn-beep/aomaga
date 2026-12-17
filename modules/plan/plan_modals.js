@@ -225,6 +225,7 @@ function StartConfirmModal({ run, orders, onClose, onDone }) {
 /* ---------- Chi tiết lệnh: thời gian, sản lượng, lịch sử ghi, tạm dừng ---------- */
 function RunDetailModal({ run, orders, entries, can, onClose }) {
   const [pauseDlg, setPauseDlg] = useState(null);
+  const [fixDlg, setFixDlg] = useState(null); // v88: sửa/hủy lượt sản lượng ghi nhầm
   const order = orders.find(o => o.id === run.orderId) || null;
   const active = run.productionStatus === "running" || run.productionStatus === "paused";
   const now = amgUseNow(active);
@@ -232,6 +233,7 @@ function RunDetailModal({ run, orders, entries, can, onClose }) {
   const t = amgRunTiming(run, now, order), u = t.unit;
   const list = (entries || []).filter(e => e.runId === run.id).sort((a, b) => String(b.enteredAt || "").localeCompare(String(a.enteredAt || "")));
   const sumQty = list.filter(e => !e.voided).reduce((s, e) => s + (Number(e.qty) || 0), 0);
+  const canFix = !!(can && can.correct) && !(order && order.status === "completed");
   return rkh(Modal, { title: `Lệnh ${run.machineId} · ${amgOrderLabelById(run.orderId)}`, onClose, width: 820 },
     rkh("div", { style: { display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 10 } }, rkh(Badge, { color: sm.color }, sm.label), rkh(Badge, { color: amgStageColor(run.stageKey) }, amgStageLabel(run.stageKey)),
       rkh("span", { style: { fontSize: FZ(13), color: COLORS.textDim } }, `${oi.customer || "—"} · ${oi.spec || "—"} · NL ${oi.materialCode || "—"}`),
@@ -250,18 +252,74 @@ function RunDetailModal({ run, orders, entries, can, onClose }) {
     pauseDlg && pauseDlg.kind === "edit" && rkh(PauseEditModal, { run, idx: pauseDlg.idx, onClose: () => setPauseDlg(null) }),
     pauseDlg && pauseDlg.kind === "cancel" && rkh(PauseCancelModal, { run, idx: pauseDlg.idx, onClose: () => setPauseDlg(null) }),
     rkh("div", { style: { marginTop: 12, fontSize: FZ(12), fontWeight: 800, color: COLORS.textDim, marginBottom: 4 } }, `LỊCH SỬ GHI SẢN LƯỢNG (${list.length} lượt · tổng ${fmtNum(sumQty)} ${u})`),
+    canFix && (Number(run.producedQuantity) || 0) > (Number(run.plannedQuantity) || 0) && (Number(run.plannedQuantity) || 0) > 0 && rkh("div", { style: { fontSize: FZ(13), color: COLORS.amber, marginBottom: 6 } }, `⚠ Lệnh đang vượt kế hoạch ${fmtNum(Math.round(((Number(run.producedQuantity) || 0) - (Number(run.plannedQuantity) || 0)) * 100) / 100)} ${u}. Nếu ghi nhầm, bấm "Sửa" ở lượt sai.`),
     list.length === 0 ? rkh("div", { style: { fontSize: FZ(13), color: COLORS.textFaint, padding: "6px 0" } }, "Chưa có lượt ghi sản lượng.") :
       rkh("div", { style: { overflowX: "auto" } }, rkh("table", { className: "mes-table", style: { minWidth: 620, fontSize: FZ(13) } },
-        rkh("thead", null, rkh("tr", null, ["Thời gian", "Người ghi", "Máy", "Công đoạn", "Sản lượng", "NG", "Ghi chú"].map(h => rkh("th", { key: h }, h)))),
+        rkh("thead", null, rkh("tr", null, ["Thời gian", "Người ghi", "Máy", "Công đoạn", "Sản lượng", "NG", "Ghi chú"].concat(canFix ? [""] : []).map(h => rkh("th", { key: h }, h)))),
         rkh("tbody", null, list.map(e => rkh("tr", { key: e.id, style: { opacity: e.voided ? 0.5 : 1, textDecoration: e.voided ? "line-through" : "none" } },
           rkh("td", null, amgFmtDateTime(e.enteredAt)), rkh("td", null, e.enteredBy || "—"), rkh("td", { className: "mes-mono" }, e.machineId), rkh("td", null, amgStageLabel(e.stageKey)),
-          rkh("td", { className: "mes-mono", style: { fontWeight: 700 } }, `${fmtNum(e.qty)} ${e.unit || u}`), rkh("td", { className: "mes-mono" }, Number(e.ng) > 0 ? fmtNum(e.ng) : "—"), rkh("td", null, e.note || "")))))),
+          rkh("td", { className: "mes-mono", style: { fontWeight: 700 } }, `${fmtNum(e.qty)} ${e.unit || u}`), rkh("td", { className: "mes-mono" }, Number(e.ng) > 0 ? fmtNum(e.ng) : "—"), rkh("td", null, e.note || ""), canFix && rkh("td", { style: { whiteSpace: "nowrap", textDecoration: "none" } }, e.voided ? rkh(Badge, { color: COLORS.textFaint }, "Đã hủy") : [
+            e.edits && e.edits.length > 0 && rkh(Badge, { key: "ed", color: COLORS.blue }, "Đã sửa"),
+            rkh(Button, { key: "e", size: "sm", variant: "ghost", onClick: () => setFixDlg({ entry: e }) }, "Sửa")])))))),
+    fixDlg && rkh(EntryFixModal, { entry: fixDlg.entry, run, unit: u, onClose: () => setFixDlg(null) }),
     rkh("div", { className: "mes-no-print", style: { marginTop: 12, display: "flex", justifyContent: "flex-end" } }, rkh(Button, { onClick: onClose }, "Đóng")));
+}
+
+
+/* ---------- v90: Sửa / xóa một lượt sản lượng ghi nhầm hoặc quá sản lượng (Admin · Quản đốc · Tổ trưởng) ----------
+   Một hộp thoại gọn: chọn Sửa số lượng / Xóa lượt, lý do chọn bằng một chạm, xem trước số sau khi sửa, nút "Giảm về đúng kế hoạch" khi lệnh vượt.
+   Dùng amgFlowCorrectEntry: MỘT giao dịch cập nhật lượt ghi + sản lượng lệnh + sản lượng công đoạn của đơn; lưu lịch sử sửa và lý do. */
+const AMG_FIX_REASONS = ["Nhập nhầm số", "Ghi trùng lượt", "Quá sản lượng", "Nhập nhầm máy/đơn"];
+function EntryFixModal({ entry, run, mode: mode0, unit, onClose, onDone }) {
+  const needWhy = amgIsLeader(amgTrustedUser(window.__AMG_USER)); // Tổ trưởng bắt buộc có lý do; Admin/Quản đốc không bắt buộc
+  const [mode, setMode] = useState(mode0 || "edit");
+  const [qty, setQty] = useState(String(entry.qty));
+  const [why, setWhy] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const isVoid = mode === "void", u = entry.unit || unit;
+  const oldQ = Number(entry.qty) || 0, nq = amgParseQty(qty);
+  const planned = Number(run && run.plannedQuantity) || 0, produced = Number(run && run.producedQuantity) || 0;
+  const over = planned > 0 ? Math.max(0, Math.round((produced - planned) * 100) / 100) : 0;
+  const newQ = isVoid ? 0 : (Number.isFinite(nq) ? nq : oldQ);
+  const after = Math.max(0, Math.round((produced - oldQ + newQ) * 100) / 100);
+  const afterOver = planned > 0 ? Math.max(0, Math.round((after - planned) * 100) / 100) : 0;
+  const fitQty = Math.round((oldQ - over) * 100) / 100; // số của lượt này nếu muốn lệnh vừa đúng kế hoạch
+  const valid = isVoid || (Number.isFinite(nq) && nq > 0 && nq !== oldQ);
+  const reasonOk = !needWhy || why.trim().length >= 3;
+  const fin = reasonOk && valid && !busy;
+  async function save() {
+    if (!fin) return; setBusy(true); setError("");
+    try {
+      await amgFlowCorrectEntry({ entryId: entry.id, newQty: nq, mode: isVoid ? "void" : "edit", reason: why.trim() });
+      if (onDone) onDone(isVoid ? `Đã xóa lượt ${fmtNum(oldQ)} ${u}` : `Đã sửa ${fmtNum(oldQ)} → ${fmtNum(nq)} ${u}`);
+      onClose();
+    } catch (e) { setError(e.message || String(e)); setBusy(false); }
+  }
+  const seg = (k, label) => rkh("button", { key: k, type: "button", onClick: () => { setMode(k); setError(""); }, "aria-pressed": mode === k, style: { flex: 1, padding: "8px 10px", borderRadius: 8, cursor: "pointer", fontWeight: 700, fontSize: FZ(13), fontFamily: "inherit", border: `1px solid ${mode === k ? (k === "void" ? COLORS.red : COLORS.blue) : COLORS.border}`, background: mode === k ? (k === "void" ? COLORS.red : COLORS.blue) + "18" : COLORS.bgPanel2, color: mode === k ? (k === "void" ? COLORS.red : COLORS.blue) : COLORS.textDim } }, label);
+  const stat = (label, val, color) => rkh("div", { style: { flex: 1, minWidth: 110, padding: "8px 10px", borderRadius: 8, background: COLORS.bgInset } }, rkh("div", { style: { fontSize: FZ(11), color: COLORS.textFaint, fontWeight: 700 } }, label), rkh("div", { className: "mes-mono", style: { fontSize: FZ(17), fontWeight: 800, color: color || COLORS.text } }, val));
+  return rkh(Modal, { title: "Sửa sản lượng đã ghi", onClose, width: 520 },
+    rkh("div", { style: { fontSize: FZ(13), color: COLORS.textDim, marginBottom: 10 } }, `${amgFmtDateTime(entry.enteredAt)} · máy ${entry.machineId} · ${amgStageLabel(entry.stageKey)} · ${entry.enteredBy || "—"}`),
+    rkh("div", { style: { display: "flex", gap: 8, marginBottom: 12 }, role: "group", "aria-label": "Cách sửa" }, seg("edit", "Sửa số lượng"), seg("void", "Xóa lượt này")),
+    over > 0 && rkh(AmgNotice, { tone: "warn" }, `Lệnh đang vượt kế hoạch ${fmtNum(over)} ${u} (đã chạy ${fmtNum(produced)} / ${fmtNum(planned)}).`),
+    isVoid ? rkh("div", { style: { fontSize: FZ(13), marginBottom: 10 } }, `Lượt ${fmtNum(oldQ)} ${u} sẽ bị xóa khỏi sản lượng của lệnh và của công đoạn. Bản ghi vẫn được giữ trong lịch sử để truy xuất.`) :
+      rkh(AmgFieldBox, { label: `Số lượng đúng của lượt này (${u})`, hint: `Đang ghi: ${fmtNum(oldQ)} ${u}` },
+        rkh("input", { className: "mes-input", autoFocus: true, inputMode: "decimal", value: qty, onChange: e => setQty(e.target.value), onKeyDown: e => { if (e.key === "Enter") save(); }, style: Object.assign({ fontSize: FZ(24), fontWeight: 800, fontFamily: FONT_MONO }, amgInputStyle) }),
+        over > 0 && fitQty > 0 && String(qty) !== String(fitQty) && rkh("div", { style: { marginTop: 6 } }, rkh(Button, { size: "sm", variant: "ghost", onClick: () => setQty(String(fitQty)) }, `Giảm về đúng kế hoạch (${fmtNum(fitQty)} ${u})`))),
+    rkh("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 } }, stat("Sản lượng lệnh sau khi sửa", `${fmtNum(after)} / ${fmtNum(planned)}`, afterOver > 0 ? COLORS.amber : COLORS.green), stat("Thay đổi", `${newQ - oldQ > 0 ? "+" : ""}${fmtNum(Math.round((newQ - oldQ) * 100) / 100)} ${u}`, newQ - oldQ < 0 ? COLORS.red : COLORS.text)),
+    afterOver > 0 && rkh("div", { style: { fontSize: FZ(12), color: COLORS.amber, marginBottom: 8 } }, `Sau khi sửa lệnh vẫn vượt kế hoạch ${fmtNum(afterOver)} ${u}.`),
+    rkh(AmgFieldBox, { label: needWhy ? "Lý do (bắt buộc)" : "Lý do (không bắt buộc)" },
+      rkh("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 } }, AMG_FIX_REASONS.map(r => rkh("button", { key: r, type: "button", onClick: () => setWhy(r), style: { padding: "5px 10px", borderRadius: 999, fontSize: FZ(12), cursor: "pointer", fontFamily: "inherit", border: `1px solid ${why === r ? COLORS.blue : COLORS.border}`, background: why === r ? `${COLORS.blue}22` : COLORS.bgPanel2, color: COLORS.text } }, r))),
+      rkh("input", { className: "mes-input", value: why, onChange: e => setWhy(e.target.value), placeholder: "Chọn nhanh ở trên hoặc nhập lý do", style: amgInputStyle })),
+    error && rkh(AmgNotice, { tone: "err" }, error),
+    rkh("div", { style: { display: "flex", gap: 10, justifyContent: "flex-end" } }, rkh(Button, { onClick: onClose }, "Đóng"),
+      rkh(Button, { variant: isVoid ? "danger" : "primary", disabled: !fin, onClick: save }, busy ? "Đang lưu…" : isVoid ? "Xóa lượt này" : "Lưu số lượng đúng")));
 }
 
 /* ---------- Ghi sản lượng ---------- */
 function OutputModal({ run, orders, machines, entries, onClose, onDone }) {
   const { askConfirm } = useDialog();
+  const [fixEntry, setFixEntry] = useState(null); // v90: ghi nhầm → sửa ngay tại đây
+  const canFixHere = amgFlowCan(window.__AMG_USER, "correct_output");
   const keyRef = useRef(amgNewKey("OUT"));
   const order = orders.find(o => o.id === run.orderId);
   const machine = machines.find(m => m.id === run.machineId);
@@ -302,7 +360,8 @@ function OutputModal({ run, orders, machines, entries, onClose, onDone }) {
         rkh("input", { className: "mes-input", inputMode: "decimal", value: ng, onChange: e => setNg(e.target.value), placeholder: "0", style: amgInputStyle }))),
     runRemain > 0 && rkh("div", { style: { marginBottom: 10 } }, rkh(Button, { size: "sm", variant: "ghost", onClick: () => setQty(String(runRemain)) }, `Điền phần còn lại của lệnh (${fmtNum(runRemain)})`)),
     rkh(AmgFieldBox, { label: "Ghi chú", wide: true }, rkh("input", { className: "mes-input", value: note, onChange: e => setNote(e.target.value), style: amgInputStyle })),
-    recent.length > 0 && rkh("div", { style: { fontSize: FZ(12), color: COLORS.textDim, marginBottom: 10, padding: "6px 8px", borderRadius: 8, background: COLORS.bgInset } }, rkh("b", null, "Các lượt ghi gần nhất:"), recent.map(e => rkh("div", { key: e.id, className: "mes-mono" }, `${amgFmtDateTime(e.enteredAt)} · ${fmtNum(e.qty)} ${e.unit || unit} · ${e.enteredBy || "—"}`))),
+    recent.length > 0 && rkh("div", { style: { fontSize: FZ(12), color: COLORS.textDim, marginBottom: 10, padding: "6px 8px", borderRadius: 8, background: COLORS.bgInset } }, rkh("b", null, "Các lượt ghi gần nhất:"), recent.map(e => rkh("div", { key: e.id, className: "mes-mono", style: { display: "flex", alignItems: "center", gap: 8 } }, rkh("span", { style: { flex: 1 } }, `${amgFmtDateTime(e.enteredAt)} · ${fmtNum(e.qty)} ${e.unit || unit} · ${e.enteredBy || "—"}`), canFixHere && rkh(Button, { size: "sm", variant: "ghost", onClick: () => setFixEntry(e) }, "Sửa")))),
+    fixEntry && rkh(EntryFixModal, { entry: fixEntry, run, unit, onClose: () => setFixEntry(null), onDone: m => onDone(m) }),
     v.errors.length > 0 && rkh(AmgNotice, { tone: "err" }, v.errors.join("\n")),
     v.warnings.length > 0 && rkh(AmgNotice, { tone: "warn" }, "⚠ " + v.warnings.join("\n⚠ ")),
     error && rkh(AmgNotice, { tone: "err" }, error),
