@@ -127,13 +127,13 @@ function AppInner() {
     return () => clearInterval(t);
   }, [data.ready, currentUser]); // eslint-disable-line
 
-  // Cập nhật từ xa vừa đổi phiên bản: khôi phục phiên đăng nhập (không bắt đăng nhập lại). Chỉ dùng phiếu trao tay ngắn hạn do core/ota.js tạo ngay trước khi tải lại.
+  // Cập nhật từ xa vừa đổi phiên bản: khôi phục phiên đăng nhập (không bắt đăng nhập lại) và LUÔN quay về tab Tổng quan. Chỉ dùng phiếu trao tay ngắn hạn do core/ota.js tạo ngay trước khi tải lại.
   useEffect(() => {
     if (!data.ready || currentUser) return;
     const h = window.AMG_OTA && window.AMG_OTA.takeHandoff ? window.AMG_OTA.takeHandoff() : null;
     if (!h) return;
     const u = (data.users || []).find(x => String(x.username || "").toLowerCase() === String(h.u || "").toLowerCase() && !x.disabled);
-    if (u) { const { pwHash, ...p } = u; setCurrentUser(p); if (h.tab) setActiveTab(h.tab); }
+    if (u) { const { pwHash, ...p } = u; setCurrentUser(p); window.__AMG_FOCUS = null; setActiveTab(amgDefaultTab(p)); } // v88: sau mỗi lần tự tải lại/cập nhật luôn về tab Tổng quan (không giữ tab cũ)
   }, [data.ready]); // eslint-disable-line
   // v61 — ĐĂNG NHẬP MỘT LẦN: khôi phục phiên đã lưu (mã phiên, không phải mật khẩu) ngay khi dữ liệu sẵn sàng; không có phiên hợp lệ mới hiện màn đăng nhập.
   const [restoring, setRestoring] = useState(true);

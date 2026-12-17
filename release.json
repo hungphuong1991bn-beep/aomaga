@@ -1,13 +1,14 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.94-77a24be",
-  "version": "1.1.94",
-  "build": 65,
-  "commit": "77a24be",
-  "builtAt": "2026-12-17T03:00:40.042Z",
+  "id": "1.1.95-974c71c",
+  "version": "1.1.95",
+  "build": 66,
+  "commit": "974c71c",
+  "builtAt": "2026-12-17T03:18:56.652Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Lõi hệ thống, Tài liệu, Khung ứng dụng và 2 mục khác (5 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng (7 tệp)",
     "Cập nhật Dữ liệu, Tài liệu, Kế hoạch sản xuất (4 tệp)",
     "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
@@ -18,8 +19,7 @@
     "Cập nhật Tài liệu, Điều hành sản xuất, Kế hoạch sản xuất và 1 mục khác (6 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 10 mục khác (35 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 5 mục khác (18 tệp)",
-    "Cập nhật Tài liệu (1 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)"
+    "Cập nhật Tài liệu (1 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -35,8 +35,8 @@
     },
     {
       "p": "core/autorefresh.js",
-      "h": "02c853093bc0bbe37abddb662038e8ce3c7af877d473b5501d4c4beee183a7ec",
-      "s": 8413
+      "h": "63dcb49aebd095738162ac84fdbeaf40677fd4ab7ef5c025a8457af35a4f02bd",
+      "s": 8431
     },
     {
       "p": "core/backup.js",
@@ -230,7 +230,7 @@
     },
     {
       "p": "index.html",
-      "h": "81a9748544164ddedeec52e918e583eb15e2f524b7572ae2d194f0be94e1f4ba",
+      "h": "62e66ba07ad68d9ba77f75099667dd323b3bb5d147db15026661a203549d73a2",
       "s": 37406
     },
     {
@@ -270,8 +270,8 @@
     },
     {
       "p": "modules/app/appinner.js",
-      "h": "7ac66ced5f35d19c3d2ca828200090d224d99022ddd5a1d9b7ee2c9ed6229c10",
-      "s": 45267
+      "h": "35bbd0096ae1f5fefa69fb070193260b995f613c51d27cb16fd6300aa6e7e38b",
+      "s": 45434
     },
     {
       "p": "modules/auth/login.js",
@@ -285,8 +285,8 @@
     },
     {
       "p": "modules/dashboard/overview.js",
-      "h": "906881e99ba8d609b99a2651e3febb4729e1aa34179c981c8aaa2ff6d2e40da7",
-      "s": 52880
+      "h": "0ad539f8bd61071312e624288591ad49a98ff593c34c4286a412490575909697",
+      "s": 50403
     },
     {
       "p": "modules/dashboard/roleoverview.js",
@@ -455,7 +455,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "aa3a2b2eb6fdc88389f4379ce1118799d5facced2e0613d5ae85ff486e18c8e9",
+      "h": "0c3b701a7235b18c0c6c5759749ba77887772d660c26052a9791773581d27980",
       "s": 5584
     },
     {
@@ -465,7 +465,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "6e8aa376663c5116bab3464f86185e57ecbd9430451601a59ffac98bd77cdf63",
+      "h": "223a3eb8de3ebf6e1e69e6d50bd1ba288c446684cee0c003fd36ed3f82e1ab29",
       "s": 507
     },
     {
@@ -475,7 +475,7 @@
     },
     {
       "p": "sw.js",
-      "h": "d5ecf7366e6bb221f702a6c09daf0c98e5e15c3ae7dea9fd3d64550e85ed9789",
+      "h": "9290097b4cb43134043beb1a1ec2247b3a455cbd09afd6a475c16afaf078a61c",
       "s": 8298
     },
     {
@@ -490,8 +490,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "9f61b1a88884144e603ae7a164070afc6a3d8f64f266d4558b5a83a5430b4849",
-      "s": 162984
+      "h": "b54df31b3e848ac3194074b7bc6c753b3a1a1d437b1bb28ef3e4254fd829a36d",
+      "s": 168431
     },
     {
       "p": "ui/grid.js",
@@ -560,8 +560,8 @@
     },
     {
       "p": "version.json",
-      "h": "464e51ac17ece4105644f562df5c4c89e28ebf77a5e15580bf649acde4e3d52d",
-      "s": 1634
+      "h": "d5a83e51ede9836916ca1f7d5dd6ee23c7b8b3c17135f027938317c7445821e7",
+      "s": 1691
     }
   ]
 }
