@@ -31,6 +31,7 @@ const amgRunIsLive = run => !!run && AMG_RUN_OPEN.indexOf(run.productionStatus) 
 function amgFlowCan(user, what) {
   user = amgTrustedUser(user); // v75: vai trò/phạm vi luôn lấy lại từ tài khoản thật, không tin đối tượng người dùng có thể bị sửa trong trình duyệt
   if (!user || user.__disabled || user.role === "none") return false;
+  if (what === "correct_output") return amgIsPower(user) || (amgIsLeader(user) && amgCan(user, "t", "dieuhanh")); // v88: sửa/hủy lượt sản lượng ghi nhầm — Admin, Quản đốc, Tổ trưởng
   if (what === "force_delete") return amgIsRoot(user);       // xóa đơn đang sản xuất / đã có lệnh & sản lượng: CHỈ Admin (không gồm Quản đốc)
   if (amgIsPower(user)) return true;                       // Admin, Quản đốc: toàn quyền
   if ((what === "cancel" || what === "relock") && amgIsLeader(user)) return false; // v75: Tổ trưởng không hủy lệnh / sửa khóa máy (thao tác quản trị dữ liệu)
@@ -837,14 +838,17 @@ async function amgFlowReopenOrderTx({ orderId, reason }) {
   });
 }
 
-/* ---------- Sửa / hủy lượt sản lượng của lệnh (được gọi từ Báo cáo & Chi tiết đơn) ---------- */
+/* ---------- Sửa / hủy lượt sản lượng của lệnh (Báo cáo, Chi tiết đơn, Chi tiết lệnh ở Kế hoạch SX — Admin/Quản đốc/Tổ trưởng) ---------- */
 async function amgFlowCorrectEntry({ entryId, newQty, mode, reason }) {
-  const u = window.__AMG_USER;
-  if (!amgIsPower(u)) throw new Error("Chỉ Admin hoặc Quản đốc được sửa/xóa lượt sản lượng");
+  const u = amgTrustedUser(window.__AMG_USER);
+  if (!amgFlowCan(u, "correct_output")) throw new Error("Bạn không có quyền sửa/hủy lượt sản lượng. Liên hệ Quản đốc hoặc Admin.");
+  const leader = amgIsLeader(u); // v88: Tổ trưởng phải ghi lý do để Quản đốc truy vết
+  if (leader && String(reason || "").trim().length < 3) throw new Error("Vui lòng ghi lý do sửa/hủy (VD: ghi nhầm số, nhập trùng)");
   return amgFlowTx(async ctx => {
     const entry = await ctx.get(AMG_FLOW_COLS.entries, entryId);
     if (!entry) throw new Error("Không tìm thấy lượt sản lượng " + entryId);
     if (entry.voided) return { duplicate: true };
+    if (leader) amgFlowScope(entry.stageKey, "sửa/hủy sản lượng");
     const order = await ctx.get(FS.orders, entry.orderId);
     const run = await ctx.get(AMG_FLOW_COLS.runs, entry.runId);
     if (!order) throw new Error("Không tìm thấy đơn hàng");
@@ -862,11 +866,11 @@ async function amgFlowCorrectEntry({ entryId, newQty, mode, reason }) {
     if (mode === "void") {
       ctx.set(AMG_FLOW_COLS.entries, entryId, { voided: true, voidedAt: amgNowIso(), voidedBy: amgWho(), voidReason: reason || "", edits }, true);
       ctx.del(FS.audit, entryId);
-      amgFlowAudit(ctx, "production_entry_delete", `Hủy lượt sản lượng ${entryId}: ${fmtNum(oldQ)} tại "${amgStageLabel(entry.stageKey)}" máy ${entry.machineId}`, entry.orderId, {});
+      amgFlowAudit(ctx, "production_entry_delete", `Hủy lượt sản lượng ${entryId}: ${fmtNum(oldQ)} tại "${amgStageLabel(entry.stageKey)}" máy ${entry.machineId}${reason ? " — " + reason : ""}`, entry.orderId, {});
     } else {
       ctx.set(AMG_FLOW_COLS.entries, entryId, { qty: nq, edits }, true);
       ctx.set(FS.audit, entryId, { qty: nq, detail: `Nhập ${fmtNum(nq)} cho công đoạn "${amgStageLabel(entry.stageKey)}" — máy ${entry.machineId} (đã chỉnh sửa)` }, true);
-      amgFlowAudit(ctx, "production_entry_edit", `Chỉnh lượt sản lượng ${entryId}: ${fmtNum(oldQ)} → ${fmtNum(nq)}`, entry.orderId, {});
+      amgFlowAudit(ctx, "production_entry_edit", `Chỉnh lượt sản lượng ${entryId}: ${fmtNum(oldQ)} → ${fmtNum(nq)}${reason ? " — " + reason : ""}`, entry.orderId, {});
     }
     return { stageDone: nd };
   });
