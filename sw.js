@@ -3,7 +3,7 @@
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.
    LƯU Ý PHÁT HÀNH: mỗi lần sửa mã phải đổi cả tên cache V bên dưới và ?v= trong index.html (script chuẩn bị bản phát hành đã làm sẵn). */
-const V = 'mes-1.1.96-ed2cc0c';
+const V = 'mes-1.1.99-e65b903';
 const NAV_TIMEOUT_MS = 3500;
 const CDN = []; // bản phát hành đã đóng gói sẵn thư viện trong vendor/ // v64: thư viện đã host cùng site trong vendor/ (xem APP)
 const APP = [
@@ -93,10 +93,10 @@ const APP = [
   './modules/records/trace.js',
   './modules/reports/reports.js',
   './modules/reports/reports_plus.js',
-  './native/native-bridge.js?v=1.1.96-ed2cc0c',
-  './native/ota-android.js?v=1.1.96-ed2cc0c',
-  './native/ota-config.js?v=1.1.96-ed2cc0c',
-  './native/ota-core.js?v=1.1.96-ed2cc0c',
+  './native/native-bridge.js?v=1.1.99-e65b903',
+  './native/ota-android.js?v=1.1.99-e65b903',
+  './native/ota-config.js?v=1.1.99-e65b903',
+  './native/ota-core.js?v=1.1.99-e65b903',
   './ui/components.js',
   './ui/dialog.js',
   './ui/globalstyle.js',
@@ -119,11 +119,30 @@ const APP = [
 const dropCaches = purgeAll => caches.keys().then(ks => Promise.all((purgeAll ? ks : ks.filter(k => k !== V)).map(k => caches.delete(k))));
 // v71: báo tiến trình tải THẬT (số tệp đã tải / tổng) cho các cửa sổ đang mở → thanh thông báo cập nhật hiển thị đúng % (không giả lập)
 const progressTo = (done, total) => self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then(cs => cs.forEach(c => c.postMessage({ type: 'SW_PROGRESS', done, total }))).catch(() => {});
+// v91: tải bản mới KHÔNG còn bắn cả trăm yêu cầu cùng lúc: chỉ POOL tệp song song, mỗi tệp có giới hạn thời gian FETCH_TIMEOUT_MS và tự thử lại TRIES lần
+// (trước đây một tệp bị mạng/proxy/diệt virus giữ lại làm cả đợt cài đặt đứng ở "n-1/tổng"). Tệp tải lỗi vẫn bị bỏ qua như cũ; core/forceupdate.js kiểm tra đủ tệp rồi mới áp dụng.
+const POOL = 6, FETCH_TIMEOUT_MS = 30000, TRIES = 3;
+const fetchOnce = u => {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null;
+  const t = ac ? setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS) : 0;
+  return fetch(new Request(u, { cache: 'no-cache' }), ac ? { signal: ac.signal } : undefined).finally(() => { if (t) clearTimeout(t); });
+};
+const addWithRetry = (c, u) => {
+  let n = 0;
+  const go = () => fetchOnce(u).then(r => { if (!r || !r.ok) throw new Error('HTTP ' + (r && r.status)); return c.put(u, r); })
+    .catch(() => (++n < TRIES) ? new Promise(res => setTimeout(res, 700 * n)).then(go) : null);
+  return go();
+};
 self.addEventListener('install', e => e.waitUntil(
   caches.open(V).then(c => {
-    const jobs = [...CDN.map(u => () => c.add(u)), ...APP.map(u => () => c.add(new Request(u, { cache: 'no-cache' })))];
-    let done = 0, last = 0;
-    return Promise.allSettled(jobs.map(j => j().catch(() => {}).then(() => { done++; const now = Date.now(); if (done === jobs.length || now - last > 250) { last = now; progressTo(done, jobs.length); } })));
+    const jobs = [...CDN, ...APP];
+    let done = 0, last = 0, i = 0;
+    const lane = () => { // mỗi "làn" lấy tệp kế tiếp khi xong tệp trước
+      if (i >= jobs.length) return Promise.resolve();
+      const u = jobs[i++];
+      return addWithRetry(c, u).catch(() => {}).then(() => { done++; const now = Date.now(); if (done === jobs.length || now - last > 250) { last = now; progressTo(done, jobs.length); } return lane(); });
+    };
+    return Promise.all(Array.from({ length: Math.min(POOL, jobs.length) }, lane));
   })
 ));
 self.addEventListener('message', e => {

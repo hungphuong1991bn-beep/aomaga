@@ -92,6 +92,7 @@ function amgCan(user, action, moduleKey) {
 /* v75 — Quy tắc GHI của Tổ trưởng: danh sách cho phép (mặc định TỪ CHỐI). Chỉ ghi được dữ liệu thuộc phạm vi tổ/công đoạn được giao.
    Dùng dữ liệu "sống" do ứng dụng cập nhật (window.__AMG_*_LIVE) để so sánh bản ghi trước/sau — không tin nội dung người dùng gửi lên. */
 const AMG_LEADER_ORDER_KEYS = ["stages", "finishedDone", "finishedShort", "openRunIds", "productionStartedAt", "stageComplete", "version", "updatedAt", "updatedBy"];
+const AMG_LEADER_ENTRY_FIX_KEYS = ["qty", "edits", "voided", "voidedAt", "voidedBy", "voidReason"]; // v88: các trường Tổ trưởng được đổi khi sửa/hủy lượt sản lượng
 const AMG_LEADER_MACHINE_KEYS = ["activeRunId", "openRunIds", "lastRunId", "version", "updatedAt", "updatedBy"];
 function amgLiveFind(listName, id) {
   const l = window[listName];
@@ -104,6 +105,7 @@ function amgCheckLeaderWrite(user, col, op, docId, data, prev) {
   const keys = data && typeof data === "object" ? Object.keys(data) : [];
   switch (col) {
     case "auditLog":
+      if (op === "delete" && String(docId || "").indexOf("ENT-") === 0) return { ok: true }; // v88: hủy lượt sản lượng → gỡ dòng nhật ký sản lượng tương ứng (cùng id ENT-…)
       return op === "set" || op === "add" ? { ok: true } : deny("không được sửa/xóa nhật ký");
     case "sessions":
     case "meta":
@@ -138,7 +140,12 @@ function amgCheckLeaderWrite(user, col, op, docId, data, prev) {
     case "productionEntries": {
       if (op === "delete") return deny("không được xóa lượt sản lượng");
       const cur = amgLiveFind("__AMG_ENTRIES_LIVE", docId);
-      if (cur) return deny("không được sửa lượt sản lượng đã ghi (chỉ Admin/Quản đốc)");
+      if (cur) {
+        // v88: Tổ trưởng được SỬA SỐ LƯỢNG hoặc HỦY lượt đã ghi nhầm/quá sản lượng — chỉ các trường sửa/hủy, không đổi đơn/máy/công đoạn/người ghi; lượt đã hủy thì khóa.
+        if (cur.voided) return deny("lượt sản lượng này đã bị hủy");
+        const bad = Object.keys(data || {}).filter(k => AMG_LEADER_ENTRY_FIX_KEYS.indexOf(k) < 0);
+        return bad.length ? deny("chỉ được sửa số lượng hoặc hủy lượt sản lượng (" + bad.join(", ") + ")") : { ok: true };
+      }
       const sk = data && data.stageKey;
       return sk && !(data && data.voided) ? { ok: true } : deny(sk ? "không được ghi lượt đã hủy" : "thiếu công đoạn");
     }

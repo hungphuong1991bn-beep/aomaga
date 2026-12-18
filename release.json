@@ -1,13 +1,16 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.96-ed2cc0c",
-  "version": "1.1.96",
-  "build": 67,
-  "commit": "ed2cc0c",
-  "builtAt": "2026-12-17T04:14:05.249Z",
+  "id": "1.1.99-e65b903",
+  "version": "1.1.99",
+  "build": 70,
+  "commit": "e65b903",
+  "builtAt": "2026-12-18T01:02:11.951Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Lõi hệ thống, Dữ liệu, Kế hoạch sản xuất (3 tệp)",
+    "Cập nhật Tài liệu (1 tệp)",
+    "Cập nhật Tài liệu, Cấu hình ứng dụng (3 tệp)",
     "Cập nhật Kế hoạch sản xuất (1 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Khung ứng dụng và 2 mục khác (5 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng (7 tệp)",
@@ -16,10 +19,7 @@
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Tổng quan và 3 mục khác (13 tệp)",
     "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 8 mục khác (21 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 4 mục khác (19 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng, Quản trị hệ thống và 1 mục khác (9 tệp)",
-    "Cập nhật Tài liệu, Điều hành sản xuất, Kế hoạch sản xuất và 1 mục khác (6 tệp)",
-    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 10 mục khác (35 tệp)",
-    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 5 mục khác (18 tệp)"
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Quản trị hệ thống và 1 mục khác (9 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -85,8 +85,8 @@
     },
     {
       "p": "core/policy.js",
-      "h": "26d54399b82654f19f74c923755fb1b3a5ada055e59fea1e42abbea97ac584c6",
-      "s": 15998
+      "h": "94ae985a9447721547d1b90f57ce92cd25ccdaf9f68a67d2b23c0d47558a692a",
+      "s": 16877
     },
     {
       "p": "core/runtime.js",
@@ -130,8 +130,8 @@
     },
     {
       "p": "data/flowdata.js",
-      "h": "72e6f9b552c02eef931854f4d3794cdbd27fb1ee2e0cfbcbb81053574ce8e586",
-      "s": 84583
+      "h": "0b58822e0f2ad0fd07d910910f73e0ea160f3a772b777651d5168fb5048b59f1",
+      "s": 85300
     },
     {
       "p": "data/handoverdata.js",
@@ -230,7 +230,7 @@
     },
     {
       "p": "index.html",
-      "h": "f0b120a437174e79af602619483f95bf7b311af5ac040cd63cee2141754a8c6f",
+      "h": "d60f86c10706e6d723fc232b97e713aa6a5bc4dff2825d9d3242108e6fab28bc",
       "s": 37406
     },
     {
@@ -390,8 +390,8 @@
     },
     {
       "p": "modules/plan/plan.js",
-      "h": "5bbb28f7465189199bf984d94c8331f76ea702cfe3deae8bcd262c2e46b44f67",
-      "s": 61260
+      "h": "a32e7ad2b341c8e15925b7fafa6237fbc6011947db76c63503f83cfd72ee5f12",
+      "s": 61312
     },
     {
       "p": "modules/plan/plan_modals.js",
@@ -455,7 +455,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "4940bfa8b0c5dd19ac277ae5ff453b79130173d465b7ab2688092c53d14613c0",
+      "h": "c9163c3024f5a1560a0fc52c8f367a21bac0c690ecb124b09fe7653e55557adc",
       "s": 5584
     },
     {
@@ -465,7 +465,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "dd94f6b1fcbb300feaa437845157103b301b26cc8d44d9417eed309383770a5a",
+      "h": "16d62597b90bd7baf840d3bf343f8ba6ca134dfd7faa46c2cc77887e3bacf3a5",
       "s": 507
     },
     {
@@ -475,8 +475,8 @@
     },
     {
       "p": "sw.js",
-      "h": "b64dfd1183c659f565810d82321a4b1b9d8d263b2577f0bc0ac56a2a47312083",
-      "s": 8298
+      "h": "dfc8028871eb83f1eca1e0f8bdd7358fe6612f2a3a769d10cd42591a0ce121fd",
+      "s": 9577
     },
     {
       "p": "ui/components.js",
@@ -560,8 +560,8 @@
     },
     {
       "p": "version.json",
-      "h": "39ed3f9adeb38fa190e1be71977f5377bc8c5f4eb3bee59f73b473ad93bb7466",
-      "s": 1654
+      "h": "dc7fb778c7c02239c32153861f3121517c082cd7f47f2a4f6226114414f46165",
+      "s": 1530
     }
   ]
 }

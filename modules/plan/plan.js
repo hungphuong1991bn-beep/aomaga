@@ -419,7 +419,7 @@ function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff,
   });
   const [toast, setToast] = useState(null);
   const busyComplete = React.useRef({});
-  const can = { plan: amgFlowCan(currentUser, "plan"), output: amgFlowCan(currentUser, "output"), manager: amgFlowCan(currentUser, "manager"), editMachines: canEdit };
+  const can = { plan: amgFlowCan(currentUser, "plan"), output: amgFlowCan(currentUser, "output"), manager: amgFlowCan(currentUser, "manager"), correct: amgFlowCan(currentUser, "correct_output"), editMachines: canEdit };
   const toastTimer = React.useRef(null);
   const notify = (msg, tone, openOrderId) => { if (toastTimer.current) clearTimeout(toastTimer.current); setToast({ msg, tone: tone || "ok", openOrderId: openOrderId || null }); toastTimer.current = setTimeout(() => { toastTimer.current = null; setToast(null); }, openOrderId ? 12000 : 6500); };
   // HOÀN THÀNH ĐƠN MỘT BƯỚC: kiểm tra điều kiện → hoàn thành ngay (không hộp xác nhận lần hai). Chỉ khi thiếu số lượng mới mở hộp nhập lý do (bắt buộc theo quy định).
