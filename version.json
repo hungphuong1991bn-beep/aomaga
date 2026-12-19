@@ -1,19 +1,20 @@
 {
   "schema": 2,
   "name": "AOMAGA MES",
-  "version": "1.1.99",
-  "buildId": "1.1.99-e65b903",
-  "id": "1.1.99-e65b903",
-  "build": 70,
-  "commit": "e65b903",
-  "builtAt": "2026-12-18T01:02:11.951Z",
-  "releaseDate": "2026-12-18T01:02:11.951Z",
+  "version": "1.1.100",
+  "buildId": "1.1.100-1f1fed0",
+  "id": "1.1.100-1f1fed0",
+  "build": 71,
+  "commit": "1f1fed0",
+  "builtAt": "2026-12-19T12:34:08.484Z",
+  "releaseDate": "2026-12-19T12:34:08.484Z",
   "releaseType": "mandatory",
   "mandatory": true,
   "title": "Đã có phiên bản mới!",
   "message": "Hệ thống vừa phát hành phiên bản mới. Vui lòng cập nhật để tiếp tục sử dụng AOMAGA MES.",
   "releaseNotes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 3 mục khác (14 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Kế hoạch sản xuất (3 tệp)",
     "Cập nhật Tài liệu (1 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng (3 tệp)",
@@ -23,11 +24,10 @@
     "Cập nhật Dữ liệu, Tài liệu, Kế hoạch sản xuất (4 tệp)",
     "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Tổng quan và 3 mục khác (13 tệp)",
-    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 8 mục khác (21 tệp)",
-    "Cập nhật Lõi hệ thống, Dữ liệu, Tài liệu và 4 mục khác (19 tệp)"
+    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 8 mục khác (21 tệp)"
   ],
   "minimumVersion": "",
-  "seq": 1797555800,
-  "publishedAt": "2026-12-18T01:03:20.943Z",
+  "seq": 1797683729,
+  "publishedAt": "2026-12-19T12:35:29.213Z",
   "reason": "deploy"
 }

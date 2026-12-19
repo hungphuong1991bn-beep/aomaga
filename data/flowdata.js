@@ -590,14 +590,17 @@ async function amgFlowFinishRun(p) {
       if (!(run.pauses[i] && run.pauses[i].resumedAt)) await amgDtLedgerWrite(ctx, Object.assign({}, run, { pauses }), order, i, "close", amgDtPauseView(run.pauses[i]), amgDtPauseView(pauses[i]), { note: "Đóng khi kết thúc lệnh" });
     }
     const tm = amgRunTiming(Object.assign({}, run, { pauses, endedAt: now, productionStatus: "completed" }), Date.parse(now), order);
+    // v92: KẾT THÚC LƯỢT CHẠY ≠ HOÀN THÀNH CÔNG ĐOẠN. Ghi rõ lượt này kết thúc sớm hay không (kế hoạch gốc plannedQuantity KHÔNG bị sửa; sản lượng đã chạy giữ nguyên).
+    const planAtClose = Number(run.plannedQuantity) || 0, prodAtClose = Number(run.producedQuantity) || 0;
     const patch = {
+      endedEarly: !p.completeStage && prodAtClose < planAtClose, plannedAtClose: planAtClose, producedAtClose: prodAtClose, stageCompletedAtClose: !!p.completeStage,
       productionStatus: "completed", endedAt: now, endedBy: who, closeNote: p.note || "", version: (run.version || 0) + 1, pauses,
       finalTiming: { elapsedMs: tm.elapsedMs, pausedMs: tm.pausedMs, netMs: tm.netMs, ratePerHour: tm.ratePerHour },
       snapshot: order ? { customer: order.customer || "", spec: order.spec || "", materialCode: order.materialCode || "", orderQuantity: order.quantity ?? null, unit: amgOrderUnit(order), stageDoneAtClose: amgStageDone(order, run.stageKey) } : (run.snapshot || {})
     };
     ctx.set(AMG_FLOW_COLS.runs, run.id, patch, true);
     if (machine) amgMachineRelease(ctx, machine, run.id, machine.activeRunId === run.id || (machine.openRunIds || []).indexOf(run.id) > -1 ? { lastRunId: run.id } : null);
-    let stageCompleted = false, readyToComplete = false;
+    let stageCompleted = false, readyToComplete = false, stageRemain = null;
     if (order) {
       const orderPatch = { openRunIds: (order.openRunIds || []).filter(id => id !== run.id) };
       let probe = order;
@@ -611,10 +614,34 @@ async function amgFlowFinishRun(p) {
       }
       const rd = amgOrderReadiness(probe);
       readyToComplete = order.status !== "completed" && amgIsFlowOrder(order) && rd.allStages && otherLive.length === 0;
+      const q2 = amgStageQty(order), d2 = amgStageDone(order, run.stageKey);
+      stageRemain = q2 === null ? null : Math.max(0, Math.round((q2 - d2) * 100) / 100);
       ctx.set(FS.orders, order.id, amgFlowBump(order, orderPatch), true);
     }
-    amgFlowAudit(ctx, "run_finish", `Kết thúc lệnh ${run.id} (máy ${run.machineId}, ${amgStageLabel(run.stageKey)}, đã chạy ${fmtNum(run.producedQuantity || 0)} ${run.unit || "kg"})${stageCompleted ? " — hoàn thành công đoạn" : ""}${readyToComplete ? " — đơn đủ điều kiện, chờ xác nhận hoàn thành" : ""}`, run.orderId, { machineId: run.machineId, stageKey: run.stageKey, runId: run.id, fromStatus: run.productionStatus, toStatus: "completed" });
-    return { run: Object.assign({}, run, patch), stageCompleted, readyToComplete, orderCompleted: false };
+    const resumable = !!order && !stageCompleted && order.status !== "completed" && amgIsFlowOrder(order);
+    amgFlowAudit(ctx, "run_finish", `${stageCompleted ? "Kết thúc lệnh" : "Kết thúc lượt chạy"} ${run.id} (máy ${run.machineId}, ${amgStageLabel(run.stageKey)}, đã chạy ${fmtNum(run.producedQuantity || 0)} ${run.unit || "kg"})${stageCompleted ? " — hoàn thành công đoạn" : resumable ? ` — công đoạn CHƯA hoàn thành${stageRemain === null ? "" : ", còn " + fmtNum(stageRemain) + " " + (run.unit || "kg")}, có thể phân máy tiếp` : ""}${readyToComplete ? " — đơn đủ điều kiện, chờ xác nhận hoàn thành" : ""}`, run.orderId, { machineId: run.machineId, stageKey: run.stageKey, runId: run.id, fromStatus: run.productionStatus, toStatus: "completed" });
+    return { run: Object.assign({}, run, patch), stageCompleted, readyToComplete, orderCompleted: false, resumable, stageRemain };
+  });
+}
+/* ---------- v92: MỞ LẠI CÔNG ĐOẠN (đã bị xác nhận hoàn thành thiếu số lượng) ----------
+   Dùng cho đơn đã lỡ bị đóng công đoạn (stageComplete[key]) khi thực tế còn sản lượng cần chạy. CHỈ Admin/Quản đốc (quyền "manager"), BẮT BUỘC lý do.
+   Chỉ gỡ cờ hoàn thành của ĐÚNG công đoạn đó; không xóa lệnh, sản lượng, lịch sử. Bản ghi cờ cũ được lưu vào order.stageReopenHistory (nhật ký + audit).
+   Không mở lại được nếu đơn đã hoàn thành (phải dùng Mở lại đơn). Bấm nhiều lần / hai thiết bị: lần sau thấy công đoạn đã mở → trả duplicate, không ghi thêm. */
+async function amgFlowReopenStage({ orderId, stageKey, reason }) {
+  amgFlowRequire("manager", "mở lại công đoạn");
+  const why = String(reason || "").trim();
+  if (why.length < 5) throw new Error("Bắt buộc ghi lý do mở lại công đoạn (tối thiểu 5 ký tự)");
+  return amgFlowTx(async ctx => {
+    const order = await ctx.get(FS.orders, orderId);
+    if (!order) throw new Error("Không tìm thấy đơn hàng");
+    if (order.status === "completed") throw new Error("Đơn đã hoàn thành — hãy dùng Mở lại đơn ở tab Đơn hàng hoàn thành");
+    if (!order.stageComplete || !order.stageComplete[stageKey]) return { duplicate: true, order };
+    const prev = order.stageComplete[stageKey];
+    const sc = Object.assign({}, order.stageComplete); delete sc[stageKey];
+    const hist = (order.stageReopenHistory || []).concat([{ at: amgNowIso(), by: amgWho(), stageKey, reason: why, previous: prev }]).slice(-50);
+    ctx.set(FS.orders, order.id, amgFlowBump(order, { stageComplete: sc, stageReopenHistory: hist }), true);
+    amgFlowAudit(ctx, "stage_reopen", `Mở lại công đoạn ${amgStageLabel(stageKey)} của đơn ${order.customer || ""} / ${order.spec || ""} (đã chạy ${fmtNum(amgStageDone(order, stageKey))}). Lý do: ${why}`, order.id, { stageKey, reason: why });
+    return { order: Object.assign({}, order, { stageComplete: sc }), duplicate: false };
   });
 }
 async function amgFlowCancelRun(runId, reason) {

@@ -78,7 +78,11 @@ function MultiAssignModal({ order, stageKey, orders, machines, runs, staff, onCl
   const fixedRuns = groupRuns.filter(r => r.productionStatus === "completed");
   const mode = groupRuns.length ? "edit" : "create";
   const sig = useMemo(() => amgGroupSignature(groupRuns), [groupRuns]);
-  const defTotal = mode === "edit" ? amgGroupTotal(groupRuns) : (info.remain === null ? 0 : Math.max(0, amgMmR2(info.remain - info.plannedOpen)));
+  // v92: CHẠY TIẾP — mọi lượt trước đã kết thúc (không còn máy mở), công đoạn chưa hoàn thành. Phần đã chạy được CHỐT cố định (đúng số kg thực tế, không phải kế hoạch cũ),
+  // tổng đề xuất = đã chạy + còn lại → máy mới nhận đúng phần còn lại; sản lượng các lượt được cộng dồn.
+  const resumeMode = mode === "edit" && liveRuns.length === 0 && !!info.resumable;
+  const fixedCommitted = amgMmR2(fixedRuns.reduce((s, r) => s + amgRunCommittedQty(r), 0));
+  const defTotal = resumeMode ? amgMmR2(fixedCommitted + (info.remain === null ? 0 : Math.max(0, info.remain))) : mode === "edit" ? amgGroupTotal(groupRuns) : (info.remain === null ? 0 : Math.max(0, amgMmR2(info.remain - info.plannedOpen)));
   const [sel, setSel] = useState([]);                   // mã máy MỚI được chọn thêm
   const [removed, setRemoved] = useState([]);           // runId máy bỏ (chỉ chế độ edit)
   const [ops, setOps] = useState({});                   // người vận hành riêng từng máy mới
@@ -133,9 +137,9 @@ function MultiAssignModal({ order, stageKey, orders, machines, runs, staff, onCl
     } catch (e) { setError(e.message || String(e)); setBusy(false); }
   }
   const stageColor = amgStageColor(stageKey);
-  const fixedC = plan.ok ? plan.fixedCents : fixedRuns.reduce((s, r) => s + amgCents(r.plannedQuantity), 0);
+  const fixedC = plan.ok ? plan.fixedCents : fixedRuns.reduce((s, r) => s + amgCents(amgRunCommittedQty(r)), 0);
   const hasChange = r => mode === "edit" && !r.isNew && amgCents(r.before) !== r.cents;
-  return rkh(Modal, { title: `${mode === "edit" ? "Thêm máy / đổi tổng" : "Phân nhiều máy"} · ${amgStageLabel(stageKey)} · ${amgOrderLabel(order)}`, onClose, width: 900 },
+  return rkh(Modal, { title: `${resumeMode ? "Phân máy tiếp (chạy tiếp)" : mode === "edit" ? "Thêm máy / đổi tổng" : "Phân nhiều máy"} · ${amgStageLabel(stageKey)} · ${amgOrderLabel(order)}`, onClose, width: 900 },
     rkh("div", { className: "mm-wrap" },
       amgSummaryRows(order, [["Quy trình", amgOrderRoute(order).map(amgStageLabel).join(" → ")], ["Ngày giao", order.deliveryDate ? amgFmtDate(order.deliveryDate) : "—"]]),
       rkh("div", { className: "mm-kpis", "data-testid": "mm-split-kpis" },
@@ -143,11 +147,12 @@ function MultiAssignModal({ order, stageKey, orders, machines, runs, staff, onCl
         MmKpi({ label: "Số máy được chọn", value: String(nMachines), sub: fixedRuns.length ? `+ ${fixedRuns.length} máy đã hoàn thành (cố định)` : "", color: COLORS.violet }),
         MmKpi({ label: "Mỗi máy", value: plan.ok ? (rowsOf[0].cents === rowsOf[rowsOf.length - 1].cents ? `${amgFmtQty2(rowsOf[0].qty)} ${unit}` : `${amgFmtQty2(rowsOf[0].qty)} / ${amgFmtQty2(rowsOf[rowsOf.length - 1].qty)}`) : "—", sub: plan.ok ? (rowsOf[0].cents === rowsOf[rowsOf.length - 1].cents ? "chia đều" : amgSplitDescribe(rowsOf)) : "", color: COLORS.green }),
         MmKpi({ label: "Tổng đã phân bổ", value: plan.ok ? `${amgFmtQty2(sumQty)} ${unit}` : "—", sub: plan.ok ? "luôn khớp tổng nhập" : "", color: COLORS.textDim })),
+      resumeMode && rkh(AmgNotice, { tone: "info" }, `${amgResumeLabel(info, unit)}. ${fixedRuns.length} lượt trước đã chạy ${amgFmtQty2(fixedCommitted)} ${unit} (cố định, cộng dồn). Chọn máy còn trống (kể cả máy vừa kết thúc) — phần còn lại ${info.remain === null ? "" : amgFmtQty2(Math.max(0, info.remain)) + " " + unit + " "}sẽ chia cho các máy được chọn.`),
       rkh(AmgNotice, { tone: "info" }, "Chỉ nhập TỔNG sản lượng của mã hàng. Hệ thống tự chia đều cho các máy đã chọn và tự tính lại khi thêm/bỏ máy hoặc sửa tổng. Mỗi máy vẫn là một lệnh riêng (ID riêng). Sản lượng từng máy chỉ để xem."),
       rkh(AmgFieldBox, { label: `Tổng sản lượng cần phân (${unit})`, hint: totalChk.ok ? `Hiểu là ${amgFmtQty2(totalChk.total)} ${unit}. Tối đa 2 chữ số thập phân.` : "VD 3850 hoặc 3.850 hoặc 3850,25" },
         rkh("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
           rkh("input", { className: "mes-input mm-in", style: { flex: "1 1 200px", maxWidth: 320, fontSize: FZ(18), fontWeight: 800 }, "data-testid": "mm-total", inputMode: "decimal", value: total, onChange: e => setTotal(e.target.value), placeholder: "VD 3850" }),
-          defTotal > 0 && String(defTotal).replace(".", ",") !== total && rkh(Button, { size: "sm", variant: "ghost", onClick: () => setTotal(String(defTotal).replace(".", ",")) }, mode === "edit" ? `Dùng tổng hiện tại (${amgFmtQty2(defTotal)})` : `Dùng phần còn lại (${amgFmtQty2(defTotal)})`))),
+          defTotal > 0 && String(defTotal).replace(".", ",") !== total && rkh(Button, { size: "sm", variant: "ghost", onClick: () => setTotal(String(defTotal).replace(".", ",")) }, resumeMode ? `Dùng tổng đề xuất: đã chạy + còn lại (${amgFmtQty2(defTotal)})` : mode === "edit" ? `Dùng tổng hiện tại (${amgFmtQty2(defTotal)})` : `Dùng phần còn lại (${amgFmtQty2(defTotal)})`))),
       rkh(AmgFieldBox, { label: `Chọn máy — nhóm ${amgStageLabel(stageKey)} (${stageMachines.length} máy) · đang chọn ${nMachines}`, hint: "Bấm để chọn/bỏ chọn — hệ thống tự chia lại ngay. Máy hỏng, bảo trì hoặc đang giữ lệnh khác bị khóa; máy đã có sản lượng không bỏ được." },
         rkh("div", { style: { display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" } }, rkh(Button, { size: "sm", onClick: selectAllFree }, "Chọn mọi máy đang trống"), rkh(Button, { size: "sm", variant: "ghost", onClick: clearAll }, "Bỏ chọn hết")),
         rkh("div", { style: { maxHeight: 240, overflowY: "auto", padding: 10, border: `1px solid ${COLORS.border}`, borderRadius: 10, background: COLORS.bgInset } },
@@ -173,9 +178,9 @@ function MultiAssignModal({ order, stageKey, orders, machines, runs, staff, onCl
               rkh("div", { className: "mm-c" }, r.isNew ? rkh(Button, { size: "sm", variant: "ghost", title: "Bỏ máy này", onClick: () => toggleNew(r.machineId) }, "✕") : own && canCancel && !(Number(own.producedQuantity) > 0) ? rkh(Button, { size: "sm", variant: "ghost", title: "Bỏ máy này khỏi nhóm", onClick: () => toggleOwn(own) }, "✕") : null)); }),
           fixedRuns.map(r => rkh("div", { key: r.id, className: "mm-row", "data-fixed": r.machineId, style: { "--mm-c": COLORS.textFaint, opacity: .8 } },
             rkh("div", { className: "mm-c mes-mono", "data-l": "Máy", style: { fontWeight: 800 } }, r.machineId),
-            mode === "edit" && rkh("div", { className: "mm-c mm-num mes-mono", "data-l": "Hiện tại", style: { color: COLORS.textDim } }, amgFmtQty2(r.plannedQuantity)),
-            rkh("div", { className: "mm-c mm-num mes-mono mm-ro", "data-l": `Phân bổ (${unit})` }, `${amgFmtQty2(r.plannedQuantity)} ${unit}`),
-            rkh("div", { className: "mm-c", "data-l": "Ghi chú" }, "Đã hoàn thành — cố định"), rkh("div", { className: "mm-c" }, ""))),
+            mode === "edit" && rkh("div", { className: "mm-c mm-num mes-mono", "data-l": "Hiện tại", style: { color: COLORS.textDim } }, amgFmtQty2(amgRunCommittedQty(r))),
+            rkh("div", { className: "mm-c mm-num mes-mono mm-ro", "data-l": `Phân bổ (${unit})` }, `${amgFmtQty2(amgRunCommittedQty(r))} ${unit}`),
+            rkh("div", { className: "mm-c", "data-l": "Ghi chú" }, amgCents(amgRunCommittedQty(r)) < amgCents(r.plannedQuantity) ? `Đã kết thúc lượt chạy — đã chạy ${amgFmtQty2(amgRunCommittedQty(r))}/${amgFmtQty2(r.plannedQuantity)} (cố định)` : "Đã hoàn thành — cố định"), rkh("div", { className: "mm-c" }, ""))),
           rkh("div", { className: "mm-row", style: { fontWeight: 800 } }, rkh("div", { className: "mm-c" }, `Tổng ${nMachines + fixedRuns.length} máy`), mode === "edit" && rkh("div", { className: "mm-c mm-num mes-mono", "data-l": "Hiện tại" }, `${amgFmtQty2(amgGroupTotal(groupRuns))} ${unit}`), rkh("div", { className: "mm-c mm-num mes-mono", "data-testid": "mm-sum", "data-l": "Tổng phân bổ" }, `${amgFmtQty2(sumQty)} ${unit}`), rkh("div", { className: "mm-c" }, ""), rkh("div", { className: "mm-c" }, ""))),
         rkh("datalist", { id: "amg-operators-mm" }, amgOperatorOptions(staff, stageKey).map(n => rkh("option", { key: n, value: n })))),
       (mode === "create" || sel.length > 0) && rkh("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: "0 12px" } },
@@ -259,7 +264,7 @@ function MmRunRow({ run, order, can, act, openModal, machines }) {
       v.errors.length > 0 && rkh("div", { style: { color: COLORS.red, fontSize: FZ(12), marginTop: 3 } }, v.errors.join("; ")),
       v.warnings.length > 0 && rkh("div", { className: "mm-over", style: { fontSize: FZ(12), marginTop: 3 } }, "⚠ " + v.warnings.join(" ")),
       err && rkh("div", { style: { color: COLORS.red, fontSize: FZ(12), marginTop: 3 } }, err)) :
-      rkh("span", { style: { fontSize: FZ(12), color: COLORS.textFaint } }, open ? (run.productionStatus === "assigned" ? "Bấm Bắt đầu để ghi sản lượng" : "Đang tạm dừng") : "Lệnh đã kết thúc")),
+      rkh("span", { style: { fontSize: FZ(12), color: COLORS.textFaint } }, open ? (run.productionStatus === "assigned" ? "Bấm Bắt đầu để ghi sản lượng" : "Đang tạm dừng") : (run.endedEarly ? `Đã kết thúc lượt chạy sớm: chạy ${amgFmtQty2(produced)}/${amgFmtQty2(planned)} ${unit} — phần còn lại đã được giải phóng` : "Lượt chạy đã kết thúc"))),
     rkh("div", { className: "mm-c mm-full mm-act" },
       open && can.plan && run.productionStatus === "assigned" && rkh(Button, { size: "sm", variant: "primary", onClick: () => openModal({ kind: "start", runId: run.id }) }, "Bắt đầu"),
       open && can.plan && run.productionStatus === "running" && rkh(Button, { size: "sm", onClick: () => openModal({ kind: "pause", runId: run.id }) }, "Tạm dừng"),
@@ -280,7 +285,7 @@ function StageMachinesModal({ order, stageKey, runs, machines, can, act, openMod
       rkh(MmSummaryStrip, { sum, unit }),
       sum.over > 0 && rkh(AmgNotice, { tone: "warn" }, `⚠ Sản lượng thực tế (${amgFmtQty2(sum.actual)} ${unit}) vượt sản lượng đặt hàng (${amgFmtQty2(sum.ordered)} ${unit}) ${amgFmtQty2(sum.over)} ${unit}. Hệ thống vẫn lưu đúng số thực tế; việc xác nhận hoàn thành/xuất kho vẫn theo quy trình hiện tại.`),
       sum.unlinked > 0.005 && rkh(AmgNotice, { tone: "info" }, `Có ${amgFmtQty2(sum.unlinked)} ${unit} được ghi trực tiếp vào đơn (không qua lệnh máy) — tính trong "Thực tế" của công đoạn nhưng không thuộc máy nào ở bảng dưới.`),
-      can.plan && rkh("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } }, rkh(Button, { variant: "primary", "data-testid": "mm-add-machines", onClick: () => openModal({ kind: "assign-multi", orderId: order.id, stageKey }) }, "+ Thêm máy / đổi tổng sản lượng")),
+      can.plan && rkh("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" } }, rkh(Button, { variant: "primary", "data-testid": "mm-add-machines", onClick: () => openModal({ kind: "assign-multi", orderId: order.id, stageKey }) }, sum.runs.length > 0 && !sum.runs.some(amgIsOpenRun) && !(order.stageComplete && order.stageComplete[stageKey]) ? "Phân máy tiếp (chạy tiếp phần còn lại)" : "+ Thêm máy / đổi tổng sản lượng")),
       list.some(r => r.splitMode === AMG_SPLIT_MODE_EVEN && r.productionStatus !== "cancelled") && rkh(AmgNotice, { tone: "info" }, `Sản lượng phân công từng máy do hệ thống tự chia đều theo tổng ${amgFmtQty2(sum.assigned)} ${unit} (chỉ đọc). Thêm/bỏ máy hoặc đổi tổng bằng nút “Thêm máy / đổi tổng sản lượng”; bỏ một máy chưa sản xuất thì phần của máy đó tự chia lại cho các máy còn lại.`),
       list.length === 0 ? rkh(EmptyState, { title: "Chưa có máy nào được phân cho công đoạn này" }) :
         rkh("div", { className: "mes-card", style: { padding: 0, overflow: "hidden", "--mm-cols": AMG_MM_COLS, "--mm-bd": COLORS.border } },

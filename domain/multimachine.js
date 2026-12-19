@@ -86,10 +86,21 @@ function amgSplitDescribe(rows) {
    Nhóm = mọi lệnh KHÔNG hủy của (đơn, công đoạn). Lệnh đã hoàn thành giữ nguyên kế hoạch (cố định); các lệnh còn mở chia đều phần còn lại.
    Tổng phân công của nhóm (cố định + các lệnh mở) luôn bằng đúng tổng nhập. */
 const amgGroupRuns = (runs, orderId, stageKey) => (runs || []).filter(r => r && r.orderId === orderId && r.stageKey === stageKey && r.productionStatus !== "cancelled" && amgRunHasRefs(r));
-const amgGroupTotal = groupRuns => amgMmR2((groupRuns || []).reduce((s, r) => s + (Number(r.plannedQuantity) || 0), 0));
+/* v92: SẢN LƯỢNG ĐÃ CHỐT của một lệnh.
+   - Lệnh còn mở: kế hoạch (plannedQuantity).
+   - Lệnh đã kết thúc: nếu chạy ĐỦ hoặc VƯỢT kế hoạch → giữ kế hoạch (như trước đây); nếu KẾT THÚC SỚM (đã chạy ít hơn kế hoạch) → chỉ chốt phần ĐÃ CHẠY.
+     Phần kế hoạch chưa chạy của lượt đó được giải phóng để phân cho máy khác / chạy tiếp, KHÔNG bị tính là đã phân công.
+   plannedQuantity gốc của lệnh KHÔNG bị sửa (giữ nguyên lịch sử). */
+function amgRunCommittedQty(run) {
+  const planned = Number(run && run.plannedQuantity) || 0;
+  if (!run || run.productionStatus !== "completed") return planned;
+  const produced = Number(run.producedQuantity) || 0;
+  return produced < planned ? amgMmR2(produced) : planned;
+}
+const amgGroupTotal = groupRuns => amgMmR2((groupRuns || []).reduce((s, r) => s + amgRunCommittedQty(r), 0));
 // Chữ ký nhóm: chỉ gồm các yếu tố ảnh hưởng tới việc chia (mã lệnh, kế hoạch, còn mở hay đã xong) — ghi sản lượng/tạm dừng KHÔNG làm đổi chữ ký.
 function amgGroupSignature(groupRuns) {
-  return (groupRuns || []).filter(r => r && r.productionStatus !== "cancelled").map(r => `${r.id}:${amgCents(r.plannedQuantity)}:${r.productionStatus === "completed" ? "x" : "o"}`).sort().join("|");
+  return (groupRuns || []).filter(r => r && r.productionStatus !== "cancelled").map(r => `${r.id}:${amgCents(r.plannedQuantity)}:${r.productionStatus === "completed" ? "x" + amgCents(amgRunCommittedQty(r)) : "o"}`)   /* v92: lượt đã kết thúc kèm sản lượng đã chốt → thiết bị đọc dữ liệu cũ bị báo xung đột, không chốt sai phần cố định */.sort().join("|");
 }
 /* p: { groupRuns (không hủy; mở + hoàn thành), total, removeRunIds, addMachineIds }
    Trả { ok, error, rows:[{machineId, runId|null (máy mới), before|null, qty, cents, isNew}], fixedCents, totalCents, groupTotal } */
@@ -105,7 +116,7 @@ function amgGroupRebalancePlan(p) {
   const members = live.map(r => ({ machineId: r.machineId, runId: r.id, before: Number(r.plannedQuantity) || 0, isNew: false }))
     .concat(adds.map(m => ({ machineId: m, runId: null, before: null, isNew: true })))
     .sort((a, b) => amgNaturalCmp(a.machineId, b.machineId));
-  const fixedCents = fixed.reduce((s, r) => s + amgCents(r.plannedQuantity), 0);
+  const fixedCents = fixed.reduce((s, r) => s + amgCents(amgRunCommittedQty(r)), 0);   // v92: lệnh kết thúc sớm chỉ chốt phần đã chạy
   if (!members.length) return { ok: false, error: "Chọn ít nhất một máy", rows: [], fixedCents, totalCents: chk.cents };
   const remain = chk.cents - fixedCents;
   if (remain < members.length) return { ok: false, error: fixedCents ? `Tổng ${amgFmtQty2(chk.total)} kg không đủ: ${amgFmtQty2(fixedCents / 100)} kg đã thuộc các máy đã hoàn thành, phần còn lại không chia nổi cho ${members.length} máy` : `Tổng ${amgFmtQty2(chk.total)} kg quá nhỏ để chia cho ${members.length} máy (mỗi máy tối thiểu 0,01)`, rows: [], fixedCents, totalCents: chk.cents };
@@ -118,7 +129,7 @@ function amgStageOutputSummary(order, runs, stageKey) {
   const ordered = typeof (order && order.quantity) === "number" ? order.quantity : null;
   const actual = amgMmR2((order && order.stages && order.stages[stageKey] && order.stages[stageKey].done) || 0);
   const rs = (runs || []).filter(r => r && r.orderId === (order && order.id) && r.stageKey === stageKey && r.productionStatus !== "cancelled" && amgRunHasRefs(r));
-  const assigned = amgMmR2(rs.reduce((s, r) => s + (Number(r.plannedQuantity) || 0), 0));
+  const assigned = amgMmR2(rs.reduce((s, r) => s + amgRunCommittedQty(r), 0));   // v92: lượt đã kết thúc sớm chỉ tính phần đã chạy → "còn lại theo kế hoạch" không bị lệch
   const recorded = amgMmR2(rs.reduce((s, r) => s + (Number(r.producedQuantity) || 0), 0));
   return {
     ordered, assigned, actual,
