@@ -1,3 +1,61 @@
+# PATCH_CHANGELOG — v92.0 Kết thúc lượt chạy ≠ hoàn thành đơn · Phân máy lại đơn đang dở
+
+**Nguyên tắc:** KẾT THÚC LƯỢT CHẠY KHÔNG ĐỒNG NGHĨA VỚI HOÀN THÀNH CÔNG ĐOẠN/ĐƠN. Đơn còn sản lượng luôn phân máy lại được. Không đổi cấu trúc dữ liệu cũ (chỉ thêm trường tùy chọn), không cần migration, không phải xóa dữ liệu.
+
+## 1. Nguyên nhân lỗi (đã xác định trên source)
+1. **Nguyên nhân gốc – tầng dữ liệu (`domain/multimachine.js`)**: với Kéo tinh/Kéo siêu tinh, khi một lệnh kết thúc, nhóm máy coi **kế hoạch cũ** của lệnh (vd 16.500 kg) là phần "cố định đã hoàn thành" dù máy mới chạy 9.499,3 kg. Hộp thoại phân máy chuyển sang chế độ "Thêm máy / đổi tổng", tổng mặc định = 16.500 nhưng phần cố định cũng = 16.500 → **không còn kg nào để chia** → báo "không đủ", không phân máy lại được. Tổng "đã phân công / còn lại theo kế hoạch máy" cũng bị lệch.
+2. **Giao diện dễ gây hiểu nhầm (`FinishRunModal`)**: ô "Hoàn thành công đoạn" nằm ngay hộp thoại Kết thúc; nếu tích (hoặc tích do muốn "xong việc") công đoạn bị đóng (`stageComplete`) → `amgStageAssignable` trả `stage_done` → nút Phân máy bị khóa. Không có cách mở lại công đoạn bị đóng nhầm.
+3. Công đoạn đã kết thúc lượt chạy chỉ hiện "Chưa phân máy", không thể hiện đã chạy bao nhiêu / còn bao nhiêu; thông báo máy bận không nêu đơn nào đang giữ máy.
+
+## 2. Cách xử lý
+**Nghiệp vụ / dữ liệu**
+- `domain/multimachine.js`: thêm `amgRunCommittedQty(run)` — lượt **kết thúc sớm** chỉ chốt phần **đã chạy**; lượt chạy đủ/vượt giữ kế hoạch (như cũ). Dùng cho `amgGroupTotal`, `amgGroupRebalancePlan` (phần cố định), `amgStageOutputSummary` (đã phân công/còn lại), `amgGroupSignature` (thiết bị đọc dữ liệu cũ bị báo xung đột thay vì chốt sai). `plannedQuantity` gốc **không bị sửa** → lịch sử nguyên vẹn.
+- `domain/flow.js`: `amgStageInfo` thêm `resumable`, `resumeRemain`, `endedRunCount`, `lastEndedRun`; `amgResumeLabel()` tạo nhãn *"Đã kết thúc lượt chạy – Còn 7.000,7 kg – Có thể phân máy tiếp"*; `amgPlanBucket` thêm `resumable` (giữ nguyên các bucket/KPI/bộ lọc hiện có); `amgMachineAssignable` báo rõ **máy đang bận đơn nào** (`busy:true`).
+- `data/flowdata.js`: `amgFlowFinishRun` ghi thêm `endedEarly`, `plannedAtClose`, `producedAtClose`, `stageCompletedAtClose`; trả `resumable`, `stageRemain`; nhật ký ghi rõ "công đoạn CHƯA hoàn thành, còn X, có thể phân máy tiếp". Vẫn lưu thời gian bắt đầu/kết thúc, người vận hành, ca, người kết thúc. Bấm nhiều lần/hai thiết bị → `duplicate`, không đổi gì (kể cả không thể tự hoàn thành công đoạn ở lần bấm sau).
+- `data/flowdata.js`: **mới** `amgFlowReopenStage` — mở lại công đoạn đã lỡ đóng khi còn thiếu (chỉ Admin/Quản đốc, bắt buộc lý do ≥5 ký tự, ghi `stageReopenHistory` + nhật ký `stage_reopen`, không đụng lệnh/sản lượng, bấm lại không ghi thêm, đơn đã completed phải dùng "Mở lại đơn"). Dùng để **cứu các đơn đã bị đóng nhầm từ trước**.
+- `modules/orders/ordersboard.js`: thêm `stageReopenHistory` vào danh sách trường được bảo vệ khi sửa đơn.
+- `domain/pipeline.js` (gối đầu, hiện chưa nạp trong index.html): thêm trạng thái `ket_thuc_luot` để không hiện nhầm "Chưa chạy".
+
+**Giao diện**
+- `plan_modals.js`: hộp thoại **"Kết thúc lượt chạy"** giải thích rõ (đơn CHƯA hoàn thành, còn X kg, phân máy tiếp được); cảnh báo đỏ nếu tích "Hoàn thành công đoạn" khi chưa đủ số lượng; nút "Kết thúc lượt chạy & giải phóng máy"; thông báo sau khi kết thúc nêu số còn lại. Hộp thoại phân máy thường có ghi chú "sản lượng được CỘNG DỒN". Thêm `ReopenStageModal`.
+- `plan.js`: dòng kế hoạch hiện *"Đã kết thúc lượt chạy – Còn … – Có thể phân máy tiếp"* (nút **Phân máy** vẫn hiện, không hiện nhầm "Hoàn thành công đoạn"); chi tiết đơn: nhãn "Đang tạm dừng / Chờ phân máy tiếp / Hoàn thành công đoạn", nút **Mở lại công đoạn** (quản lý) cho công đoạn bị đóng thiếu; hướng dẫn cập nhật.
+- `multimachine_ui.js`: chế độ **"Phân máy tiếp (chạy tiếp)"**: tổng đề xuất = đã chạy (cố định, đúng kg thực tế) + còn lại → máy mới nhận đúng phần còn lại (vd 7.000,7); chọn lại máy vừa kết thúc nếu đang trống; bảng máy ghi "kết thúc sớm: chạy x/y".
+
+**Phiên bản/cache**: `index.html` `?v=92.0`, `sw.js` cache `mes-v92-0-resume-production` (bắt buộc để thiết bị tải mã mới); `check_assets.js` cập nhật theo.
+
+## 3. Quyền hạn
+Không đổi quyền hiện có. Kết thúc lượt chạy/phân máy giữ quyền "plan" như cũ. Mở lại công đoạn dùng quyền "manager" (Admin, Quản đốc) — chức năng mới, bắt buộc lý do.
+
+## 4. Kiểm thử
+**Mới – `docs/kiem-thu/accept92_resume_production.js` (16 pass / 0 fail, chạy lặp 3 lần ổn định)** trên RTDB giả lập, hai thiết bị:
+| Tình huống | Kết quả |
+|---|---|
+| 1. 16.500 kg đã chạy 9.499,3 → Kết thúc | giữ 9.499,3; máy trống; đơn/công đoạn chưa hoàn thành; còn 7.000,7; nhãn đúng; kế hoạch gốc không đổi |
+| 2. KTI-03 vừa kết thúc → nhận đơn khác | đạt |
+| 3. KTI-03 bận → chọn máy khác | báo rõ máy bận + đơn; máy khác nhận đúng 7.000,7 (không phân lại 16.500) |
+| 4. Nhiều lượt, nhiều máy | 9.499,3+2.000,5+1.200,2 = 12.700,0 khớp order = tổng lệnh = sổ ghi, không nhân đôi/mất |
+| 5. Hoàn thành thật / đơn completed | không phân máy; mở lại công đoạn: chỉ Admin/Quản đốc, bắt buộc lý do, có nhật ký |
+| 6. Bấm nhiều lần / 2 thiết bị | chỉ 1 lần kết thúc, 1 dòng nhật ký, chỉ 1 lệnh được tạo, tổng không đổi |
+| Ủ nhiệt 1 máy nhiều đơn · chia đều 3.850/6 máy | không bị ảnh hưởng |
+| Giao diện (render thật) | nhãn, nút Phân máy, modal chạy tiếp, nút Mở lại công đoạn theo quyền |
+
+**Hồi quy:** `chay_tat_ca.sh` — toàn bộ đạt, trừ:
+- `accept78_force_update`, `ota_core`, `ota_android`: lỗi **môi trường** (thiếu thư viện build `npm ci`) — lỗi y hệt trên source gốc (đã đối chiếu).
+- `e2e_ops52` (P2 KPI): **chập chờn** — lúc đạt lúc không, xảy ra cả trên source gốc.
+- `accept86` C7: cập nhật kỳ vọng — test cũ mã hóa đúng hành vi lỗi (lượt kết thúc sớm vẫn chiếm cả kế hoạch cũ); nay phần cố định = sản lượng đã chạy.
+- Kiểm tra cú pháp toàn bộ `.js`: 0 lỗi. `accept75_pipeline` lỗi sẵn từ bản gốc (module gối đầu không nạp trong index.html), không thuộc bộ chạy chính.
+
+## 5. Lưu ý vận hành
+- Đơn **đã bị đóng công đoạn nhầm trước khi vá** (ví dụ FOUSINE nếu đã tích hoàn thành): vào Kế hoạch → Chi tiết đơn → công đoạn → **Mở lại công đoạn** (Admin/Quản đốc, ghi lý do) rồi bấm Phân máy. Dữ liệu cũ không cần xóa/migration.
+- Hệ thống vẫn cho phép sản lượng vượt đơn (chính sách v81) nên không chặn cứng Phân máy khi đã đủ kg; chỉ hiện nhãn "Đã đủ sản lượng – Chờ xác nhận hoàn thành công đoạn".
+- Sau khi deploy, người dùng tải lại trang một lần để nhận cache v92.
+
+## File đã sửa / thêm
+`data/flowdata.js`, `domain/flow.js`, `domain/multimachine.js`, `domain/pipeline.js`, `modules/plan/plan.js`, `modules/plan/plan_modals.js`, `modules/plan/multimachine_ui.js`, `modules/orders/ordersboard.js`, `index.html`, `sw.js`, `docs/kiem-thu/check_assets.js`, `docs/kiem-thu/accept86_auto_split.js`, `docs/kiem-thu/chay_tat_ca.sh`, **mới** `docs/kiem-thu/accept92_resume_production.js`, `PATCH_CHANGELOG.md`.
+
+---
+(Lịch sử các phiên bản trước)
+
 # PATCH_CHANGELOG — v85.0 Enterprise Premium UI
 
 Chỉ thay đổi HIỂN THỊ. Không đổi logic nghiệp vụ, dữ liệu, database, phân quyền, realtime, OTA/Force Update.

@@ -19,7 +19,7 @@ function StageChips({ order, runs, compact }) {
     return rkh(React.Fragment, { key: k },
       i > 0 && rkh("span", { style: { color: COLORS.textFaint, fontSize: FZ(12) } }, "›"),
       rkh("span", { "data-stage": k, "data-stage-state": key, style: { display: "inline-flex", borderLeft: `3px solid ${c}`, borderRadius: 999 } },
-        rkh(ProductionStatusBadge, { state: key, label: amgStageLabel(k), compact, title: `${amgStageLabel(k)} — ${lm.title} · ${fmtNum(st.done)}${st.qty ? " / " + fmtNum(st.qty) : ""}` })));
+        rkh(ProductionStatusBadge, { state: key, label: amgStageLabel(k), compact, title: `${amgStageLabel(k)} — ${amgResumeLabel(st, amgOrderUnit(order)) || lm.title} · ${fmtNum(st.done)}${st.qty ? " / " + fmtNum(st.qty) : ""}` })));
   }));
 }
 
@@ -78,7 +78,10 @@ function PlanRow({ i, no, wide, runs, can, openModal }) {
     i.life.overdue && rkh("div", { className: "pl-sub", style: { color: COLORS.red, fontWeight: 700 } }, "Quá hạn"),
     i.life.dueSoon && !i.life.overdue && rkh("div", { className: "pl-sub", style: { color: COLORS.amber, fontWeight: 700 } }, i.life.days === 0 ? "Hôm nay" : `Còn ${i.life.days} ngày`));
   const machines = rkh("div", { className: "pl-cell", "data-col": "machines" }, rkh(RunChips, { openRuns: i.openRuns }), rkh(RunWho, { openRuns: i.openRuns }));
-  const status = rkh("div", { className: "pl-cell", "data-col": "status" }, pill(bm.color, bm.label));
+  // v92: đơn đã KẾT THÚC LƯỢT CHẠY nhưng còn sản lượng → hiển thị rõ "Đã kết thúc lượt chạy – Còn X kg – Có thể phân máy tiếp" (KHÔNG phải "Hoàn thành công đoạn")
+  const resumeText = i.resumable ? amgResumeLabel(info, un) : null;
+  const status = rkh("div", { className: "pl-cell", "data-col": "status" }, pill(bm.color, bm.label),
+    resumeText && rkh("div", { "data-testid": "resume-label-" + o.id, className: "pl-sub", style: { marginTop: 4, color: COLORS.orange, fontWeight: 700 } }, resumeText));
   const act = rkh("div", { className: "pl-act", onClick: e => e.stopPropagation() },
     can.plan && i.stageKey && i.bucket !== "stage_done" && rkh(Button, { size: "sm", variant: "primary", onClick: () => openModal({ kind: amgAssignKind(i.stageKey), orderId: o.id, stageKey: i.stageKey }) }, i.stageKey === "u_nhiet" ? "Thêm vào mẻ ủ" : "Phân máy"),
     AMG_MULTI_STAGES.indexOf(i.stageKey) > -1 && i.info && i.info.runs.length > 0 && rkh(Button, { size: "sm", "data-testid": "stage-machines-" + o.id, onClick: () => openModal({ kind: "stage-machines", orderId: o.id, stageKey: i.stageKey }) }, "Bảng máy"),
@@ -231,15 +234,20 @@ function OrderPlanDetail({ order, runs, machines, orders, auditLog, can, openMod
       can.manager && rkh("div", { style: { marginTop: 8 } }, rkh(Button, { size: "sm", variant: "primary", onClick: () => can.completeOrder(order) }, "HOÀN THÀNH ĐƠN"))),
     route.map((k, idx) => {
       const st = amgStageInfo(order, runs, k), c = amgStageColor(k), asg = amgStageAssignable(order, k);
-      const stLabel = st.state === "complete" ? "Hoàn thành công đoạn" : st.state === "running" ? "Đang sản xuất" : st.state === "paused" ? "Tạm dừng" : st.state === "assigned" ? "Đã phân máy" : "Chưa phân máy";
-      const stColor = st.state === "complete" ? COLORS.violet : st.state === "running" ? COLORS.green : st.state === "paused" ? COLORS.amber : st.state === "assigned" ? COLORS.blue : COLORS.red;
+      const stLabel = st.state === "complete" ? "Hoàn thành công đoạn" : st.state === "running" ? "Đang sản xuất" : st.state === "paused" ? "Đang tạm dừng" : st.state === "assigned" ? "Đã phân máy" : st.resumable ? "Chờ phân máy tiếp" : "Chưa phân máy";
+      const stColor = st.state === "complete" ? COLORS.violet : st.state === "running" ? COLORS.green : st.state === "paused" ? COLORS.amber : st.state === "assigned" ? COLORS.blue : st.resumable ? COLORS.orange : COLORS.red;
+      const scRec = st.complete && order.stageComplete ? order.stageComplete[k] : null;
+      const closedShort = !!(scRec && st.qty !== null && st.done < st.qty * AMG_STAGE_SHORT_TOL);
       const stRuns = amgSortRunsDesc(st.runs); const ou = amgOrderUnit(order);
       return rkh("div", { key: k, className: "mes-card", style: { padding: 12, marginBottom: 10, borderLeft: `5px solid ${c}`, opacity: st.state === "complete" ? 0.92 : 1 } },
         rkh("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 6 } },
           rkh("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, rkh("b", { style: { fontSize: FZ(15), color: c } }, `${idx + 1}. ${amgStageLabel(k)}`), rkh(Badge, { color: stColor }, stLabel)),
-          can.plan && st.state !== "complete" && rkh(Button, { size: "sm", variant: asg.ok ? "primary" : undefined, disabled: !asg.ok, title: asg.ok ? "" : asg.reason, onClick: () => openModal({ kind: amgAssignKind(k), orderId: order.id, stageKey: k }) }, k === "u_nhiet" ? "Thêm vào mẻ ủ" : "Phân máy"),
+          can.plan && st.state !== "complete" && rkh(Button, { size: "sm", variant: asg.ok ? "primary" : undefined, disabled: !asg.ok, title: asg.ok ? "" : asg.reason, "data-testid": "stage-assign-" + k, onClick: () => openModal({ kind: amgAssignKind(k), orderId: order.id, stageKey: k }) }, k === "u_nhiet" ? "Thêm vào mẻ ủ" : "Phân máy"),
+          can.manager && closedShort && order.status !== "completed" && rkh(Button, { size: "sm", "data-testid": "stage-reopen-" + k, title: "Công đoạn đã bị đóng khi chưa đủ số lượng — mở lại để phân máy tiếp (bắt buộc ghi lý do)", onClick: () => openModal({ kind: "reopen-stage", orderId: order.id, stageKey: k }) }, "Mở lại công đoạn"),
           AMG_MULTI_STAGES.indexOf(k) > -1 && st.runs.length > 0 && rkh(Button, { size: "sm", onClick: () => openModal({ kind: "stage-machines", orderId: order.id, stageKey: k }) }, "Bảng máy")),
         !asg.ok && st.state === "unassigned" && rkh("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginBottom: 4 } }, asg.reason),
+        st.resumable && rkh("div", { "data-testid": "stage-resume-" + k, style: { fontSize: FZ(13), color: COLORS.orange, fontWeight: 700, marginBottom: 6 } }, amgResumeLabel(st, ou)),
+        closedShort && rkh("div", { style: { fontSize: FZ(12), color: COLORS.amber, fontWeight: 700, marginBottom: 6 } }, `Công đoạn đã được xác nhận hoàn thành khi mới đạt ${fmtNum(st.done)} / ${fmtNum(st.qty)} ${ou}${scRec.reason ? " — lý do: " + scRec.reason : ""}. ${can.manager ? "Cần chạy tiếp: bấm \"Mở lại công đoạn\"." : "Cần chạy tiếp: nhờ Quản đốc/Admin mở lại công đoạn."}`),
         rkh("div", { style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 6 } }, rkh(ProgressBar, { pct: st.pct, color: c }), rkh("span", { className: "mes-mono", style: { fontSize: FZ(12), flexShrink: 0 } }, `${fmtNum(st.done)} / ${fmtNum(st.qty)} ${ou} · còn ${st.remain === null ? "—" : fmtNum(Math.max(0, st.remain))} ${ou}`)),
         stRuns.length > 0 && rkh("div", { style: { overflowX: "auto" } }, rkh("table", { className: "mes-table", style: { minWidth: 620, fontSize: FZ(13) } },
           rkh("tbody", null, stRuns.map(r => {
@@ -448,7 +456,7 @@ function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff,
   const guide = ["Tạo đơn ở tab Đơn hàng, tích các công đoạn cần làm và xác nhận quy trình — đơn tự xuất hiện ở đây. Đơn chưa xác nhận quy trình nằm riêng và chưa phân lệnh được.",
     "Bấm + Phân lệnh: (1) chọn công đoạn → (2) chọn máy → (3) chọn đơn (chỉ đơn có công đoạn đó trong quy trình) → nhập số lượng kế hoạch, ca, người vận hành → Xác nhận phân lệnh → Xác nhận bắt đầu chạy máy.",
     "Thẻ máy hiện đơn, đồng hồ thời gian sản xuất thực tế, tạm dừng, sản lượng (kg hoặc m) và năng suất trung bình. Ghi sản lượng nhiều lần trong ca ngay trên thẻ máy.",
-    "BA VIỆC KHÁC NHAU: Kết thúc lệnh = giải phóng máy · Hoàn thành công đoạn = chuyển công đoạn kế · Hoàn thành đơn = người có quyền bấm HOÀN THÀNH ĐƠN (một bước) sau khi xong công đoạn cuối; kết thúc lệnh không bao giờ tự hoàn thành đơn.",
+    "BA VIỆC KHÁC NHAU: Kết thúc lượt chạy = giải phóng máy, giữ nguyên đơn và sản lượng (còn sản lượng thì vẫn Phân máy tiếp được) · Hoàn thành công đoạn = chỉ khi đã sản xuất xong, chuyển công đoạn kế · Hoàn thành đơn = người có quyền bấm HOÀN THÀNH ĐƠN (một bước) sau khi xong công đoạn cuối; kết thúc lượt chạy không bao giờ tự hoàn thành công đoạn hay đơn.",
     "Bấm HOÀN THÀNH ĐƠN là đơn rời ngay mọi danh sách đang hoạt động (Đơn hàng, BOM, kế hoạch, máy) và sang tab Đơn hàng hoàn thành — không cần xác nhận lần hai, không dữ liệu nào bị xóa.",
     "Giám sát máy móc: bấm một nhóm máy để xem ngay các máy của nhóm, gõ mã máy hoặc tên khách hàng/quy cách vào ô tìm kiếm để mở đúng máy hoặc đơn. Màn hình TV: Giám sát máy móc → Màn hình TV (Esc để thoát)."];
   return rkh("div", null,
@@ -475,6 +483,7 @@ function PlanPage({ orders, machines, runs, entries, flowError, auditLog, staff,
     modal && modal.kind === "pause" && run && rkh(PauseModal, { run, onClose: close, onDone: m => notify(m) }),
     modal && modal.kind === "finish" && run && rkh(FinishRunModal, { run, orders, runs, onClose: close, onDone: m => notify(m) }),
     modal && modal.kind === "cancel" && run && rkh(CancelRunModal, { run, onClose: close, onDone: m => notify(m) }),
+    modal && modal.kind === "reopen-stage" && ordObj && rkh(ReopenStageModal, { order: ordObj, stageKey: modal.stageKey, onClose: close, onDone: m => notify(m) }),
     modal && modal.kind === "history" && macObj && rkh(MachineHistoryModal, { machine: macObj, runs, orders, entries, onClose: close }),
     modal && modal.kind === "status" && macObj && rkh(MachineStatusModal, { machine: macObj, isAdmin: canEdit, canDelete: isAdmin, onClose: close, onSave: (id, st, note) => onUpdateMachine(id, st, note), onDelete: onDeleteMachine }),
     modal && modal.kind === "complete" && ordObj && rkh(CompleteOrderModal, { order: ordObj, runs, onClose: close, onDone: (m, id) => notify(m, "ok", id) }));

@@ -94,7 +94,7 @@ function amgPipelineStages(order, ledger, runs) {
       target: total, produced, ngMachine, ngSlip,
       outPending, outWaiting, outConfirmed, reserved, available,
       received, inConfirmed, inWaiting, inPending, inputBase, remainToRun,
-      state: info.state, complete: info.complete, openRuns: info.openRuns || [], runs: rs, machines,
+      state: info.state, complete: info.complete, resumable: !!info.resumable, openRuns: info.openRuns || [], runs: rs, machines,
       startedAt: starts[0] || null, endedAt: info.complete && ends.length ? ends[ends.length - 1] : null,
       over, warnings, mode
     };
@@ -182,6 +182,7 @@ const AMG_PL_STATUS = {
   chuyen_mot_phan: { label: "Đã chuyển một phần", tone: "lime", hint: "Đã chuyển một phần sang công đoạn sau, phần còn lại vẫn tại công đoạn này" },
   chuyen_du: { label: "Đã chuyển đủ", tone: "green", hint: "Toàn bộ sản lượng đã chạy đã được công đoạn sau xác nhận nhận" },
   hoan_thanh: { label: "Hoàn thành", tone: "green", hint: "Công đoạn cuối đã hoàn thành" },
+  ket_thuc_luot: { label: "Đã kết thúc lượt chạy", tone: "orange", hint: "Đã kết thúc lượt chạy nhưng công đoạn CHƯA hoàn thành — còn sản lượng, có thể phân máy tiếp" },
   tam_dung: { label: "Tạm dừng", tone: "yellow", hint: "Lệnh máy đang tạm dừng" },
   sai_lech: { label: "Có sai lệch", tone: "red", hint: "Số liệu bàn giao vượt sản lượng đã chạy — cần kiểm tra" }
 };
@@ -198,6 +199,7 @@ function amgPipelineStageStatus(st) {
   if ((st.outWaiting + st.outPending) > EPS || (st.inWaiting + st.inPending) > EPS) return "cho_nhan";
   if (st.outConfirmed > EPS) return "chuyen_mot_phan";
   if (!st.isFirst && !(st.received > EPS)) return "chua_nhan";
+  if (st.resumable && !st.complete) return "ket_thuc_luot";   // v92: đã kết thúc lượt chạy, công đoạn chưa hoàn thành — KHÔNG hiện nhầm "Chưa chạy"/"Hoàn thành"
   return "chua_chay";
 }
 // Trạng thái chung của đơn (hiển thị ở đầu thẻ đơn)

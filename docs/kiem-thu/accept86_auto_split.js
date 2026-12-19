@@ -158,9 +158,11 @@ const reb = async (oid, stage, p) => rebalance(D, Object.assign({ orderId: oid, 
     await A(`await amgFlowFinishRun({runId:"${done.id}",completeStage:false})`);
     const fixed = (await get('productionRuns', done.id)); eq(fixed.productionStatus, 'completed');
     const r = await reb('N6', 'keo_tinh', { total: 3000 });
-    const g = await groupNow('N6', 'keo_tinh'); eq(sumC(g), 300000); eq((await get('productionRuns', done.id)).plannedQuantity, done.plannedQuantity, 'máy đã xong giữ nguyên');
-    const openQ = g.filter(x => x.productionStatus !== 'completed'); eq(sumC(openQ), 300000 - Math.round(done.plannedQuantity * 100));
-    const e = await fails(`await amgFlowRebalanceGroup(${JSON.stringify({ orderId: 'N6', stageKey: 'keo_tinh', total: 400, knownRunIds: await knownIds('N6', 'keo_tinh') })})`); ok(e && /không đủ/.test(e.message), 'tổng nhỏ hơn phần cố định: ' + (e && e.message));
+    // v92: lượt kết thúc SỚM chỉ chốt phần ĐÃ CHẠY (kế hoạch gốc giữ nguyên trong dữ liệu); lượt chạy đủ/vượt kế hoạch giữ kế hoạch
+    const com = x => (x.productionStatus === 'completed' && (x.producedQuantity || 0) < x.plannedQuantity ? Math.round(x.producedQuantity * 100) : Math.round(x.plannedQuantity * 100));
+    const g = await groupNow('N6', 'keo_tinh'); eq(g.reduce((s, x) => s + com(x), 0), 300000, 'tổng nhóm = phần chốt + phần mở'); eq((await get('productionRuns', done.id)).plannedQuantity, done.plannedQuantity, 'kế hoạch gốc của máy đã xong không bị sửa (giữ lịch sử)');
+    const openQ = g.filter(x => x.productionStatus !== 'completed'); eq(sumC(openQ), 300000 - com(fixed));
+    const e = await fails(`await amgFlowRebalanceGroup(${JSON.stringify({ orderId: 'N6', stageKey: 'keo_tinh', total: com(fixed) / 100, knownRunIds: await knownIds('N6', 'keo_tinh') })})`); ok(e && /không đủ/.test(e.message), 'tổng không còn chỗ cho máy đang mở (= phần cố định): ' + (e && e.message));
   });
   await T('C8. "Bỏ máy" bằng Hủy lệnh (nút cũ) trên nhóm tự chia: phần của máy đó tự chia lại cho các máy còn mở, tổng mở không đổi', async () => {
     await mk('CN', 900); const f = await freeOf(KT, 4); await create(D, 'CN', 'keo_tinh', f, 900);

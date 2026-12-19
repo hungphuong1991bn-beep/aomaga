@@ -198,6 +198,7 @@ function AssignModal({ order: orderProp, orders, machines, runs, staff, fixedMac
     order && rkh(AmgFieldBox, { label: "Ghi chú", wide: true }, rkh("input", { className: "mes-input", value: note, onChange: e => setNote(e.target.value), placeholder: "Lưu ý cho người vận hành (không bắt buộc)", style: amgInputStyle })),
     order && rkh("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: FZ(13), marginBottom: 12, cursor: "pointer" } },
       rkh("input", { type: "checkbox", checked: startNow, onChange: e => setStartNow(e.target.checked), style: { width: 17, height: 17, accentColor: stageColor } }), "Bắt đầu chạy ngay (bỏ chọn: sau khi phân lệnh, hệ thống hỏi xác nhận bắt đầu chạy máy)"),
+    info && info.resumable && rkh(AmgNotice, { tone: "info" }, `${amgResumeLabel(info, unit)}. Đã chạy ${fmtNum(info.done)} ${unit} ở ${info.endedRunCount} lượt trước — sản lượng được CỘNG DỒN, lượt chạy mới không tính lại từ 0.`),
     warns.map((w, i) => rkh(AmgNotice, { key: "w" + i, tone: "warn" }, "⚠ " + w)),
     (order || machineId) && problems.length > 0 && rkh(AmgNotice, { tone: "err" }, "Chưa thể xác nhận:\n• " + problems.join("\n• ")),
     error && rkh(AmgNotice, { tone: "err" }, error),
@@ -409,21 +410,25 @@ function FinishRunModal({ run, orders, runs, onClose, onDone }) {
     if (busy) return; setBusy(true); setError("");
     try {
       const res = await amgFlowFinishRun({ runId: run.id, completeStage, shortReason, note, knownSiblingRunIds: siblings.map(r => r.id) });
-      let msg = amgIsMultiRunStage(run.stageKey) ? `Đã hoàn thành đơn ${amgOrderLabelById(run.orderId)} trên máy ${run.machineId} — các đơn khác của máy không bị ảnh hưởng, lịch sử được giữ nguyên.` : `Đã kết thúc lệnh ${run.id} — máy ${run.machineId} đã được giải phóng, lịch sử sản xuất được giữ nguyên.`;
+      let msg = amgIsMultiRunStage(run.stageKey) ? `Đã kết thúc lượt chạy đơn ${amgOrderLabelById(run.orderId)} trên máy ${run.machineId} — các đơn khác của máy không bị ảnh hưởng, lịch sử được giữ nguyên.` : `Đã kết thúc lượt chạy ${run.id} — máy ${run.machineId} đã được giải phóng, lịch sử sản xuất được giữ nguyên.`;
       if (res.stageCompleted && next) msg += ` Đã hoàn thành công đoạn ${amgStageLabel(run.stageKey)}; đơn chuyển sang công đoạn ${amgStageLabel(next)} — hãy phân máy.`;
       else if (res.readyToComplete) msg += ` Đã hoàn thành công đoạn cuối: đơn ${amgOrderLabelById(run.orderId)} đủ điều kiện — bấm HOÀN THÀNH ĐƠN tại Kế hoạch sản xuất khi muốn đóng đơn.`;
       else if (res.stageCompleted) msg += ` Đã hoàn thành công đoạn ${amgStageLabel(run.stageKey)}.`;
+      else if (res.resumable) msg += ` Đơn CHƯA hoàn thành công đoạn ${amgStageLabel(run.stageKey)}${res.stageRemain === null ? "" : ` — còn ${fmtNum(res.stageRemain)} ${run.unit || "kg"}`}; bấm Phân máy để chạy tiếp bất kỳ lúc nào.`;
       onDone(msg, res); onClose();
     } catch (e) { setError(e.message || String(e)); setBusy(false); }
   }
-  return rkh(Modal, { title: `Kết thúc lệnh · máy ${run.machineId}`, onClose, width: 600 },
+  const remainNow = q === null ? null : Math.max(0, Math.round((q - done) * 100) / 100);
+  return rkh(Modal, { title: `Kết thúc lượt chạy · máy ${run.machineId}`, onClose, width: 600 },
+    !completeStage && rkh(AmgNotice, { tone: "info" }, `Kết thúc lượt chạy chỉ giải phóng máy ${run.machineId}. Đơn vẫn CHƯA hoàn thành${remainNow === null ? "" : ` — còn ${fmtNum(remainNow)} ${run.unit || "kg"}`}, sản lượng đã chạy được giữ nguyên và có thể bấm Phân máy để chạy tiếp.`),
+    completeStage && !enough && rkh(AmgNotice, { tone: "err" }, `CẢNH BÁO: tích "Hoàn thành công đoạn" khi chưa đủ số lượng sẽ ĐÓNG công đoạn ${amgStageLabel(run.stageKey)} (không phân máy tiếp được nếu không có quyền Mở lại công đoạn). Nếu chỉ muốn nhường máy cho đơn khác, hãy BỎ CHỌN ô này.`),
     order && amgSummaryRows(order, [["Công đoạn", amgStageLabel(run.stageKey)], ["Đã chạy (lệnh)", fmtNum(run.producedQuantity || 0)], ["Đã làm (công đoạn)", fmtNum(done)], ["Còn thiếu (công đoạn)", q === null ? "—" : fmtNum(Math.max(0, q - done))]]),
     rkh("label", { style: { display: "flex", alignItems: "flex-start", gap: 9, padding: 12, borderRadius: 10, marginBottom: 10, cursor: "pointer", border: `1px solid ${completeStage ? COLORS.green : COLORS.border}`, background: completeStage ? `${COLORS.green}12` : COLORS.bgPanel2 } },
       rkh("input", { type: "checkbox", checked: completeStage, onChange: e => setCompleteStage(e.target.checked), style: { width: 18, height: 18, marginTop: 2, accentColor: COLORS.green } }),
       rkh("div", null,
-        rkh("div", { style: { fontWeight: 700, fontSize: FZ(14) } }, `Hoàn thành công đoạn ${amgStageLabel(run.stageKey)} của đơn (khác với kết thúc lệnh)`),
+        rkh("div", { style: { fontWeight: 700, fontSize: FZ(14) } }, `Hoàn thành công đoạn ${amgStageLabel(run.stageKey)} của đơn (CHỈ khi đã sản xuất xong — khác với kết thúc lượt chạy)`),
         rkh("div", { style: { fontSize: FZ(12), color: COLORS.textDim, marginTop: 3 } }, next ? `Sau đó đơn chuyển sang công đoạn ${amgStageLabel(next)}.` : isLast ? "Đây là công đoạn cuối: sau đó hệ thống hỏi xác nhận HOÀN THÀNH ĐƠN (người có quyền xác nhận). Đơn chưa tự chuyển sang tab hoàn thành." : ""),
-        rkh("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginTop: 3 } }, "Chỉ KẾT THÚC LỆNH (bỏ chọn): giải phóng máy, giữ nguyên đơn và công đoạn — công đoạn còn có thể phân tiếp ở máy khác."))),
+        rkh("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, marginTop: 3 } }, "Chỉ KẾT THÚC LƯỢT CHẠY (bỏ chọn): giải phóng máy, lưu sản lượng, giữ nguyên đơn và công đoạn — còn sản lượng thì vẫn phân máy tiếp được (máy cũ hoặc máy khác)."))),
     blocked && rkh(AmgNotice, { tone: "err" }, `Công đoạn này còn lệnh đang mở trên máy ${siblings.map(r => r.machineId).join(", ")}. Kết thúc các lệnh đó trước, hoặc bỏ chọn "Hoàn thành công đoạn".`),
     needReason && !blocked && rkh(AmgNotice, { tone: "warn" }, `Công đoạn chưa đủ số lượng đặt (${fmtNum(done)} / ${fmtNum(q)}). Bắt buộc ghi lý do nếu vẫn hoàn thành công đoạn.`),
     needReason && rkh(AmgFieldBox, { label: "Lý do hoàn thành thiếu số lượng", wide: true }, rkh("input", { className: "mes-input", value: shortReason, onChange: e => setShortReason(e.target.value), placeholder: "Ví dụ: khách đồng ý giao đủ theo số đã làm", style: amgInputStyle })),
@@ -431,7 +436,25 @@ function FinishRunModal({ run, orders, runs, onClose, onDone }) {
     error && rkh(AmgNotice, { tone: "err" }, error),
     rkh("div", { style: { display: "flex", gap: 10, justifyContent: "flex-end" } },
       rkh(Button, { onClick: onClose }, "Hủy"),
-      rkh(Button, { variant: "primary", disabled: busy || blocked || (needReason && shortReason.trim().length < 3), onClick: submit }, busy ? "Đang lưu..." : "Kết thúc lệnh & giải phóng máy")));
+      rkh(Button, { variant: "primary", disabled: busy || blocked || (needReason && shortReason.trim().length < 3), onClick: submit }, busy ? "Đang lưu..." : completeStage ? "Kết thúc lượt chạy & hoàn thành công đoạn" : "Kết thúc lượt chạy & giải phóng máy")));
+}
+
+/* ---------- v92: Mở lại công đoạn (đã bị đóng khi chưa đủ số lượng) — Admin/Quản đốc, bắt buộc lý do ---------- */
+function ReopenStageModal({ order, stageKey, onClose, onDone }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const unit = amgOrderUnit(order), q = amgStageQty(order), done = amgStageDone(order, stageKey);
+  async function submit() {
+    if (busy) return; setBusy(true); setError("");
+    try { const r = await amgFlowReopenStage({ orderId: order.id, stageKey, reason }); onDone(r.duplicate ? "Công đoạn đã được mở lại trước đó" : `Đã mở lại công đoạn ${amgStageLabel(stageKey)} — có thể bấm Phân máy để chạy tiếp, sản lượng đã chạy được giữ nguyên`); onClose(); } catch (e) { setError(e.message || String(e)); setBusy(false); }
+  }
+  return rkh(Modal, { title: `Mở lại công đoạn · ${amgStageLabel(stageKey)}`, onClose, width: 520 },
+    amgSummaryRows(order, [["Đã làm (công đoạn)", `${fmtNum(done)} ${unit}`], ["Còn thiếu", q === null ? "—" : `${fmtNum(Math.max(0, q - done))} ${unit}`]]),
+    rkh(AmgNotice, { tone: "warn" }, "Chỉ gỡ trạng thái \"hoàn thành\" của công đoạn này. Lệnh, sản lượng và lịch sử không bị xóa hay sửa; sản lượng sẽ được cộng dồn khi chạy tiếp."),
+    rkh(AmgFieldBox, { label: "Lý do mở lại công đoạn", wide: true }, rkh("input", { className: "mes-input", "data-testid": "reopen-stage-reason", value: reason, onChange: e => setReason(e.target.value), placeholder: "Ví dụ: bấm nhầm Hoàn thành công đoạn, còn thiếu sản lượng", style: amgInputStyle })),
+    error && rkh(AmgNotice, { tone: "err" }, error),
+    rkh("div", { style: { display: "flex", gap: 10, justifyContent: "flex-end" } }, rkh(Button, { onClick: onClose }, "Hủy"), rkh(Button, { variant: "primary", "data-testid": "reopen-stage-submit", disabled: busy || reason.trim().length < 5, onClick: submit }, busy ? "Đang lưu..." : "Mở lại công đoạn")));
 }
 
 /* ---------- Hủy lệnh ---------- */

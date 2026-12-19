@@ -177,7 +177,11 @@ function amgMachineAssignable(machine, stageKey, runs) {
     return { ok: true, multi: true, openCount: n, warn: machine.status === "unknown" ? "Máy chưa được xác nhận trạng thái" : "" };
   }
   const open = amgOpenRunOfMachine(runs, machine.id);
-  if (open) return { ok: false, reason: `Máy ${machine.id} đang giữ lệnh ${open.id} (${amgRunStatusMeta(open.productionStatus).label}). Kết thúc lệnh này trước khi phân lệnh mới`, run: open };
+  if (open) {
+    // v92: nêu rõ máy đang bận ĐƠN NÀO (không chỉ mã lệnh) để người dùng biết cần kết thúc lượt chạy của đơn nào
+    const busyOrder = typeof amgOrderLabelById === "function" ? amgOrderLabelById(open.orderId) : open.orderId;
+    return { ok: false, busy: true, reason: `Máy ${machine.id} đang bận: ${amgRunStatusMeta(open.productionStatus).label} đơn ${busyOrder} (lệnh ${open.id}). Kết thúc lượt chạy này trước khi phân đơn mới`, run: open };
+  }
   return { ok: true, warn: machine.status === "unknown" ? "Máy chưa được xác nhận trạng thái" : "" };
 }
 // Trạng thái thẻ máy. Máy nhiều lệnh: "đang chạy" nếu BẤT KỲ lệnh nào đang chạy (amgOpenRunOfMachine đã xếp chạy > dừng > chờ).
@@ -278,13 +282,30 @@ function amgStageInfo(order, runs, stageKey) {
   else if (open.some(r => r.productionStatus === "running")) state = "running";
   else if (open.some(r => r.productionStatus === "paused")) state = "paused";
   else if (open.length) state = "assigned";
+  const remain = qty === null ? null : Math.round((qty - done) * 100) / 100;
+  // v92: KẾT THÚC LƯỢT CHẠY ≠ HOÀN THÀNH CÔNG ĐOẠN. Công đoạn đã có lượt chạy kết thúc, chưa được xác nhận hoàn thành, không còn lệnh mở
+  // → "đã kết thúc lượt chạy, có thể phân máy tiếp". Số liệu (đã chạy / còn lại) luôn đọc từ order.stages[key].done — nguồn duy nhất, cộng dồn mọi lượt.
+  const endedRuns = rs.filter(r => r.productionStatus === "completed");
+  const resumable = !complete && open.length === 0 && endedRuns.length > 0 && order.status !== "completed" && amgIsFlowOrder(order);
+  const lastEnded = endedRuns.slice().sort((a, b) => String(b.endedAt || "").localeCompare(String(a.endedAt || "")))[0] || null;
   return {
     stageKey, done, qty,
-    remain: qty === null ? null : Math.round((qty - done) * 100) / 100,
+    remain,
     pct: qty ? Math.max(0, Math.min(999, done / qty * 100)) : null,
     complete, state, openRuns: open, runs: rs,
-    plannedOpen: open.reduce((s, r) => s + (Number(r.plannedQuantity) || 0), 0)
+    plannedOpen: open.reduce((s, r) => s + (Number(r.plannedQuantity) || 0), 0),
+    resumable, endedRunCount: endedRuns.length, lastEndedRun: lastEnded,
+    resumeRemain: resumable ? (remain === null ? null : Math.max(0, remain)) : null
   };
+}
+// v92: nhãn trạng thái "đã kết thúc lượt chạy" (null nếu công đoạn không ở trạng thái này). unit: "kg" | "m".
+function amgResumeLabel(info, unit) {
+  if (!info || !info.resumable) return null;
+  const fmt = n => Number(n).toLocaleString("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const u = unit || "kg";
+  if (info.resumeRemain === null) return "Đã kết thúc lượt chạy – Có thể phân máy tiếp";
+  if (info.resumeRemain <= 0) return "Đã kết thúc lượt chạy – Đã đủ sản lượng – Chờ xác nhận hoàn thành công đoạn";
+  return `Đã kết thúc lượt chạy – Còn ${fmt(info.resumeRemain)} ${u} – Có thể phân máy tiếp`;
 }
 // Công đoạn "đang làm việc" của đơn = công đoạn chưa hoàn thành ĐẦU TIÊN có lệnh mở; nếu không có lệnh mở nào thì là
 // công đoạn chưa hoàn thành đầu tiên. (Trước đây chỉ xét công đoạn chưa hoàn thành đầu tiên → lệnh đã phân ở công đoạn sau
@@ -314,7 +335,7 @@ function amgPlanBucket(order, runs) {
   else if (info.state === "paused") bucket = "paused";
   else if (info.state === "assigned") bucket = "assigned";
   else if (idx > 0 && amgStageComplete(order, route[idx - 1])) bucket = "waiting_next";
-  return { bucket, stageKey: cur, route, info, openRuns };
+  return { bucket, stageKey: cur, route, info, openRuns, resumable: !!info.resumable };   // v92: resumable = đã kết thúc lượt chạy, còn có thể phân máy tiếp (bucket giữ nguyên để không đổi bộ lọc/KPI hiện có)
 }
 
 /* ---------- Trạng thái đơn ---------- */
