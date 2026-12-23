@@ -1,0 +1,30 @@
+{
+  "schema": 2,
+  "name": "AOMAGA MES",
+  "version": "1.1.106",
+  "buildId": "1.1.106-9b67bdf",
+  "id": "1.1.106-9b67bdf",
+  "build": 77,
+  "commit": "9b67bdf",
+  "builtAt": "2026-12-23T07:10:27.956Z",
+  "releaseDate": "2026-12-23T07:10:27.956Z",
+  "releaseType": "mandatory",
+  "mandatory": true,
+  "title": "Đã có phiên bản mới!",
+  "message": "Hệ thống vừa phát hành phiên bản mới. Vui lòng cập nhật để tiếp tục sử dụng AOMAGA MES.",
+  "releaseNotes": [
+    "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Kế hoạch sản xuất và 1 mục khác (7 tệp)",
+    "Cập nhật Tài liệu (1 tệp)",
+    "Cập nhật Tài liệu, Đơn hàng & BOM (3 tệp)",
+    "Cập nhật Đơn hàng & BOM (1 tệp)",
+    "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (9 tệp)",
+    "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
+    "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 3 mục khác (14 tệp)",
+    "Cập nhật Lõi hệ thống, Dữ liệu, Kế hoạch sản xuất (3 tệp)",
+    "Cập nhật Tài liệu, Cấu hình ứng dụng (3 tệp)",
+    "Cập nhật Kế hoạch sản xuất (1 tệp)",
+    "Cập nhật Lõi hệ thống, Tài liệu, Khung ứng dụng và 2 mục khác (5 tệp)"
+  ],
+  "minimumVersion": ""
+}
