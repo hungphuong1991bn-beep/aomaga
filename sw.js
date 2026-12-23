@@ -1,4 +1,4 @@
-/* Service Worker v94.0 (nền v67).
+/* Service Worker v95.0 (nền v67).
    - Mã/thư viện có tham số phiên bản (?v=...): CACHE TRƯỚC (đổi phiên bản là đổi URL nên không bao giờ dùng nhầm bản cũ) → lần mở thứ hai trở đi gần như không cần mạng để khởi động.
    - Trang chính (index.html), manifest, version.json, ota/*: MẠNG TRƯỚC, nhưng nếu mạng chậm quá 3,5 giây thì dùng bản đã lưu để mở ngay (bản mới vẫn tải ngầm cho lần sau).
    - Bản mới KHÔNG tự thay thế giữa chừng khi đang nhập liệu: chờ core/ota.js xác nhận an toàn.

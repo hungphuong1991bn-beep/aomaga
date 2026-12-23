@@ -354,6 +354,7 @@ function AppInner() {
       if (cur.status === "completed") throw new Error("Đơn đã hoàn thành — chỉ xem được. Mở lại đơn ở tab Đơn hàng hoàn thành (cần quyền quản lý) trước khi sửa đơn/BOM.");
       const merged = amgMergeOrderEdit(cur, updated, o2.baseEditor, currentUser);
       if (o2.overrideStages && updated.stages) merged.stages = updated.stages;
+      amgApplyBranchChange(cur, merged, flow.runs, currentUser);
       return normalizeOrderStages(merged);
     });
     audit("order_update", `Chỉnh sửa đơn hàng: ${updated.customer} / ${updated.spec}${updated.routing ? " — quy trình: " + updated.routing.map(amgStageLabel).join(" → ") : ""}`, updated.id);

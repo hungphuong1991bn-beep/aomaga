@@ -79,6 +79,22 @@ function normalizeOrderStages(order) {
 //  5) Dây bện loại TC (vd "7/0.2TC") -> Kéo tinh, Kéo siêu tinh, Mạ thiếc, Bện — thành phẩm tại Bện.
 // Kéo trung là công đoạn NỘI BỘ cung cấp phôi — chỉ xuất hiện trong BOM của đơn hàng
 // khi đơn đó được ghi nhận thành phẩm trực tiếp tại Kéo trung (mục 1).
+// HAI NHÁNH ĐỘC LẬP sau Kéo trung: Kéo tinh HOẶC Kéo siêu tinh.
+const AMG_BRANCH_STAGE = { tinh: "keo_tinh", sieu_tinh: "keo_sieu_tinh" };
+const AMG_BRANCH_LABEL = { tinh: "Nhánh Kéo tinh", sieu_tinh: "Nhánh Kéo siêu tinh" };
+function amgBranchOfRoute(keys) {
+  const t = keys.indexOf("keo_tinh") > -1, s = keys.indexOf("keo_sieu_tinh") > -1;
+  return t === s ? null : t ? "tinh" : "sieu_tinh";
+}
+function amgOrderBranch(order) {
+  if (!order) return null;
+  return AMG_BRANCH_STAGE[order.processBranch] ? order.processBranch : amgBranchOfRoute(getApplicableStages(order));
+}
+// Đơn cũ (quy trình nối tiếp) còn chứa CẢ HAI công đoạn → chờ người có quyền chọn nhánh, không tự đoán.
+function amgBranchPending(order) {
+  const r = getApplicableStages(order || {});
+  return r.indexOf("keo_tinh") > -1 && r.indexOf("keo_sieu_tinh") > -1;
+}
 function getApplicableStages(order) {
   // v46: đơn tạo ở tab Đơn hàng mới có quy trình do người tạo đơn chọn và xác nhận (order.routing).
   // Khi có, đây là NGUỒN DUY NHẤT của danh sách công đoạn (giữ đúng thứ tự đã xác nhận);
@@ -87,7 +103,8 @@ function getApplicableStages(order) {
   if (Array.isArray(order.routing) && order.routing.length > 0) {
     const seen = new Set();
     const keys = order.routing.filter(k => typeof k === "string" && STAGE_MAP[k] && !seen.has(k) && seen.add(k));
-    if (keys.length > 0) return keys;
+    const off = order.processBranch === "tinh" ? "keo_sieu_tinh" : order.processBranch === "sieu_tinh" ? "keo_tinh" : null;
+    if (keys.length > 0) return keys.filter(k => k !== off);
   }
   // Mục 1: Dây ủ mềm ghi nhận trực tiếp tại Kéo trung (có tên khách hàng) → dừng tại đây.
   // wireFinish="mềm" chỉ được đặt tường minh bởi handleKeoTrungEntry (khi chọn khách hàng)
@@ -99,10 +116,12 @@ function getApplicableStages(order) {
   const isTC = /\dTC\b/.test(specStr) || /TC$/.test(specStr);
 
   // Mục 3/4/5: mọi đơn còn lại (quy cách số đơn, BC, hoặc TC) đều bắt đầu từ Kéo tinh,
-  // luôn qua Kéo siêu tinh, rồi Ủ nhiệt (BC/số đơn) hoặc Mạ thiếc (TC), cộng Bện nếu là dây bện.
-  const keys = ["keo_tinh", "keo_sieu_tinh"];
-  keys.push(isTC ? "ma_thiec" : "u_nhiet");
-  if (isStranded) keys.push("ben");
+  // nhánh Kéo tinh: Ủ nhiệt (BC/số đơn) hoặc Mạ thiếc (TC), cộng Bện nếu là dây bện. Nhánh Kéo siêu tinh dừng tại Kéo siêu tinh.
+  const hasT = (order.stages?.keo_tinh?.done || 0) > 0, hasS = (order.stages?.keo_sieu_tinh?.done || 0) > 0;
+  const sieu = order.processBranch === "sieu_tinh" || (!order.processBranch && hasS && !hasT);
+  // Nhánh siêu tinh không tự phát sinh Ủ nhiệt / Mạ thiếc / Bện.
+  const keys = sieu ? ["keo_sieu_tinh"] : ["keo_tinh", isTC ? "ma_thiec" : "u_nhiet"];
+  if (!sieu && isStranded) keys.push("ben");
   // Giữ lại công đoạn nào đã có số liệu thực tế (phòng trường hợp dữ liệu cũ lệch quy tắc)
   STAGES.forEach(s => {
     const done = order.stages?.[s.key]?.done || 0;
