@@ -2,13 +2,13 @@
   "schema": 1,
   "app": "aomaga-mes",
   "channel": "staging",
-  "seq": 1797996679,
-  "version": "1.1.102",
-  "id": "1.1.102-311dead",
-  "build": 73,
-  "release": "releases/1.1.102-311dead",
-  "manifestSha256": "f9ab7a99600a476ef8d909834b3970e84986918b0c07516c2372a7f38a15150b",
-  "issuedAt": "2026-12-23T03:31:19.357Z",
+  "seq": 1798000898,
+  "version": "1.1.105",
+  "id": "1.1.105-be03067",
+  "build": 76,
+  "release": "releases/1.1.105-be03067",
+  "manifestSha256": "cb3cb2ad4d329b77a138630f6d521318c2710c9ced1c985802358cbcfe1990a7",
+  "issuedAt": "2026-12-23T04:41:38.421Z",
   "reason": "deploy",
   "minShell": {
     "electron": "1.1.0",
@@ -17,16 +17,16 @@
   "dataSchema": 1,
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Tài liệu (1 tệp)",
+    "Cập nhật Tài liệu, Đơn hàng & BOM (3 tệp)",
+    "Cập nhật Đơn hàng & BOM (1 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng và 3 mục khác (9 tệp)",
     "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
     "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 3 mục khác (14 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Kế hoạch sản xuất (3 tệp)",
-    "Cập nhật Tài liệu (1 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng (3 tệp)",
     "Cập nhật Kế hoạch sản xuất (1 tệp)",
     "Cập nhật Lõi hệ thống, Tài liệu, Khung ứng dụng và 2 mục khác (5 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng (7 tệp)",
-    "Cập nhật Dữ liệu, Tài liệu, Kế hoạch sản xuất (4 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng, Tổng quan và 3 mục khác (13 tệp)"
+    "Cập nhật Lõi hệ thống, Tài liệu, Cấu hình ứng dụng (7 tệp)"
   ]
 }
