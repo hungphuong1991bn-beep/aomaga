@@ -623,6 +623,38 @@ async function amgFlowFinishRun(p) {
     return { run: Object.assign({}, run, patch), stageCompleted, readyToComplete, orderCompleted: false, resumable, stageRemain };
   });
 }
+/* ---------- v93: XÁC NHẬN HOÀN THÀNH CÔNG ĐOẠN (độc lập với việc kết thúc lượt chạy) ----------
+   Trước đây cờ stageComplete chỉ ghi được từ hộp thoại Kết thúc lượt chạy → lượt đã kết thúc thì không còn cách xác nhận.
+   Quyền giống ô "Hoàn thành công đoạn" (plan + đúng tổ). Đọc lại đơn và lệnh; cổng khóa (đơn, công đoạn) để hai thiết bị chỉ ghi MỘT lần.
+   Không đụng lệnh, máy, sản lượng. Không hoàn thành đơn (vẫn là bước HOÀN THÀNH ĐƠN riêng). */
+async function amgFlowConfirmStage({ orderId, stageKey }) {
+  amgFlowRequire("plan", "xác nhận hoàn thành công đoạn");
+  amgFlowScope(stageKey, "xác nhận hoàn thành công đoạn");
+  // Kiểm tra trên đơn + danh sách lệnh mới nhất, trả về phần cần ghi (null = đã xác nhận trước đó)
+  const build = (order, runs) => {
+    if (order.status !== "completed" && order.stageComplete && order.stageComplete[stageKey]) return null;
+    const st = amgStageConfirmState(order, runs, stageKey);
+    if (!st.ok) throw new Error(st.reason);
+    const last = runs.filter(r => r.orderId === order.id && r.stageKey === stageKey && r.productionStatus === "completed")
+      .sort((a, b) => String(b.endedAt || "").localeCompare(String(a.endedAt || "")))[0];
+    const rec = { at: amgNowIso(), by: amgWho(), runId: last ? last.id : "", short: false, reason: "", doneAtClose: st.done };
+    return amgFlowBump(order, { stageComplete: Object.assign({}, order.stageComplete || {}, { [stageKey]: rec }) });
+  };
+  const log = (ctx, order) => amgFlowAudit(ctx, "stage_complete", `Xác nhận hoàn thành công đoạn ${amgStageLabel(stageKey)} của đơn ${order.customer || ""} / ${order.spec || ""} — đã chạy ${fmtNum(amgStageDone(order, stageKey))} / ${fmtNum(order.quantity)} ${amgOrderUnit(order)}`, order.id, { stageKey });
+  // Chỉ ghi các trường của cờ công đoạn (merge) để Tổ trưởng qua được cổng ghi; ctx.gate (ghi có điều kiện) chặn hai thiết bị cùng ghi.
+  return amgFlowTx(async ctx => {
+    const order = await ctx.get(FS.orders, orderId);
+    if (!order) throw new Error("Không tìm thấy đơn hàng");
+    const rev = await amgGroupRevRead(ctx, orderId, stageKey);
+    const snap = await window.__db.collection(AMG_FLOW_COLS.runs).get();
+    const patch = build(order, snap.docs.map(d => amgNormalizeRun(Object.assign({ id: d.id }, d.data()))));
+    if (!patch) return { duplicate: true, order };
+    ctx.gate = () => amgFlowGroupGate(orderId, stageKey, rev);
+    ctx.set(FS.orders, order.id, patch, true);
+    log(ctx, order);
+    return { duplicate: false, order: Object.assign({}, order, patch) };
+  });
+}
 /* ---------- v92: MỞ LẠI CÔNG ĐOẠN (đã bị xác nhận hoàn thành thiếu số lượng) ----------
    Dùng cho đơn đã lỡ bị đóng công đoạn (stageComplete[key]) khi thực tế còn sản lượng cần chạy. CHỈ Admin/Quản đốc (quyền "manager"), BẮT BUỘC lý do.
    Chỉ gỡ cờ hoàn thành của ĐÚNG công đoạn đó; không xóa lệnh, sản lượng, lịch sử. Bản ghi cờ cũ được lưu vào order.stageReopenHistory (nhật ký + audit).
