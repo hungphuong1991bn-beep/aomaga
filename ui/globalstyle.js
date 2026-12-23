@@ -610,6 +610,25 @@ function GlobalStyle() {
     .pl-cell .amg-pill::before{flex:0 0 auto;margin-top:.42em;width:6px;height:6px;}
     .pl-hdr>div:last-child{text-align:center !important;}
     .pl-act .mes-btn,.pl-act button{padding-left:8px;padding-right:8px;font-size:var(--fs-sm);min-height:32px;}
+    /* v94 — dòng kế hoạch thấp: máy phụ trách trải ngang, nút thao tác xếp 2 cột */
+    .pl-hdr,.pl-row:not(.pl-row--card){column-gap:8px;}
+    .pl-row:not(.pl-row--card){align-items:start;row-gap:8px;padding-top:10px;padding-bottom:10px;}
+    .pl-flow{display:flex;flex-direction:column;gap:7px;min-width:0;}
+    .pl-prog{min-width:0;}
+    .pl-prog-line{display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);}
+    .pl-prog-bar{flex:1;min-width:40px;}
+    .pl-delivery{display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
+    .pl-machines{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px 10px;min-width:0;padding:6px 10px;border-radius:var(--r-md);background:color-mix(in srgb,var(--c-inset) 70%,transparent);border:1px solid var(--c-border);}
+    .pl-machines--empty{background:transparent;border:0;padding-top:0;padding-bottom:0;font-size:var(--fs-xs);}
+    .pl-machines-l{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-xs);font-weight:700;color:var(--c-dim);}
+    .pl-count{min-width:20px;padding:0 6px;border-radius:999px;background:var(--c-panel);border:1px solid var(--c-border2);text-align:center;color:var(--c-text);}
+    .pl-chips{display:flex;flex-wrap:wrap;gap:4px;min-width:0;}
+    .pl-machines .amg-pill{white-space:nowrap;padding:1px 8px;border-radius:999px;align-items:center;}
+    .pl-machines .amg-pill::before{display:none;}
+    .pl-who{min-width:0;overflow-wrap:anywhere;}
+    .pl-row:not(.pl-row--card) .pl-act{flex-direction:row;flex-wrap:wrap;gap:5px;}
+    .pl-row:not(.pl-row--card) .pl-act button{width:auto;flex:1 1 calc(50% - 3px);min-width:0;min-height:30px;padding-left:3px;padding-right:3px;font-size:var(--fs-xs);}
+    .pl-row:not(.pl-row--card) .pl-act button[data-testid^="stage-confirm-row-"]{flex-basis:100%;}
     .cust-box{position:relative;}
     .cust-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;margin:0;padding:4px;list-style:none;max-height:260px;overflow-y:auto;background:var(--c-panel);border:1px solid var(--c-border2);border-radius:var(--r-md);box-shadow:var(--sh-lg,0 10px 28px rgba(0,0,0,.22));}
     .cust-head{padding:5px 9px 3px;font-size:var(--fs-xs);font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--c-faint);}

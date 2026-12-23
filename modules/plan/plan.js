@@ -38,23 +38,23 @@ function amgKpiTile(label, value, color, active, onClick, sub) {
 function RunChips({ openRuns }) {
   // v84: mỗi lệnh mở = chip máy kèm chấm trạng thái (chạy = xanh lá sáng nhẹ · tạm dừng = vàng cam · chờ = xanh dương)
   if (!openRuns || openRuns.length === 0) return rkh("span", { style: { color: COLORS.textFaint, fontSize: FZ(12) } }, "Chưa có máy");
-  return rkh("div", { style: { display: "flex", gap: 4, flexWrap: "wrap" } }, openRuns.map(r => {
+  return rkh("div", { className: "pl-chips" }, [...openRuns].sort((a, b) => amgNaturalCmp(a.machineId, b.machineId)).map(r => {
     const m = amgLiveMeta(r.productionStatus), rm = amgRunStatusMeta(r.productionStatus);
     return rkh("span", { key: r.id, className: "amg-pill mes-mono", "data-lv-state": m.key, title: `${r.machineId} · ${amgStageLabel(r.stageKey)} · ${rm.label} · ${r.operator || "—"} · ${fmtNum(r.producedQuantity || 0)}/${fmtNum(r.plannedQuantity)}`, style: { background: m.color + "1f", color: m.color, border: `1px solid ${m.color}55`, display: "inline-flex", alignItems: "center", gap: 5 } }, rkh(LivePulseIndicator, { state: r.productionStatus }), r.machineId);
   }));
 }
-/* ---------- v54: bảng Kế hoạch sản xuất — bố cục cột chuyên nghiệp ----------
-   8 cột, mỗi ô tự xuống dòng (không cắt chữ, không chồng chữ). Không còn cột Mã đơn: đơn gọi bằng Khách hàng + Quy cách.
+/* ---------- v94: bảng Kế hoạch sản xuất — dòng thấp, máy phụ trách trải ngang ----------
+   9 cột thông tin + một dải "Máy phụ trách" rộng hết dòng (nhiều máy không còn kéo cao cột hẹp).
    Rộng ≥ AMG_PLAN_WIDE_MIN: bảng nhiều cột; hẹp hơn: thẻ gọn có đủ thông tin. */
-const AMG_PLAN_WIDE_MIN = 1330;
-const AMG_PLAN_COLS = "40px minmax(124px,1.5fr) minmax(112px,1.3fr) minmax(78px,.8fr) minmax(92px,.75fr) minmax(80px,.7fr) minmax(112px,1.1fr) minmax(128px,1.3fr) minmax(80px,.8fr) minmax(94px,.7fr) minmax(106px,.9fr) minmax(96px,.7fr)";
-const AMG_PLAN_HEAD = [["STT", "c"], ["Khách hàng", ""], ["Quy cách", ""], ["Nguyên liệu", ""], ["Mức ưu tiên", ""], ["Số lượng", ""], ["Quy trình", ""], ["Tiến độ công đoạn", ""], ["Máy phụ trách", ""], ["Ngày giao", ""], ["Trạng thái", ""], ["Thao tác", "r"]];
+const AMG_PLAN_WIDE_MIN = 960;
+const AMG_PLAN_COLS = "30px minmax(100px,1.3fr) minmax(84px,1fr) minmax(58px,.6fr) minmax(84px,.7fr) minmax(76px,.7fr) minmax(190px,2.4fr) minmax(108px,1fr) minmax(128px,1fr)";
+const AMG_PLAN_HEAD = [["STT", "c"], ["Khách hàng", ""], ["Quy cách", ""], ["Nguyên liệu", ""], ["Mức ưu tiên", ""], ["Số lượng", ""], ["Quy trình & tiến độ", ""], ["Giao hàng & trạng thái", ""], ["Thao tác", "r"]];
 
 // Người vận hành + ca của các lệnh đang mở (đọc từ chính lệnh máy)
 function RunWho({ openRuns }) {
   const rs = openRuns || [], ops = [...new Set(rs.map(r => r.operator).filter(Boolean))], sh = [...new Set(rs.map(r => r.shift).filter(Boolean))];
   if (!rs.length) return null;
-  return rkh("div", { "data-col": "who", className: "pl-sub", style: { marginTop: 4 } }, `${ops.join(", ") || "Chưa có người vận hành"}${sh.length ? " · " + sh.join(", ") : ""}`);
+  return rkh("div", { "data-col": "who", className: "pl-sub pl-who" }, `${ops.join(", ") || "Chưa có người vận hành"}${sh.length ? " · " + sh.join(", ") : ""}`);
 }
 function PlanRow({ i, no, wide, runs, can, openModal }) {
   const o = i.order, bm = amgBucketMeta(i.bucket), info = i.info, rdy = amgOrderReadiness(o), un = amgOrderUnit(o);
@@ -69,15 +69,20 @@ function PlanRow({ i, no, wide, runs, can, openModal }) {
     rkh("div", { className: "pl-main pl-num mes-mono" }, fmtNum(o.quantity), rkh("span", { className: "amg-unit" }, un)),
     rkh("div", { "data-col": "finished", className: "pl-sub pl-num" }, `Xong ${fmtNum(rdy.finished)}`),
     rkh("div", { className: "pl-sub pl-num" }, `Còn ${fmtNum(Math.max(0, (rdy.qty || 0) - rdy.finished))}`));
-  const progress = rkh("div", { className: "pl-cell", "data-col": "progress" }, info ? rkh(React.Fragment, null,
-    rkh("div", { style: { fontSize: FZ(12.5), fontWeight: 800, color: amgStageColor(i.stageKey), marginBottom: 4 } }, amgStageLabel(i.stageKey)),
-    rkh("div", { style: { display: "flex", alignItems: "center", gap: 8 } }, rkh("div", { style: { flex: 1, minWidth: 40 } }, rkh(ProgressBar, { pct: info.pct })), rkh("span", { className: "mes-mono pl-num", style: { fontSize: FZ(12.5), fontWeight: 700, flexShrink: 0 } }, info.pct === null ? "—" : Math.round(info.pct) + "%")),
-    rkh("div", { className: "pl-sub pl-num", style: { marginTop: 4 } }, `${fmtNum(info.done)} / ${fmtNum(info.qty)} · còn ${info.remain === null ? "—" : fmtNum(Math.max(0, info.remain))}`)) :
+  const progress = rkh("div", { className: "pl-prog", "data-col": "progress" }, info ? rkh(React.Fragment, null,
+    rkh("div", { className: "pl-prog-line" },
+      rkh("b", { style: { color: amgStageColor(i.stageKey) } }, amgStageLabel(i.stageKey)),
+      rkh("div", { className: "pl-prog-bar" }, rkh(ProgressBar, { pct: info.pct })),
+      rkh("b", { className: "mes-mono pl-num" }, info.pct === null ? "—" : Math.round(info.pct) + "%")),
+    rkh("div", { className: "pl-sub pl-num" }, `${fmtNum(info.done)} / ${fmtNum(info.qty)} · còn ${info.remain === null ? "—" : fmtNum(Math.max(0, info.remain))}`)) :
     rkh("span", { style: { color: COLORS.violet, fontWeight: 800, fontSize: FZ(12.5) } }, "Đủ công đoạn"));
   const due = rkh("div", { className: "pl-cell mes-mono pl-num", "data-col": "due", style: { color: dueColor, fontWeight: i.life.overdue || i.life.dueSoon ? 800 : 600 } }, o.deliveryDate ? amgFmtDate(o.deliveryDate) : "—",
     i.life.overdue && rkh("div", { className: "pl-sub", style: { color: COLORS.red, fontWeight: 700 } }, "Quá hạn"),
     i.life.dueSoon && !i.life.overdue && rkh("div", { className: "pl-sub", style: { color: COLORS.amber, fontWeight: 700 } }, i.life.days === 0 ? "Hôm nay" : `Còn ${i.life.days} ngày`));
-  const machines = rkh("div", { className: "pl-cell", "data-col": "machines" }, rkh(RunChips, { openRuns: i.openRuns }), rkh(RunWho, { openRuns: i.openRuns }));
+  const nRun = (i.openRuns || []).length;
+  const machines = rkh("div", { className: "pl-machines" + (nRun ? "" : " pl-machines--empty"), "data-col": "machines" },
+    rkh("span", { className: "pl-machines-l" }, "Máy phụ trách", nRun > 0 && rkh("b", { className: "pl-count" }, nRun)),
+    rkh(RunChips, { openRuns: i.openRuns }), rkh(RunWho, { openRuns: i.openRuns }));
   // v92: đơn đã KẾT THÚC LƯỢT CHẠY nhưng còn sản lượng → hiển thị rõ "Đã kết thúc lượt chạy – Còn X kg – Có thể phân máy tiếp" (KHÔNG phải "Hoàn thành công đoạn")
   const resumeText = i.resumable ? amgResumeLabel(info, un) : null;
   const status = rkh("div", { className: "pl-cell", "data-col": "status" }, pill(bm.color, bm.label),
@@ -89,13 +94,15 @@ function PlanRow({ i, no, wide, runs, can, openModal }) {
     can.manager && i.bucket === "stage_done" && rkh(Button, { size: "sm", variant: "primary", onClick: () => can.completeOrder(o) }, "HOÀN THÀNH ĐƠN"),
     rkh(Button, { size: "sm", onClick: () => openModal({ kind: "detail", orderId: o.id }) }, "Chi tiết"));
   const click = () => openModal({ kind: "detail", orderId: o.id });
+  const flow = rkh(StageChips, { order: o, runs, compact: true });
   if (wide) return rkh("div", { className: "amg-row pl-row", "data-order": o.id, style: { "--pl-cols": AMG_PLAN_COLS, borderLeftColor: bm.color }, onClick: click },
-    stt, cust, spec, mat, prio, qty, rkh("div", { className: "pl-cell" }, rkh(StageChips, { order: o, runs, compact: true })), progress, machines, due, status, act);
+    stt, cust, spec, mat, prio, qty, rkh("div", { className: "pl-cell pl-flow" }, flow, progress),
+    rkh("div", { className: "pl-cell pl-delivery" }, due, status), act, machines);
   return rkh("div", { className: "amg-row pl-row pl-row--card", "data-order": o.id, style: { borderLeftColor: bm.color }, onClick: click },
     rkh("div", { className: "pl-card-top" }, rkh("div", { style: { flex: "1 1 200px", minWidth: 0, display: "flex", gap: 10, alignItems: "flex-start" } }, rkh("span", { className: "pl-stt-badge mes-mono" }, no), rkh("div", { style: { minWidth: 0 } }, cust)), rkh("div", { className: "pl-card-st" }, status, due)),
-    rkh(StageChips, { order: o, runs, compact: true }),
-    rkh("div", { className: "pl-card-grid" }, rkh(KV, { label: "Quy cách" }, spec), rkh(KV, { label: "Nguyên liệu" }, mat), rkh(KV, { label: "Mức ưu tiên" }, prio), rkh(KV, { label: "Số lượng" }, qty), rkh(KV, { label: "Tiến độ công đoạn" }, progress), rkh(KV, { label: "Máy phụ trách" }, machines)),
-    act);
+    rkh("div", { className: "pl-flow" }, flow, progress),
+    rkh("div", { className: "pl-card-grid" }, rkh(KV, { label: "Quy cách" }, spec), rkh(KV, { label: "Nguyên liệu" }, mat), rkh(KV, { label: "Mức ưu tiên" }, prio), rkh(KV, { label: "Số lượng" }, qty)),
+    machines, act);
 }
 
 
@@ -186,14 +193,14 @@ function PlanBoard({ orders, machines, runs, can, openModal, isAdmin, initialQ, 
     { key: "due", label: "Ngày giao", export: i => amgFmtDate(i.order.deliveryDate) }, { key: "prio", label: "Ưu tiên", export: i => amgPriorityMeta(i.order.priority).label },
     { key: "bucket", label: "Nhóm kế hoạch", export: i => amgBucketMeta(i.bucket).label }
   ];
-  const sel = { className: "mes-input", style: { width: "auto", minWidth: 130, maxWidth: 200 } };
+  const sel = { className: "mes-input", style: { width: "auto", flex: "1 1 112px", minWidth: 108, maxWidth: 200 } };
   const dateIn = (v, set, title) => rkh("input", { className: "mes-input", type: "date", title, value: v, onChange: e => set(e.target.value), style: { width: "auto" } });
   const dirty = only || q || bucket !== "all" || stage !== "all" || prio !== "all" || fMachine !== "all" || fCust !== "all" || dFrom || dTo;
   return rkh("div", null,
     rkh("div", { className: "pm-kpis", style: { gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,138px),1fr))" } },
       ["unassigned", "assigned", "running", "paused", "stage_done", "waiting_next"].map(k => { const m = amgBucketMeta(k); return amgKpiTile(m.label, counts[k], m.color, bucket === k, () => setBucket(b => (b === k ? "all" : k))); })),
     rkh("div", { className: "amg-toolbar", style: { marginBottom: 10 } },
-      rkh("div", { style: { position: "relative", flex: "1 1 220px", minWidth: 200 } }, rkh(Search, { size: 14, style: { position: "absolute", left: 10, top: 10, color: COLORS.textFaint } }),
+      rkh("div", { style: { position: "relative", flex: "2 1 180px", minWidth: 170 } }, rkh(Search, { size: 14, style: { position: "absolute", left: 10, top: 10, color: COLORS.textFaint } }),
         rkh("input", { className: "mes-input", style: { paddingLeft: 30, width: "100%" }, placeholder: "Tìm khách hàng, quy cách, nguyên liệu, mã máy...", value: q, onChange: e => setQ(e.target.value) })),
       rkh("select", Object.assign({ value: fMachine, onChange: e => setFMachine(e.target.value), title: "Lọc theo máy đang giữ lệnh" }, sel), rkh("option", { value: "all" }, "Mọi máy"), rkh("option", { value: "none" }, "Chưa có máy"), machineGroups.map(([g, ids]) => rkh("optgroup", { key: g, label: g }, ids.map(id => rkh("option", { key: id, value: id }, id))))),
       rkh("select", Object.assign({ value: stage, onChange: e => setStage(e.target.value) }, sel), rkh("option", { value: "all" }, "Mọi công đoạn"), STAGES.map(s => rkh("option", { key: s.key, value: s.key }, s.label))),

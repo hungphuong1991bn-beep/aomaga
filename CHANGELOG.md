@@ -1,3 +1,8 @@
+# v94 · Kế hoạch sản xuất: bố cục gọn, máy phụ trách trải ngang
+- Máy phụ trách chuyển thành dải ngang dưới mỗi đơn (kèm số lượng máy, người vận hành, ca) nên dòng không còn bị kéo cao.
+- Gộp Quy trình + Tiến độ, Ngày giao + Trạng thái; nút thao tác xếp 2 cột. Bảng hiển thị từ bề rộng 960px (trước 1330px).
+- Không đổi dữ liệu, nghiệp vụ, quyền. Nâng `?v=94.0` và cache `mes-v94-plan-compact`.
+
 # v82.1 · Quản trị: giao diện mới, tối ưu điện thoại
 - Tài khoản & phân quyền: bỏ bảng (bị ép cột trên điện thoại làm tên rớt từng chữ), thay bằng danh sách thẻ có ảnh đại diện chữ cái, vai trò màu, nút sửa/xóa 42px; bộ lọc theo vai trò (Admin / Quản đốc / Tổ trưởng / Nhân viên / Đã khóa) kèm số lượng.
 - Nhật ký: dạng thẻ trên điện thoại, lưới trên máy tính. Thẻ trạng thái 2×2 trên điện thoại. Thanh tab dính đầu trang, tự cuộn tới tab đang chọn.
