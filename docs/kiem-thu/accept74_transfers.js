@@ -33,7 +33,7 @@ const page = () => mount('React.createElement(TransferPage,{extra:X.extra,orders
   await until(async () => R('window.__rtdbStatus.state') === 'online', 2000, 'không kết nối');
   await A(`const bt=db.batch();genMachineSeed().forEach(m=>bt.set(db.collection(FS.machines).doc(m.id),m));await bt.commit();`);
   const mk = (id, extra) => A(`const stages={};STAGES.forEach(s=>stages[s.key]={done:0,remain:0});
-    const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"0.254BC",materialCode:"B",quantity:1000,orderDate:"2026-11-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","keo_sieu_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
+    const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"0.254BC",materialCode:"B",quantity:1000,orderDate:"2026-11-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
     await db.collection(FS.orders).doc(o.id).set(o);`);
   await mk('O1', { customer: 'Công ty Điện Cáp Á Châu', spec: '0.254BC', quantity: 1000 });
   await mk('O2', { customer: 'Hoàng Gia', spec: '7/0.2TC', quantity: 500, routing: ['keo_tinh', 'ma_thiec', 'ben'] });

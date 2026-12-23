@@ -29,7 +29,7 @@ const runsOf = async oid => (await list('productionRuns')).filter(r => r.orderId
 const isLive = r => ['assigned', 'running', 'paused'].includes(r.productionStatus);
 const natural = (a, b) => a.localeCompare(b, 'vi', { numeric: true });
 const mk = (id, qty, doneMap, extra) => A(`const stages={};STAGES.forEach(s=>stages[s.key]={done:0,remain:0});Object.assign(stages,${JSON.stringify(doneMap || {})});
-  const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"0.254",materialCode:"B",quantity:${qty},orderDate:"2026-12-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","keo_sieu_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
+  const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"0.254",materialCode:"B",quantity:${qty},orderDate:"2026-12-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
   await db.collection(FS.orders).doc(o.id).set(o);`);
 // Phân một máy bằng đường "phân nhiều máy" (tạo nhóm) — đúng đường giao diện dùng cho Kéo tinh
 const create = (dv, order, stage, machines, total) => dv.J(`return await amgFlowAssignMulti({orderId:"${order}",stageKey:"${stage}",shift:"Ca Ngày",operator:"Tran A",startNow:true,autoSplit:true,total:${JSON.stringify(total)},splitGroup:"SG-${order}",items:${JSON.stringify(machines.map(m => ({ runId: 'R-' + order + '-' + m, machineId: m })))}})`);
@@ -54,7 +54,7 @@ const C = x => Math.round(x * 100); // kg → xu (so sánh chính xác)
   out.push(`(máy Kéo tinh dùng làm KTI-03: ${K3}; Ủ nhiệt: ${UN.slice(0, 2).join(', ')})`);
 
   /* ===== TÌNH HUỐNG 1 ===== */
-  await mk('FOU', 16500, {}, { customer: 'FOUSINE', spec: '46/0.240BC', routing: ['keo_tinh', 'keo_sieu_tinh', 'u_nhiet', 'ben'] });
+  await mk('FOU', 16500, {}, { customer: 'FOUSINE', spec: '46/0.240BC', routing: ['keo_tinh', 'u_nhiet', 'ben'] });
   let run1;
   await T('1a. Đơn FOUSINE 16.500 kg chạy trên máy, ghi 9.499,3 kg', async () => {
     const r = await create(D, 'FOU', 'keo_tinh', [K3], 16500); eq(r.runs.length, 1); run1 = r.runs[0];
@@ -198,7 +198,7 @@ const C = x => Math.round(x * 100); // kg → xu (so sánh chính xác)
   /* ===== Ủ nhiệt: một máy nhiều mã hàng không bị ảnh hưởng ===== */
   await T('7. Ủ nhiệt (một máy nhiều đơn): kết thúc lượt chạy của một đơn → đơn kia vẫn chạy; đơn vừa kết thúc phân lại được', async () => {
     const um = UN[0];
-    await mk('AN1', 1000, { keo_sieu_tinh: { done: 800, remain: 0 } }, {}); await mk('AN2', 700, { keo_sieu_tinh: { done: 700, remain: 0 } }, {});
+    await mk('AN1', 1000, { keo_sieu_tinh: { done: 800, remain: 0 } }, { routing: ['keo_sieu_tinh', 'u_nhiet'] }); await mk('AN2', 700, { keo_sieu_tinh: { done: 700, remain: 0 } }, { routing: ['keo_sieu_tinh', 'u_nhiet'] });
     const asg = (oid, id) => J(`return await amgFlowAssign({runId:"${id}",orderId:"${oid}",machineId:"${um}",stageKey:"u_nhiet",plannedQuantity:500,shift:"Ca Ngày",operator:"A",startNow:true,knownMachineRunIds:[]})`);
     const a1 = await asg('AN1', 'R-AN1'), a2 = await asg('AN2', 'R-AN2'); eq((await get('machines', um)).openRunIds.length, 2);
     await outp(D, 'R-AN1', 300, 'OUT-AN1'); const f = await finish(D, 'R-AN1');

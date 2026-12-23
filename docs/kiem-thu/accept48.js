@@ -1,5 +1,5 @@
 /* v48 — Kiểm thử luồng: routing → phân lệnh → thời gian/sản lượng → hoàn thành công đoạn → hoàn thành đơn → lưu trữ.
-   Đơn thử: DP001 Kéo trung→Kéo tinh→Kéo siêu tinh→Ủ nhiệt | DP002 Kéo tinh→Kéo siêu tinh | DP003 Kéo trung→Kéo tinh
+   Đơn thử: DP001 Kéo trung→Kéo tinh→Mạ thiếc→Ủ nhiệt | DP002 Kéo tinh→Mạ thiếc | DP003 Kéo trung→Kéo tinh
    (dùng đúng 6 công đoạn và số máy hiện có; không thêm công đoạn/máy). */
 const {load}=require('./harness');
 const t=load({fake:!!process.env.FAKE});
@@ -22,22 +22,22 @@ const ids=(arr)=>arr.map(o=>o.id).sort();
 (async()=>{
   as('admin','Quản trị');
   await A(`const b=db.batch();genMachineSeed().forEach(m=>b.set(db.collection(FS.machines).doc(m.id),m));await b.commit();`);
-  const ORD=['keo_trung','keo_tinh','keo_sieu_tinh','u_nhiet'];
-  await mk('DP001',ORD,{quantity:1000}); await mk('DP002',['keo_tinh','keo_sieu_tinh'],{quantity:500}); await mk('DP003',['keo_trung','keo_tinh'],{quantity:300});
+  const ORD=['keo_trung','keo_tinh','ma_thiec','u_nhiet'];
+  await mk('DP001',ORD,{quantity:1000}); await mk('DP002',['keo_tinh','ma_thiec'],{quantity:500}); await mk('DP003',['keo_trung','keo_tinh'],{quantity:300});
   await A(`await db.collection(FS.orders).doc("DP-OLD").set({id:"DP-OLD",customer:"KH-OLD",spec:"0.2",quantity:100,stages:{},orderDate:"2026-10-01"})`); // đơn cũ chưa xác nhận quy trình
   const forStage=async st=>{ const os=await list('orders'),rs=await list('productionRuns'); return J(`const x=amgOrdersForStage(${JSON.stringify(os)},${JSON.stringify(rs)},"${st}");return {e:x.eligible.map(o=>o.id).sort(),w:x.waiting.map(w=>w.order.id).sort()}`); };
 
   await T('1. Mỗi công đoạn chỉ hiện đúng đơn có công đoạn đó trong routing đã xác nhận',async()=>{
     const kt=await forStage('keo_trung'); eq(kt.e,['DP001','DP003']); eq(kt.w,[]);
     const kti=await forStage('keo_tinh'); eq(kti.e,['DP002'],'DP002 bắt đầu ở Kéo tinh'); eq(kti.w,['DP001','DP003'],'DP001/DP003 chờ Kéo trung có sản lượng');
-    const kst=await forStage('keo_sieu_tinh'); eq(kst.w.concat(kst.e).sort(),['DP001','DP002']);
+    const kst=await forStage('ma_thiec'); eq(kst.w.concat(kst.e).sort(),['DP001','DP002']);
     const un=await forStage('u_nhiet'); eq(un.w.concat(un.e),['DP001']);
-    const ma=await forStage('ma_thiec'); eq(ma.w.concat(ma.e),[],'không công đoạn nào trong routing → trống');
+    const ma=await forStage('keo_sieu_tinh'); eq(ma.w.concat(ma.e),[],'không công đoạn nào trong routing → trống');
   });
   await T('2. Đơn chưa xác nhận quy trình: xử lý riêng, KHÔNG suy diễn, KHÔNG phân lệnh được',async()=>{
     const os=await list('orders');
     eq(J_(R(`amgUnconfirmedOrders(${JSON.stringify(os)}).map(o=>o.id)`)),['DP-OLD']);
-    for(const st of ['keo_tinh','keo_sieu_tinh','u_nhiet','keo_trung']) ok(!(await forStage(st)).e.concat((await forStage(st)).w).includes('DP-OLD'),'DP-OLD lọt vào '+st);
+    for(const st of ['keo_tinh','ma_thiec','u_nhiet','keo_trung']) ok(!(await forStage(st)).e.concat((await forStage(st)).w).includes('DP-OLD'),'DP-OLD lọt vào '+st);
     await rej(asg('RX','DP-OLD','KTI-01','keo_tinh',50),'chưa xác nhận quy trình');
     eq((await list('productionRuns')).length,0,'không tạo lệnh');
   });
@@ -92,7 +92,7 @@ const ids=(arr)=>arr.map(o=>o.id).sort();
     await rej(asg('R-X','DP001','KT-02','keo_trung',10),'đã hoàn thành');
     ok(!(await forStage('keo_trung')).e.includes('DP001'),'DP001 biến mất khỏi Kéo trung');
     ok((await forStage('keo_tinh')).e.includes('DP001'),'DP001 xuất hiện ở Kéo tinh');
-    ok(!(await forStage('keo_sieu_tinh')).e.includes('DP001'),'chưa tới Kéo siêu tinh');
+    ok(!(await forStage('ma_thiec')).e.includes('DP001'),'chưa tới Mạ thiếc');
     eq(R(`amgPlanBucket(${JSON.stringify(o)},[]).bucket`),'waiting_next');
     ok(o.status!=='completed','chưa chuyển sang hoàn thành quá sớm');
   });
@@ -105,7 +105,7 @@ const ids=(arr)=>arr.map(o=>o.id).sort();
     ok((await get('orders','DP001')).stageComplete.keo_tinh.short);
   });
   await T('11. Hoàn thành lần lượt công đoạn còn lại; công đoạn cuối KHÔNG tự hoàn thành đơn, báo chờ xác nhận',async()=>{
-    for(const [st,m,n] of [['keo_sieu_tinh','KST-01',1],['u_nhiet','UN-01',2]]){
+    for(const [st,m,n] of [['ma_thiec','MT-01',1],['u_nhiet','UN-01',2]]){
       await asg('T'+n,'DP001',m,st,900); await out1('T'+n,'DP001',m,st,900,'t'+n);
       const f=await A(`return await amgFlowFinishRun({runId:"T${n}",completeStage:true,shortReason:"giao theo số đã làm"})`);
       if(st==='u_nhiet'){ ok(f.readyToComplete&&!f.orderCompleted); } else ok(!f.readyToComplete);
@@ -133,7 +133,7 @@ const ids=(arr)=>arr.map(o=>o.id).sort();
   await T('14. Đơn completed biến khỏi mọi danh sách đang hoạt động; còn nguyên dữ liệu lịch sử',async()=>{
     const os=await list('orders'),rs=await list('productionRuns'); const o=os.find(x=>x.id==='DP001');
     eq(R(`${JSON.stringify(os)}.filter(amgIsActiveOrder).some(o=>o.id==="DP001")`),false);
-    for(const st of ['keo_trung','keo_tinh','keo_sieu_tinh','u_nhiet']) ok(!(await forStage(st)).e.concat((await forStage(st)).w).includes('DP001'),'DP001 còn ở '+st);
+    for(const st of ['keo_trung','keo_tinh','ma_thiec','u_nhiet']) ok(!(await forStage(st)).e.concat((await forStage(st)).w).includes('DP001'),'DP001 còn ở '+st);
     ok(rs.filter(r=>r.orderId==='DP001').length===6,'lệnh còn đủ'); ok(rs.filter(r=>r.orderId==='DP001').every(r=>!R(`amgIsOpenRun(${JSON.stringify(r)})`)));
     await rej(asg('R-Z','DP001','KT-01','keo_trung',1),'hoàn thành'); await rej(out1('R-DP1-KT','DP001','KT-01','keo_trung',1,'late'),'hoàn thành');
     const iss=R(`amgRunIssues(${JSON.stringify(rs)},${JSON.stringify(os)},${JSON.stringify(await list('machines'))}).filter(i=>i.kind==="run_on_completed_order")`); eq(iss.length,0);

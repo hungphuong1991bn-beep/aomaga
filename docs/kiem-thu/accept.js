@@ -41,7 +41,7 @@ const A=async code=>await t.run('(async()=>{'+code+'})()');
    const o=await get('orders','ORD-T3'); eq(R(`getApplicableStages(${JSON.stringify(o)})`),['keo_tinh','u_nhiet']);
  });
  await T('Đơn cũ vẫn suy công đoạn theo quy cách',async()=>{
-   const o=await get('orders','ORD001'); ok(!o.routing); eq(R(`getApplicableStages(${JSON.stringify(o)})`).slice(0,2),['keo_tinh','keo_sieu_tinh']);
+   const o=await get('orders','ORD001'); ok(!o.routing); eq(R(`getApplicableStages(${JSON.stringify(o)})`).slice(0,2),['keo_tinh','u_nhiet']);
  });
  const KT01=R('genMachineSeed().find(m=>m.typeKey==="keo_trung").id'); // KT-01
  await T('4. Phân đơn vào KT-01',async()=>{

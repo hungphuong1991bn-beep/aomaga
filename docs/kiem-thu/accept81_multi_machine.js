@@ -18,7 +18,7 @@ const USERS = [ADMIN, MGR, EMP, LEAD];
 const fails = async code => { try { await A(code); } catch (e) { return e || new Error('falsy'); } return null; };
 const ord = id => list('orders').then(l => l.find(o => o.id === id));
 const mk = (id, qty, doneMap, extra) => A(`const stages={};STAGES.forEach(s=>stages[s.key]={done:0,remain:0});Object.assign(stages,${JSON.stringify(doneMap || {})});
-  const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"${(extra && extra.spec) || '0.245'}",materialCode:"B",quantity:${qty},orderDate:"2026-12-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","keo_sieu_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
+  const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"${(extra && extra.spec) || '0.245'}",materialCode:"B",quantity:${qty},orderDate:"2026-12-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
   await db.collection(FS.orders).doc(o.id).set(o);`);
 const machinesOf = async stage => (await list('machines')).filter(m => m.stage === stage).map(m => m.id).sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
 const multi = (order, stage, items, extra) => J(`return await amgFlowAssignMulti(Object.assign({orderId:"${order}",stageKey:"${stage}",shift:"Ca Ngày",operator:"A",startNow:true,items:${JSON.stringify(items)}},${JSON.stringify(extra || {})}))`);
@@ -110,7 +110,7 @@ const runs = async () => list('productionRuns');
 
   /* ---------- KÉO SIÊU TINH ---------- */
   await T('9-12. Kéo siêu tinh: một mã nhiều máy song song, vượt đơn, tổng hợp đúng về mã/đơn', async () => {
-    await mk('S1', 1000, { keo_tinh: { done: 3000, remain: 0 } });
+    await mk('S1', 1000, { keo_trung: { done: 3000, remain: 0 } }, { routing: ['keo_trung', 'keo_sieu_tinh'] });
     const busy = new Set((await runs()).filter(r => ['assigned', 'running', 'paused'].includes(r.productionStatus)).map(r => r.machineId));
     const free = KST.filter(m => !busy.has(m)).slice(0, 3); eq(free.length, 3);
     await multi('S1', 'keo_sieu_tinh', free.map((m, i) => ({ runId: 'R-S1-' + i, machineId: m, plannedQuantity: 400 })));

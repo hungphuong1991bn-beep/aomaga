@@ -28,7 +28,7 @@ const runsOf = async oid => (await list('productionRuns')).filter(r => r.orderId
 const isLive = r => ['assigned', 'running', 'paused'].includes(r.productionStatus);
 const natural = (a, b) => a.localeCompare(b, 'vi', { numeric: true });
 const mk = (id, qty, doneMap, extra) => A(`const stages={};STAGES.forEach(s=>stages[s.key]={done:0,remain:0});Object.assign(stages,${JSON.stringify(doneMap || {})});
-  const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"0.254",materialCode:"B",quantity:${qty},orderDate:"2026-12-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","keo_sieu_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
+  const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"0.254",materialCode:"B",quantity:${qty},orderDate:"2026-12-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
   await db.collection(FS.orders).doc(o.id).set(o);`);
 // Phân một máy bằng đường "phân nhiều máy" (tạo nhóm) — đúng đường giao diện dùng cho Kéo tinh
 const create = (dv, order, stage, machines, total) => dv.J(`return await amgFlowAssignMulti({orderId:"${order}",stageKey:"${stage}",shift:"Ca Ngày",operator:"Tran A",startNow:true,autoSplit:true,total:${JSON.stringify(total)},splitGroup:"SG-${order}",items:${JSON.stringify(machines.map(m => ({ runId: 'R-' + order + '-' + m, machineId: m })))}})`);
@@ -93,10 +93,10 @@ const C = x => Math.round(x * 100); // kg → xu (so sánh chính xác)
   });
   await T('T4. Sau xác nhận: trạng thái hoàn thành, mất nút Phân máy/xác nhận, khóa phân máy + ghi sản lượng, công đoạn sau nhận đơn, xác nhận lại không ghi thêm', async () => {
     const info = await dom('T1', 'amgStageInfo(order,runs,"keo_tinh")'); eq(info.state, 'complete'); eq(info.resumable, false);
-    await render('T1', detail); ok(!hasBtn('stage-assign-keo_tinh') && !hasBtn('stage-confirm-keo_tinh')); ok(hasBtn('stage-assign-keo_sieu_tinh'));
+    await render('T1', detail); ok(!hasBtn('stage-assign-keo_tinh') && !hasBtn('stage-confirm-keo_tinh')); ok(hasBtn('stage-assign-u_nhiet'));
     eq((await dom('T1', 'amgStageAssignable(order,"keo_tinh")')).code, 'stage_done');
-    eq((await dom('T1', 'amgStageAssignable(order,"keo_sieu_tinh")')).ok, true);
-    eq((await dom('T1', 'amgPlanBucket(order,runs)')).stageKey, 'keo_sieu_tinh');
+    eq((await dom('T1', 'amgStageAssignable(order,"u_nhiet")')).ok, true);
+    eq((await dom('T1', 'amgPlanBucket(order,runs)')).stageKey, 'u_nhiet');
     ok(await fails(`await amgFlowAssignMulti({orderId:"T1",stageKey:"keo_tinh",shift:"Ca Ngày",operator:"A",autoSplit:true,total:10,splitGroup:"SGX",items:[{runId:"RX",machineId:"${KT[15]}"}]})`), 'vẫn phân máy được');
     const run = (await runsOf('T1'))[0];
     ok(await fails(`await amgFlowRecordOutput({clientKey:"LATE",runId:"${run.id}",orderId:"T1",machineId:"${run.machineId}",stageKey:"keo_tinh",qty:5,confirmWarnings:true})`), 'vẫn ghi được sản lượng');

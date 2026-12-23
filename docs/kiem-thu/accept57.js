@@ -43,7 +43,10 @@ async function refresh(){ const [machines,runs,orders]=await Promise.all([list('
   await mk('O6',{customer:"Chưa Xác Nhận",spec:"0.5",quantity:50,routing:undefined,routingConfirmed:false});
   await A(`await db.collection(FS.machines).doc("KTI-05").set({status:"broken",note:"Hỏng motor kéo"},{merge:true});
            await db.collection(FS.machines).doc("KTI-06").set({status:"maintenance",note:"Bảo dưỡng định kỳ"},{merge:true});`);
-  const asg=(runId,orderId,machineId,stageKey,qty,op,startNow)=>A(`await amgFlowAssign({runId:"${runId}",orderId:"${orderId}",machineId:"${machineId}",stageKey:"${stageKey}",plannedQuantity:${qty},shift:"Ca Ngày",operator:"${op}",startNow:${startNow}});`);
+  const asgRaw=(runId,orderId,machineId,stageKey,qty,op,startNow)=>A(`await amgFlowAssign({runId:"${runId}",orderId:"${orderId}",machineId:"${machineId}",stageKey:"${stageKey}",plannedQuantity:${qty},shift:"Ca Ngày",operator:"${op}",startNow:${startNow}});`);
+  // Mô phỏng dữ liệu có từ trước khi tách nhánh: phân lệnh theo một công đoạn, sau đó trả lại quy trình cũ của đơn.
+  const asg=async(...p)=>{const doc=`db.collection(FS.orders).doc("${p[1]}")`;const old=JSON.parse(await A(`return JSON.stringify((await ${doc}.get()).data().routing)`));
+    await A(`await ${doc}.set({routing:["${p[3]}"]},{merge:true})`);await asgRaw(...p);await A(`await ${doc}.set({routing:${JSON.stringify(old)}},{merge:true})`);};
   await asg('R1','O1','KTI-01','keo_tinh',600,'Nguyễn A',true);
   await A(`await amgFlowRecordOutput({clientKey:"k1",runId:"R1",orderId:"O1",machineId:"KTI-01",stageKey:"keo_tinh",qty:250});`);
   await asg('R2','O1','KST-01','keo_sieu_tinh',200,'Trần B',false);

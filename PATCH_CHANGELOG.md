@@ -1,3 +1,17 @@
+# v95.1 — Cập nhật bộ kiểm thử cho npm test (không đổi mã ứng dụng)
+- accept74, 81, 82, 86, 92, 93: đơn mẫu chỉ còn một nhánh; kiểm tra Kéo siêu tinh dùng đơn nhánh siêu tinh.
+- accept56, 57: giữ đơn chạy dở cả hai công đoạn, mô phỏng là dữ liệu có từ trước khi nâng cấp.
+- accept48, e2e48: bước thứ hai của quy trình nối tiếp đổi từ Kéo siêu tinh sang Mạ thiếc.
+- accept.js: đơn cũ suy ra Kéo tinh → Ủ nhiệt.
+- e2e_admin63: bảng đơn hàng 8 cột thay cho 13.
+
+# v95.1 — Giao diện tab Đơn hàng & BOM
+
+- modules/orders/ordersboard.js: 13 cột gộp còn 8; quy trình thành một dải ngang rộng hết dòng; bảng dùng từ vùng nội dung 900px (trước là 1290px).
+- ui/globalstyle.js: kiểu cho dải quy trình và các cột gộp.
+- index.html, sw.js, check_assets.js: phiên bản cache 95.1.
+- Đã kiểm: đo trên Chromium ở 960px và 1366px không tràn ngang; check_assets, accept52, 55, 84, 85, 95, roles, render, e2e_orders52 đạt. Chưa thử trên thiết bị thật.
+
 # v95.0 — Tách hai nhánh Kéo tinh / Kéo siêu tinh
 
 ## File đã sửa
@@ -16,9 +30,7 @@
 
 ## Kiểm thử (giả lập jsdom + RTDB giả)
 - accept95_branch: 8/8 đạt, gồm Test 1–5 và 7 của yêu cầu; Test 6 chỉ kiểm ở mức danh sách công đoạn.
-- Bộ test cũ dùng đơn mẫu chứa cả hai công đoạn (48, 56, 57, 74, 81, 82, 86, 92, 93) và accept.js SẼ BÁO LỖI với bản này do chốt chọn nhánh. Khi tạm tắt chốt: chỉ còn 3 mục lỗi, đều đòi hỏi quan hệ nối tiếp/suy luận cũ. Chưa cập nhật dữ liệu mẫu của các bộ này.
-- accept75_pipeline, accept77_goi_dau_ui: lỗi sẵn từ bản gốc, cùng số đạt/lỗi.
-- accept52, 55, 80, 83, 84, 85, 87, 88, 91, render, check_assets (đã đổi sang v=95.0): đạt.
+- (Đã xử lý ở bản sửa test bên dưới: các bộ test cũ dùng đơn mẫu chứa cả hai công đoạn.)
 - CHƯA kiểm thử: trình duyệt thật, TV Mode và báo cáo trên giao diện, Firebase nhiều thiết bị, e2e.
 
 ---

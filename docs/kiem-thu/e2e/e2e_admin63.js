@@ -12,7 +12,7 @@ const server=require('../fakertdb').makeServer();
   await clickText(/^Đơn hàng/); await sleep(900);
   const row=doc.querySelector('.od-row[data-order="D-1"]');
   ok('O1. Dòng đơn dùng kiểu chữ mới (od-row, ô quy cách, chip hạn giao)', !!row && !!row.querySelector('.od-spec') && !!row.querySelector('.od-cust') && !!row.querySelector('.od-prio'));
-  ok('O2. Đủ 13 cột tiêu đề (v66: bỏ Công đoạn hiện tại + Máy đang SX)', doc.querySelectorAll('.od-hdr>div').length===13, doc.querySelectorAll('.od-hdr>div').length);
+  ok('O2. Đủ 8 cột tiêu đề (v95.1: gộp cột, quy trình thành dải ngang)', doc.querySelectorAll('.od-hdr>div').length===8 && !!row.querySelector('.od-steps'), doc.querySelectorAll('.od-hdr>div').length);
   await clickText(/^Quản trị hệ thống|^Quản trị/); await sleep(900);
   ok('A1. Trang quản trị có thẻ trạng thái + 5 tab', doc.querySelectorAll('.ad-stat').length===4 && doc.querySelectorAll('.ad-tab[data-tab]').length===5, doc.querySelectorAll('.ad-tab').length);
   for(const k of ['data','update','audit','accounts']){ const b=doc.querySelector(`.ad-tab[data-tab="${k}"]`); click(b); await sleep(250); ok('A2. Mở tab '+k+' không lỗi', doc.querySelector('.ad-tab.is-on')===b && txt(doc.querySelector('.ad-root')).length>80); }

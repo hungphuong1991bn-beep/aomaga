@@ -1,5 +1,5 @@
 /* v48 — E2E giao diện toàn luồng (đơn → routing → phân lệnh → chạy → ghi SL → tạm dừng → kết thúc → hoàn thành công đoạn → hoàn thành đơn → lưu trữ → thiết bị khác → mở lại).
-   Công đoạn dùng đúng 6 công đoạn hiện có. DP001: Kéo trung→Kéo tinh→Kéo siêu tinh→Ủ nhiệt | DP002: Kéo tinh→Kéo siêu tinh | DP003: Kéo trung→Kéo tinh */
+   Công đoạn dùng đúng 6 công đoạn hiện có. DP001: Kéo trung→Kéo tinh→Mạ thiếc→Ủ nhiệt | DP002: Kéo tinh→Mạ thiếc | DP003: Kéo trung→Kéo tinh */
 const {boot}=require('./e2e_lib');
 const E=boot(); const {w,doc,errs,sleep,A,db,sha,nativeSet,txt,findBtn,click,clickText,modal}=E;
 let pass=0,fail=0; const ok=(n,c,x)=>{ if(c){pass++;console.log('PASS '+n);} else {fail++;console.log('FAIL '+n+(x!==undefined?' :: '+x:''));} };
@@ -24,7 +24,7 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
   JSON.parse(await A('return JSON.stringify(genMachineSeed())')).forEach(m=>db.__seed('machines',m.id,m));
   db.__seed('users','admin',{username:'admin',fullName:'Quản trị',role:'admin',pwHash:sha('amg:admin:test')});
   const mk=async(id,route,q,bom)=>{const j=await A(`const stages={};STAGES.forEach(s=>stages[s.key]={done:0,remain:0});const o=normalizeOrderStages({id:"${id}",customer:"KH-${id}",spec:"0.254BC",materialCode:"B",quantity:${q},orderDate:"2026-11-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:${JSON.stringify(route)},routingConfirmed:true${bom?',bom:[{id:"B1",material:"Đồng cathode",norm:1.02,unit:"kg",note:"hao hụt 2%"}]':''}});return JSON.stringify(o);`);db.__seed('orders',id,JSON.parse(j));};
-  await mk('DP001',['keo_trung','keo_tinh','keo_sieu_tinh','u_nhiet'],1000,true); await mk('DP002',['keo_tinh','keo_sieu_tinh'],500); await mk('DP003',['keo_trung','keo_tinh'],300);
+  await mk('DP001',['keo_trung','keo_tinh','ma_thiec','u_nhiet'],1000,true); await mk('DP002',['keo_tinh','ma_thiec'],500); await mk('DP003',['keo_trung','keo_tinh'],300);
   db.__seed('orders','DP-OLD',{id:'DP-OLD',customer:'KH-DPOLD',spec:'0.2',quantity:100,stages:{},orderDate:'2026-10-01'});
   await sleep(200);
   Object.keys(db.__store.orders||{}).filter(id=>!/^DP/.test(id)).forEach(id=>w.__server.patch({['orders/'+id]:null})); await sleep(300); // cô lập dữ liệu: bỏ đơn mẫu do app tự gieo khi CSDL trống
@@ -32,7 +32,7 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
   await clickText(/^Đăng nhập/); await sleep(800);
 
   // 1-2. Mỗi công đoạn chỉ hiện đúng đơn có trong routing đã xác nhận
-  const KT=(await stageMachine('keo_trung'))[0], KTI=(await stageMachine('keo_tinh'))[0], KST=(await stageMachine('keo_sieu_tinh'))[0], UN=(await stageMachine('u_nhiet'))[0];
+  const KT=(await stageMachine('keo_trung'))[0], KTI=(await stageMachine('keo_tinh'))[0], MT=(await stageMachine('ma_thiec'))[0], UN=(await stageMachine('u_nhiet'))[0];
   await wizardOpen('Kéo trung'); await clickText(new RegExp('^'+KT+'$'),modal()); await sleep(200);
   let sel=modal().querySelector('select.mes-input'); let eo=enabledOpts(sel).sort();
   ok('1. Kéo trung chỉ hiện DP001, DP003', JSON.stringify(eo)==='["DP001","DP003"]', JSON.stringify(eo));
@@ -41,10 +41,10 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
   await wizardOpen('Kéo tinh'); await clickText(new RegExp('^'+KTI+'$'),modal()); await sleep(200); sel=modal().querySelector('select.mes-input'); eo=enabledOpts(sel).sort();
   ok('1c. Kéo tinh đủ điều kiện: chỉ DP002; DP001/DP003 hiện mờ "chờ công đoạn trước"', JSON.stringify(eo)==='["DP002"]'&&/DP001[^|]*chờ/.test(txt(modal()))&&/DP003[^|]*chờ/.test(txt(modal())), JSON.stringify(eo));
   await clickText(/^Hủy$/,modal()); await sleep(200);
-  await wizardOpen('Kéo siêu tinh'); await clickText(new RegExp('^'+KST+'$'),modal()); await sleep(200); sel=modal().querySelector('select.mes-input');
-  ok('1d. Kéo siêu tinh không có đơn đủ điều kiện (DP001/DP002 chưa có SL công đoạn trước)', enabledOpts(sel).length===0, JSON.stringify(enabledOpts(sel)));
+  await wizardOpen('Mạ thiếc'); await clickText(new RegExp('^'+MT+'$'),modal()); await sleep(200); sel=modal().querySelector('select.mes-input');
+  ok('1d. Mạ thiếc không có đơn đủ điều kiện (DP001/DP002 chưa có SL công đoạn trước)', enabledOpts(sel).length===0, JSON.stringify(enabledOpts(sel)));
   await clickText(/^Hủy$/,modal()); await sleep(200);
-  const MT=(await stageMachine('ma_thiec'))[0]; await wizardOpen('Mạ thiếc'); await clickText(new RegExp('^'+MT+'$'),modal()); await sleep(200); ok('1e. Mạ thiếc: không đơn nào có công đoạn này trong routing → danh sách trống', enabledOpts(modal().querySelector('select.mes-input')).length===0 && !/DP00[123]/.test([...modal().querySelector('select.mes-input').options].map(o=>o.text).join('|'))); await clickText(/^Hủy$/,modal()); await sleep(200);
+  const KST=(await stageMachine('keo_sieu_tinh'))[0]; await wizardOpen('Kéo siêu tinh'); await clickText(new RegExp('^'+KST+'$'),modal()); await sleep(200); ok('1e. Kéo siêu tinh: không đơn nào có công đoạn này trong routing → danh sách trống', enabledOpts(modal().querySelector('select.mes-input')).length===0 && !/DP00[123]/.test([...modal().querySelector('select.mes-input').options].map(o=>o.text).join('|'))); await clickText(/^Hủy$/,modal()); await sleep(200);
   ok('1f. Đơn chưa xác nhận quy trình nằm khung riêng ở Kế hoạch', /1 đơn chưa xác nhận quy trình/.test(txt(doc.body)), (txt(doc.body).match(/\d+ đơn chưa xác nhận quy trình/)||['không thấy khung'])[0]+' | tổng đơn trong CSDL: '+store('orders').length);
 
   // 3-8. Phân DP001 vào máy kéo trung, xác nhận chạy, ghi 100 kg, tạm dừng/tiếp tục, kết thúc
@@ -83,7 +83,7 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
   eo=enabledOpts(modal().querySelector('select.mes-input')).sort(); ok('9. DP001 chuyển sang công đoạn kế (Kéo tinh), cùng DP002', eo.includes('DP001')&&eo.includes('DP002'), JSON.stringify(eo));
   await clickText(/^Hủy$/,modal()); await sleep(200);
   const k=await A(`await amgFlowAssign({runId:"x1",orderId:"DP001",machineId:"${KTI}",stageKey:"keo_tinh",plannedQuantity:1000,operator:"B",shift:"Ca Ngày",startNow:true});await amgFlowRecordOutput({clientKey:"c1",runId:"x1",orderId:"DP001",machineId:"${KTI}",stageKey:"keo_tinh",qty:1000});await amgFlowFinishRun({runId:"x1",completeStage:true});
-    await amgFlowAssign({runId:"x2",orderId:"DP001",machineId:"${KST}",stageKey:"keo_sieu_tinh",plannedQuantity:1000,operator:"B",shift:"Ca Ngày",startNow:true});await amgFlowRecordOutput({clientKey:"c2",runId:"x2",orderId:"DP001",machineId:"${KST}",stageKey:"keo_sieu_tinh",qty:1000});await amgFlowFinishRun({runId:"x2",completeStage:true});return 1`); await sleep(500);
+    await amgFlowAssign({runId:"x2",orderId:"DP001",machineId:"${MT}",stageKey:"ma_thiec",plannedQuantity:1000,operator:"B",shift:"Ca Ngày",startNow:true});await amgFlowRecordOutput({clientKey:"c2",runId:"x2",orderId:"DP001",machineId:"${MT}",stageKey:"ma_thiec",qty:1000});await amgFlowFinishRun({runId:"x2",completeStage:true});return 1`); await sleep(500);
 
   // 11-12. Công đoạn cuối (Ủ nhiệt) qua giao diện → hộp HOÀN THÀNH ĐƠN
   await wizardRun('Ủ nhiệt',UN,'DP001','Lê C',1000); await click(findBtn(/Xác nhận bắt đầu chạy máy/,modal())); await sleep(600);
@@ -108,7 +108,7 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
   await clickText(/Phân lệnh \(Công đoạn/); await sleep(300); await clickText(/^Ủ nhiệt$/,modal()); await clickText(new RegExp('^'+UN+'$'),modal()); await sleep(150);
   ok('13b. DP001 không còn trong danh sách phân lệnh Ủ nhiệt', !enabledOpts(modal().querySelector('select.mes-input')).includes('DP001')); await clickText(/^Hủy$/,modal()); await sleep(200);
   await go(/Giám sát máy móc/); ok('13c. Không máy nào còn hiển thị DP001', ![...doc.querySelectorAll('.amg-mcard')].some(c=>/DP001/.test(txt(c))));
-  await go(/Đơn hàng hoàn thành/); ok('14. DP001 xuất hiện ở tab Đơn hàng hoàn thành đủ thông tin', rows().length===0&&/DP001/.test(txt(doc.body))&&/Hoàn thành đủ SL/.test(txt(doc.body))&&/Quản trị/.test(txt(doc.body))&&/Kéo trung → Kéo tinh → Kéo siêu tinh → Ủ nhiệt/.test(txt(doc.body)));
+  await go(/Đơn hàng hoàn thành/); ok('14. DP001 xuất hiện ở tab Đơn hàng hoàn thành đủ thông tin', rows().length===0&&/DP001/.test(txt(doc.body))&&/Hoàn thành đủ SL/.test(txt(doc.body))&&/Quản trị/.test(txt(doc.body))&&/Kéo trung → Kéo tinh → Mạ thiếc → Ủ nhiệt/.test(txt(doc.body)));
   const tr=[...doc.querySelectorAll('article[data-order]')].find(r=>/DP001/.test(txt(r))); await click(tr); await sleep(400); m=modal();
   ok('15. Chi tiết: công đoạn + máy', /Kéo trung/.test(txt(m))&&/Ủ nhiệt/.test(txt(m)));
   await clickText(/^Lịch sử máy$/,m); await sleep(150); ok('15b. Lịch sử máy có đủ lệnh', store('productionRuns').filter(r=>r.orderId==='DP001').every(r=>txt(modal()).includes(r.machineId)));
@@ -118,7 +118,7 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
   await click(findBtn(/^Đóng$/,modal())); await sleep(200);
   // bộ lọc công đoạn
   const stSel=[...doc.querySelectorAll('select.mes-input')].find(s=>[...s.options].some(o=>/Mọi công đoạn/.test(o.text)));
-  nativeSet(stSel,'ma_thiec'); await sleep(200); ok('16. Lọc công đoạn Mạ thiếc → không có đơn', !/DP001/.test(txt(doc.querySelector('table')||doc.body))||/Không có đơn/.test(txt(doc.body))); nativeSet(stSel,'u_nhiet'); await sleep(200); ok('16b. Lọc Ủ nhiệt → thấy DP001', /DP001/.test(txt(doc.body)));
+  nativeSet(stSel,'keo_sieu_tinh'); await sleep(200); ok('16. Lọc công đoạn Kéo siêu tinh → không có đơn', !/DP001/.test(txt(doc.querySelector('table')||doc.body))||/Không có đơn/.test(txt(doc.body))); nativeSet(stSel,'u_nhiet'); await sleep(200); ok('16b. Lọc Ủ nhiệt → thấy DP001', /DP001/.test(txt(doc.body)));
 
   // 17. Thiết bị khác (cửa sổ thứ hai dùng chung CSDL) + tải lại
   const E2=require('./e2e_lib').boot({server:w.__server}); await E2.sleep(500);

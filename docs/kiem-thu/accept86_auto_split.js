@@ -30,7 +30,7 @@ const runsOf = async oid => (await list('productionRuns')).filter(r => r.orderId
 const live = rs => rs.filter(r => ['assigned', 'running', 'paused'].includes(r.productionStatus));
 const natural = (a, b) => a.localeCompare(b, 'vi', { numeric: true });
 const mk = (id, qty, doneMap, extra) => A(`const stages={};STAGES.forEach(s=>stages[s.key]={done:0,remain:0});Object.assign(stages,${JSON.stringify(doneMap || {})});
-  const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"${(extra && extra.spec) || '0.254'}",materialCode:"B",quantity:${qty},orderDate:"2026-12-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","keo_sieu_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
+  const o=normalizeOrderStages(Object.assign({id:"${id}",customer:"KH-${id}",spec:"${(extra && extra.spec) || '0.254'}",materialCode:"B",quantity:${qty},orderDate:"2026-12-01",deliveryDate:"2026-12-30",priority:"normal",stages,finishedDone:0,finishedShort:0,routing:["keo_tinh","u_nhiet"],routingConfirmed:true},${JSON.stringify(extra || {})}));
   await db.collection(FS.orders).doc(o.id).set(o);`);
 let KT = [], KST = [];
 const freeOf = async (all, n) => { const busy = new Set((await list('productionRuns')).filter(r => ['assigned', 'running', 'paused'].includes(r.productionStatus)).map(r => r.machineId)); const f = all.filter(m => !busy.has(m)).slice(0, n); if (f.length < n) throw new Error('không đủ máy rảnh: cần ' + n + ' có ' + f.length); return f; };
@@ -197,7 +197,7 @@ const reb = async (oid, stage, p) => rebalance(D, Object.assign({ orderId: oid, 
     eq((await ord('DD')).stages.keo_tinh.done, 1490.5);
   });
   await T('D3. Kéo siêu tinh: cùng cơ chế (1 mã / 3 máy, 1.000 kg → 333,34 + 333,33 + 333,33)', async () => {
-    await mk('SS', 1000, { keo_tinh: { done: 2000, remain: 0 } }); const f = await freeOf(KST, 3); await create(D, 'SS', 'keo_sieu_tinh', f, 1000);
+    await mk('SS', 1000, {}, { routing: ['keo_sieu_tinh', 'u_nhiet'] }); const f = await freeOf(KST, 3); await create(D, 'SS', 'keo_sieu_tinh', f, 1000);
     const g = await groupNow('SS', 'keo_sieu_tinh'); eq(g.map(x => x.plannedQuantity), [333.34, 333.33, 333.33]); eq(sumC(g), 100000);
     await reb('SS', 'keo_sieu_tinh', { total: 1000, addItems: [{ runId: 'R-SS-x', machineId: (await freeOf(KST, 1))[0], operator: 'C' }] });
     eq(sumC(await groupNow('SS', 'keo_sieu_tinh')), 100000); eq((await groupNow('SS', 'keo_sieu_tinh')).map(x => x.plannedQuantity), [250, 250, 250, 250]);
@@ -340,7 +340,7 @@ const reb = async (oid, stage, p) => rebalance(D, Object.assign({ orderId: oid, 
   });
   await T('H1. TỔ TRƯỞNG (lỗi thực tế v86 ban đầu): lập nhóm, thêm máy, bỏ máy, đổi tổng, hủy lệnh đều được — không bị chặn quyền, không ghi vào tài liệu đơn', async () => {
     const LEADER = { username: 'leader', role: 'leader', fullName: 'Phùng Văn Tuyến' };
-    await mk('LD', 1000, { keo_tinh: { done: 2000, remain: 0 } }); D.setUser(LEADER);
+    await mk('LD', 1000, {}, { routing: ['keo_sieu_tinh', 'u_nhiet'] }); D.setUser(LEADER);
     try {
       const f = await freeOf(KST, 6);
       const orderBefore = JSON.stringify(await ord('LD'));
