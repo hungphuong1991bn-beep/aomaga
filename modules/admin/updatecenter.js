@@ -302,6 +302,8 @@ function UpdateCenterCard() {
           ucH("div", { className: "uc-tl-h" }, ucH("b", null, h.type + (h.version ? " v" + h.version : "")), ucH("small", null, ucFmtMs(h.ts))),
           h.note ? ucH("div", { className: "uc-tl-n" }, h.note) : null))) : ucH("div", { className: "uc-empty" }, "Chưa có sự kiện cập nhật nào trên thiết bị này."))),
 
+    ucH(ReleaseEditor, null),
+
     ucH(AmgAppInfo, null));
 }
 // Biểu tượng nhãn phiên bản (dùng icon sẵn có để không thêm tài nguyên mới)

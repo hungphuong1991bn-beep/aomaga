@@ -277,6 +277,7 @@ function TopBar({
         h("div", { style: { fontSize: FZ(AMG_TYPE.md), fontWeight: 600, color: COLORS.text } }, currentUser.fullName),
         h("div", { style: { fontSize: FZ(AMG_TYPE.xs), color: COLORS.textFaint } }, [roleLabel, unit].filter(Boolean).join(" · "))),
       h("div", { style: { width: 34, height: 34, borderRadius: 999, background: amgIsPower(currentUser) ? COLORS.copper : COLORS.blue, display: "flex", alignItems: "center", justifyContent: "center", fontSize: FZ(AMG_TYPE.md), fontWeight: 700, color: "#FFFFFF", flexShrink: 0 } }, (currentUser.fullName || "?").trim().charAt(0).toUpperCase()),
+      h(IconButton, { icon: History, onClick: () => window.dispatchEvent(new Event("amg-releases-open")), title: "Lịch sử phiên bản" }),
       h(IconButton, { icon: LogOut, onClick: onLogout, title: "Đăng xuất" })));
 }
 
@@ -312,7 +313,7 @@ function UpdateDetailModal({ onClose, cur, next, status, notes }) {
   return h(Modal, { title: "Chi tiết phiên bản mới", onClose, width: 640 },
     h("div", { className: "mes-card", style: { padding: "6px 14px", marginBottom: 12 } }, kv("Phiên bản hiện tại", cur || "—"), kv("Phiên bản mới", next || "—"), kv("Trạng thái", status)),
     h("div", { className: "amg-upd-h" }, "NỘI DUNG CẬP NHẬT"),
-    notes.length ? h("ul", { className: "amg-upd-notes" }, notes.map((t, i) => h("li", { key: i }, t))) : h("div", { className: "amg-upd-muted" }, "Bản phát hành này chưa có mô tả chi tiết."),
+    window.AMG_RELEASES && window.AMG_RELEASES.get(next) ? h("div", { className: "rl-scroll" }, h(ReleaseBody, { rel: window.AMG_RELEASES.get(next) })) : notes.length ? h("ul", { className: "amg-upd-notes" }, notes.map((t, i) => h("li", { key: i }, t))) : h("div", { className: "amg-upd-muted" }, "Bản phát hành này chưa có mô tả chi tiết."),
     h("div", { className: "amg-upd-h", style: { marginTop: 14 } }, "LỊCH SỬ THAY ĐỔI PHIÊN BẢN"),
     hist === null ? h("div", { className: "amg-upd-muted" }, "Đang đọc từ máy chủ phát hành…") :
       hist.items.length === 0 ? h("div", { className: "amg-upd-muted" }, hist.err || "Máy chủ phát hành chưa có lịch sử.") :

@@ -79,6 +79,7 @@ const APP = [
   './modules/keotrung/keotrung.js',
   './modules/admin/userform.js',
   './modules/admin/backupcard.js',
+  './modules/system/releasenotes.js',
   './modules/admin/updatecenter.js',
   './modules/admin/accounts.js',
   './modules/admin/admin.js',
