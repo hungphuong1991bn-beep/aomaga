@@ -27,6 +27,7 @@ const closeKebab=async()=>{ doc.dispatchEvent(new w.KeyboardEvent('keydown',{key
   await asg('R4','OP-4','KTI-06',100,'Phạm D'); await A(`await amgFlowRecordOutput({clientKey:"o4",runId:"R4",orderId:"OP-4",machineId:"KTI-06",stageKey:"keo_tinh",qty:100}); await amgFlowFinishRun({runId:"R4",completeStage:true})`);
   await sleep(300);
   await clickText(/^Điều hành sản xuất/); await sleep(700);
+  for(let i=0;i<50&&store('productionRuns').some(r=>r.id==='R4'&&['running','paused','assigned'].includes(r.productionStatus));i++) await sleep(100); // chờ lệnh R4 đã kết thúc được ghi xuống kho dữ liệu
   const runs=store('productionRuns'), open=runs.filter(r=>['running','paused','assigned'].includes(r.productionStatus)), today=new Date().toISOString().slice(0,10);
   ok('P1. Mở được tab Điều hành sản xuất (tiêu đề MES, đồng hồ, ca, trạng thái đồng bộ, nút Chế độ TV) với tab "Giám sát sản xuất"', /ĐIỀU HÀNH SẢN XUẤT/.test(txt(doc.body))&&/Giám sát sản xuất/.test(txt(doc.body))&&!!doc.querySelector('.ops-clock')&&/Ca (Ngày|Đêm)/.test(txt(doc.querySelector('.ops-head')))&&!!doc.querySelector('.ops-head [role=status]')&&!!findBtn(/^Chế độ TV$/));
   ok('P2. KPI "Lệnh máy đang mở" khớp dữ liệu Firebase', tileVal('Lệnh máy đang mở').startsWith(String(open.length)), tileVal('Lệnh máy đang mở')+' vs '+open.length);
