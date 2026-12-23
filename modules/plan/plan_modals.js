@@ -439,6 +439,26 @@ function FinishRunModal({ run, orders, runs, onClose, onDone }) {
       rkh(Button, { variant: "primary", disabled: busy || blocked || (needReason && shortReason.trim().length < 3), onClick: submit }, busy ? "Đang lưu..." : completeStage ? "Kết thúc lượt chạy & hoàn thành công đoạn" : "Kết thúc lượt chạy & giải phóng máy")));
 }
 
+/* ---------- v93: Xác nhận hoàn thành công đoạn (không cần lệnh đang chạy) ---------- */
+function ConfirmStageModal({ order, stageKey, runs, onClose, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const unit = amgOrderUnit(order), next = amgNextStage(order, stageKey), st = amgStageConfirmState(order, runs, stageKey);
+  async function submit() {
+    if (busy) return; setBusy(true); setError("");
+    try {
+      const r = await amgFlowConfirmStage({ orderId: order.id, stageKey });
+      onDone(r.duplicate ? "Công đoạn đã được xác nhận hoàn thành trước đó" : `Đã xác nhận hoàn thành công đoạn ${amgStageLabel(stageKey)}. ${next ? `Đơn chuyển sang công đoạn ${amgStageLabel(next)} — hãy phân máy.` : "Đây là công đoạn cuối: bấm HOÀN THÀNH ĐƠN để đóng đơn."}`);
+      onClose();
+    } catch (e) { setError(e.message || String(e)); setBusy(false); }
+  }
+  return rkh(Modal, { title: `Xác nhận hoàn thành công đoạn · ${amgStageLabel(stageKey)}`, onClose, width: 520 },
+    amgSummaryRows(order, [["Đã làm (cộng dồn mọi lượt)", `${fmtNum(amgStageDone(order, stageKey))} ${unit}`], ["Số lượng đặt", `${fmtNum(order.quantity)} ${unit}`]]),
+    rkh(AmgNotice, { tone: st.ok ? "info" : "warn" }, st.ok ? "Sau khi xác nhận, công đoạn này không phân máy thêm được." : st.reason),
+    error && rkh(AmgNotice, { tone: "err" }, error),
+    rkh("div", { style: { display: "flex", gap: 10, justifyContent: "flex-end" } }, rkh(Button, { onClick: onClose }, "Hủy"), rkh(Button, { variant: "primary", "data-testid": "confirm-stage-submit", disabled: busy || !st.ok, onClick: submit }, busy ? "Đang lưu..." : "Xác nhận hoàn thành")));
+}
+
 /* ---------- v92: Mở lại công đoạn (đã bị đóng khi chưa đủ số lượng) — Admin/Quản đốc, bắt buộc lý do ---------- */
 function ReopenStageModal({ order, stageKey, onClose, onDone }) {
   const [reason, setReason] = useState("");

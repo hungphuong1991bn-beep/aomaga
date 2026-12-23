@@ -298,6 +298,20 @@ function amgStageInfo(order, runs, stageKey) {
     resumeRemain: resumable ? (remain === null ? null : Math.max(0, remain)) : null
   };
 }
+// v93: ĐIỀU KIỆN XÁC NHẬN HOÀN THÀNH CÔNG ĐOẠN (không cần lệnh đang mở). Dùng chung cho nút và tầng dữ liệu.
+// Sản lượng = order.stages[key].done (cộng dồn mọi lượt, mọi máy). code: no_order | completed | unconfirmed | not_in_route | stage_done | open_runs | not_enough
+function amgStageConfirmState(order, runs, stageKey) {
+  if (!order) return { ok: false, code: "no_order", reason: "Không tìm thấy đơn hàng" };
+  if (order.status === "completed") return { ok: false, code: "completed", reason: "Đơn đã hoàn thành" };
+  if (!amgIsFlowOrder(order)) return { ok: false, code: "unconfirmed", reason: "Đơn chưa xác nhận quy trình sản xuất" };
+  if (amgOrderRoute(order).indexOf(stageKey) < 0) return { ok: false, code: "not_in_route", reason: "Công đoạn không nằm trong quy trình của đơn" };
+  if (amgStageComplete(order, stageKey)) return { ok: false, code: "stage_done", reason: `Công đoạn ${amgStageLabel(stageKey)} đã được xác nhận hoàn thành` };
+  const open = (runs || []).filter(r => r && r.orderId === order.id && r.stageKey === stageKey && amgIsOpenRun(r));
+  if (open.length) return { ok: false, code: "open_runs", reason: `Công đoạn còn lệnh đang mở trên máy ${open.map(r => r.machineId).join(", ")} — kết thúc lượt chạy trước` };
+  const q = amgStageQty(order), done = amgStageDone(order, stageKey);
+  if (q === null || done < q * AMG_STAGE_SHORT_TOL) return { ok: false, code: "not_enough", reason: `Chưa đủ sản lượng để xác nhận (${done.toLocaleString("vi-VN")} / ${q === null ? "—" : q.toLocaleString("vi-VN")})` };
+  return { ok: true, code: "ok", reason: "", done, qty: q };
+}
 // v92: nhãn trạng thái "đã kết thúc lượt chạy" (null nếu công đoạn không ở trạng thái này). unit: "kg" | "m".
 function amgResumeLabel(info, unit) {
   if (!info || !info.resumable) return null;

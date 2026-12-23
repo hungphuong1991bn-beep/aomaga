@@ -1,3 +1,30 @@
+# PATCH_CHANGELOG — v93.0 Xác nhận hoàn thành công đoạn sau khi chạy tiếp
+
+## Nguyên nhân
+Cờ hoàn thành công đoạn (`stageComplete`) chỉ ghi được từ ô tích trong hộp thoại "Kết thúc lượt chạy", tức là phải còn lệnh đang mở.
+Nếu lượt chạy đã kết thúc mà không tích ô này, công đoạn đủ sản lượng vẫn kẹt ở "Chờ xác nhận hoàn thành công đoạn" và không có nút nào để xác nhận.
+Phần cộng dồn sản lượng (`order.stages[công đoạn].done`) vẫn đúng.
+
+## Đã sửa
+- `domain/flow.js`: thêm `amgStageConfirmState` — đủ sản lượng cộng dồn (dung sai 99,5% như quy tắc hiện có), không còn lệnh mở, chưa xác nhận, đơn chưa hoàn thành.
+- `data/flowdata.js`: thêm `amgFlowConfirmStage` — ghi thời gian, người xác nhận, sản lượng lúc xác nhận; nhật ký `stage_complete`; chống hai thiết bị ghi trùng. Không đụng lệnh, máy, sản lượng.
+- `modules/plan/plan_modals.js`: hộp thoại xác nhận.
+- `modules/plan/plan.js`, `multimachine_ui.js`: nút "Xác nhận hoàn thành công đoạn" ở dòng kế hoạch, chi tiết đơn, bảng máy.
+- `index.html`, `sw.js`: phiên bản 93.0 để thiết bị tải mã mới.
+
+## Quyền
+Giống ô "Hoàn thành công đoạn" cũ (quyền kế hoạch/điều hành). "HOÀN THÀNH ĐƠN" vẫn chỉ Admin/Quản đốc.
+Màn hình Điều hành/TV không có nút mới; hiển thị theo cùng dữ liệu đơn.
+
+## Kiểm thử (jsdom + Realtime Database giả lập, chưa chạy trên Firebase/thiết bị thật)
+- `accept93_confirm_stage.js`: 8/8, chạy lặp 3 lần. Gồm đủ 6 tình huống yêu cầu, quyền Nhân viên và Tổ trưởng.
+- Hồi quy: đạt, trừ `accept78_force_update`, `ota_core`, `ota_android` (lỗi như trên source gốc do thiếu môi trường build) và `e2e_ops52` mục P2 (chập chờn, xảy ra cả trên source gốc).
+
+## Đơn đang kẹt
+Không cần sửa dữ liệu: cập nhật xong, vào Kế hoạch sản xuất → bấm "Xác nhận hoàn thành công đoạn".
+
+---
+
 # PATCH_CHANGELOG — v92.0 Kết thúc lượt chạy ≠ hoàn thành đơn · Phân máy lại đơn đang dở
 
 **Nguyên tắc:** KẾT THÚC LƯỢT CHẠY KHÔNG ĐỒNG NGHĨA VỚI HOÀN THÀNH CÔNG ĐOẠN/ĐƠN. Đơn còn sản lượng luôn phân máy lại được. Không đổi cấu trúc dữ liệu cũ (chỉ thêm trường tùy chọn), không cần migration, không phải xóa dữ liệu.
