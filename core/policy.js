@@ -185,6 +185,7 @@ function amgCheckWrite(user, col, op, docId, data, prev) {
   // v60: dấu xóa / lịch sử khôi phục chỉ do lớp đồng bộ ghi (xóa đơn, khôi phục có kiểm soát) — không ai (kể cả Admin) ghi tay qua db.collection()
   if (col === "tombstones" || col === "tombstoneLog") return { ok: false, reason: "Dấu xóa chỉ do hệ thống ghi (xóa đơn / khôi phục có kiểm soát)" };
   if (col === "users") return amgIsRoot(user) ? { ok: true } : { ok: false, reason: "Chỉ Admin được lập/sửa/xóa tài khoản và phân quyền" };
+  if (col === "appReleases") return user.role === "admin" ? { ok: true } : { ok: false, reason: "Chỉ Admin được soạn và phát hành phiên bản" };
   if (amgIsPower(user)) return { ok: true };
   if (amgIsLeader(user)) { const lr = amgCheckLeaderWrite(user, col, op, docId, data, prev); if (lr) return lr; }
   // v82: mẻ ủ nhiệt cũ (v81) và sổ bàn giao gối đầu (v75) đã gỡ bỏ — dữ liệu cũ chỉ còn để lưu trữ, chỉ Admin/Quản đốc (đã trả về ở trên) được ghi (đánh dấu đã chuyển).

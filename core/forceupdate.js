@@ -400,7 +400,14 @@
     els.cur.b.textContent = RUN_VERSION && RUN_VERSION !== 'dev' ? 'v' + RUN_VERSION : '—'; els.cur.em.textContent = 'Mã build: ' + (RUN_ID || '—');
     els.nw.b.textContent = r.version ? 'v' + r.version : '—'; els.nw.em.textContent = 'Mã build: ' + (r.buildId || '—');
     els.dt.textContent = fmtDate(r.releaseDate);
-    var notes = r.releaseNotes || [], key = notes.join('\u0001');   // chỉ dựng lại danh sách khi nội dung đổi → giữ nguyên vị trí cuộn
+    var rel = window.AMG_RELEASES && window.AMG_RELEASES.get(r.version);
+    var notes = r.releaseNotes || [];
+    if (rel) {
+      notes = (rel.intro ? [rel.intro] : []).concat(rel.items.slice().sort(function (a, b) { return !!b.important - !!a.important; }).map(function (i) {
+        return i.feature + ': ' + i.change.split('\n').join('; ') + (i.guide ? ' — Cách thao tác: ' + i.guide : '');
+      }));
+    }
+    var key = notes.join('\u0001');   // chỉ dựng lại danh sách khi nội dung đổi → giữ nguyên vị trí cuộn
     if (els._notesKey !== key) {
       els._notesKey = key; els.noteList.textContent = '';
       notes.forEach(function (n) { var li = el('li'), ic = el('span', 'amgf-ni'); ic.innerHTML = IC[noteKind(n)]; li.appendChild(ic); li.appendChild(el('span', 'amgf-nt', n)); els.noteList.appendChild(li); });
