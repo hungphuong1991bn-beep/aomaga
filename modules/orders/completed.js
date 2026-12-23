@@ -144,6 +144,40 @@ function CompletedDetailModal({ order, runs, entries, auditLog, extra, scrap, on
     rkh("div", { className: "mes-no-print", style: { marginTop: 12, display: "flex", justifyContent: "flex-end" } }, rkh(Button, { onClick: onClose }, "Đóng")));
 }
 
+// Giao diện danh sách đơn hoàn thành: tự xếp lại theo bề rộng khung, không cuộn ngang
+function amgCompletedCss() {
+  const C = COLORS;
+  return `
+.dht-wrap{container-type:inline-size;min-width:0}
+.dht-list{display:flex;flex-direction:column;gap:12px}
+.dht-row{background:${C.bgPanel};border:1px solid ${C.border};border-left:4px solid;border-radius:10px;cursor:pointer;min-width:0;overflow-wrap:anywhere;color:${C.text}}
+.dht-row:hover{border-top-color:${C.borderLight};border-right-color:${C.borderLight};border-bottom-color:${C.borderLight};box-shadow:0 4px 14px ${C.navy}1A}
+.dht-head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px;padding:14px 16px 10px}
+.dht-stt{min-width:28px;padding:2px 6px;border-radius:6px;background:${C.bgPanel2};color:${C.textDim};text-align:center;font-size:${FZ(12)};font-weight:700}
+.dht-name{flex:1 1 220px;min-width:0}
+.dht-name h3{margin:0;font-size:${FZ(17)};font-weight:700;line-height:1.3}
+.dht-name p{display:flex;flex-wrap:wrap;gap:2px 18px;margin:4px 0 0;font-size:${FZ(13)};color:${C.textDim}}
+.dht-name p b{color:${C.text};font-weight:600}
+.dht-status>div{flex-direction:row!important;flex-wrap:wrap}
+.dht-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:20px;padding:10px 16px 14px;border-top:1px solid ${C.border}}
+.dht-row dl,.dht-row dd,.dht-row dt{margin:0}
+.dht-big{font-size:${FZ(13)};color:${C.textDim};font-variant-numeric:tabular-nums}
+.dht-big b{font-size:${FZ(22)};font-weight:800}
+.dht-bar{height:6px;margin:6px 0;border-radius:3px;background:${C.border};overflow:hidden}
+.dht-bar i{display:block;height:100%}
+.dht-qty small,.dht-fact dt,.dht-mach{font-size:${FZ(12)};color:${C.textFaint}}
+.dht-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px 16px;align-content:center}
+.dht-fact dd{margin-top:3px;font-size:${FZ(13.5)};font-weight:600;font-variant-numeric:tabular-nums}
+.dht-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:10px 16px;background:${C.bgInset};border-top:1px solid ${C.border};border-radius:0 0 9px 0}
+.dht-route{flex:1 1 260px;min-width:0}
+.dht-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px;color:${C.textFaint}}
+.dht-chip{padding:2px 8px;font-size:${FZ(12)};font-weight:600;background:${C.bgPanel};border:1px solid ${C.border};border-bottom-width:3px;border-radius:5px}
+.dht-mach b{color:${C.textDim}}
+.dht-actions{display:flex;flex-wrap:wrap;gap:8px}
+@container (max-width:640px){.dht-body{grid-template-columns:minmax(0,1fr);gap:14px}.dht-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.dht-status{flex-basis:100%}}
+`;
+}
+
 // v84: trạng thái ĐƠN đã hoàn thành (dấu tích) tách bạch với trạng thái XUẤT THÀNH PHẨM sang kho (chờ xuất / một phần / đủ / chờ kho nhận). Chỉ đọc dữ liệu phiếu thật.
 function amgCompletedCell(o, extra) {
   const vs = ((extra && extra.productionFinishedExports) || []).filter(v => v.orderId === o.id && v.status !== "huy");
@@ -216,18 +250,39 @@ function CompletedOrdersPage({ orders, runs, entries, auditLog, extra, scrap, cu
       rkh("select", { className: "mes-input", style: { width: "auto", minWidth: 150 }, value: fStat, onChange: e => setFStat(e.target.value), title: "Trạng thái hoàn thành" }, rkh("option", { value: "all" }, "Mọi trạng thái"), rkh("option", { value: "full" }, "Hoàn thành đủ SL"), rkh("option", { value: "short" }, "Hoàn thành thiếu SL")),
       rkh("input", { className: "mes-input", type: "date", style: { width: "auto" }, value: from, onChange: e => setFrom(e.target.value), title: "Hoàn thành từ ngày" }),
       rkh("input", { className: "mes-input", type: "date", style: { width: "auto" }, value: to, onChange: e => setTo(e.target.value), title: "Hoàn thành đến ngày" })),
-    rkh("div", { className: "mes-card" }, list.length === 0 ? rkh(EmptyState, { title: done.length === 0 ? "Chưa có đơn hoàn thành" : "Không có đơn phù hợp bộ lọc", hint: done.length === 0 ? "Đơn xuất hiện ngay khi người có quyền bấm HOÀN THÀNH ĐƠN tại Kế hoạch hoặc Điều hành sản xuất." : undefined }) :
-      rkh("div", { className: "mes-scroll-x" }, rkh("table", { className: "mes-table", style: { width: "100%" } },
-        rkh("thead", null, rkh("tr", null, ["STT", "Khách hàng", "Nguyên liệu", "Quy cách", "Quy trình", "Máy", "SL đặt", "Thành phẩm", "Tỷ lệ HT", "Ngày nhận", "Ngày giao", "Hoàn thành", "Thời gian SX", "Người hoàn thành", "Trạng thái", "Thao tác"].map(h => rkh("th", { key: h }, h)))),
-        rkh("tbody", null, list.map((o, i) => { const rd = amgOrderReadiness(o), sp = amgOrderProductionSpan(o, runs), un = amgOrderUnit(o); return rkh("tr", { key: o.id, "data-order": o.id, style: { cursor: "pointer" }, onClick: () => setModal({ kind: "detail", orderId: o.id }) },
-          rkh("td", { className: "mes-mono", style: { color: COLORS.textFaint } }, i + 1), rkh("td", { style: { fontWeight: 600 } }, o.customer || "—"), rkh("td", null, o.materialCode || "—"), rkh("td", { className: "mes-mono" }, o.spec || "—"),
-          rkh("td", { style: { fontSize: FZ(12) } }, amgOrderRoute(o).map(amgStageLabel).join(" → ")),
-          rkh("td", { className: "mes-mono", style: { fontSize: FZ(12) } }, machinesOf(o).join(", ") || "—"),
-          rkh("td", { className: "mes-mono" }, fmtNum(o.quantity), rkh("span", { className: "amg-unit" }, un)), rkh("td", { className: "mes-mono", style: { color: COLORS.green, fontWeight: 700 } }, fmtNum(rd.finished), rkh("span", { className: "amg-unit" }, un)),
-          rkh("td", { className: "mes-mono" }, rd.qty ? Math.round(rd.finished / rd.qty * 100) + "%" : "—"),
-          rkh("td", null, amgFmtDate(o.orderDate)), rkh("td", null, o.deliveryDate ? amgFmtDate(o.deliveryDate) : "—"), rkh("td", null, amgFmtDateTime(o.completedAt)), rkh("td", null, amgDurationText(sp.from, o.completedAt || sp.to)), rkh("td", null, o.completedBy || "—"),
-          rkh("td", null, amgCompletedCell(o, extra)),
-          rkh("td", { onClick: e => e.stopPropagation() }, rkh("div", { style: { display: "flex", gap: 5 } }, rkh(Button, { size: "sm", onClick: () => setModal({ kind: "detail", orderId: o.id }) }, "Chi tiết"), manager && rkh(Button, { size: "sm", onClick: () => setModal({ kind: "reopen", orderId: o.id }) }, "Mở lại"), amgIsRoot(currentUser) && onForceDelete && rkh(Button, { size: "sm", variant: "danger", title: "Xóa đơn (chỉ Admin)", "data-testid": "completed-del", onClick: () => setModal({ kind: "delete", orderId: o.id }) }, rkh(Trash2, { size: 13 }))))); }))))),
+    rkh("style", null, amgCompletedCss()),
+    rkh("div", { className: list.length ? "dht-wrap" : "mes-card" }, list.length === 0 ? rkh(EmptyState, { title: done.length === 0 ? "Chưa có đơn hoàn thành" : "Không có đơn phù hợp bộ lọc", hint: done.length === 0 ? "Đơn xuất hiện ngay khi người có quyền bấm HOÀN THÀNH ĐƠN tại Kế hoạch hoặc Điều hành sản xuất." : undefined }) :
+      rkh("div", { className: "dht-list" }, list.map((o, i) => {
+        const rd = amgOrderReadiness(o), sp = amgOrderProductionSpan(o, runs), un = amgOrderUnit(o), ms = machinesOf(o);
+        const pct = rd.qty ? Math.round(rd.finished / rd.qty * 100) : null;
+        const tone = o.completedShort ? COLORS.amber : COLORS.green;
+        const open = () => setModal({ kind: "detail", orderId: o.id });
+        const fact = (k, v) => rkh("div", { className: "dht-fact" }, rkh("dt", null, k), rkh("dd", null, v));
+        return rkh("article", { key: o.id, className: "dht-row", "data-order": o.id, onClick: open, style: { borderLeftColor: tone } },
+          rkh("div", { className: "dht-head" },
+            rkh("span", { className: "dht-stt", title: "Số thứ tự" }, i + 1),
+            rkh("div", { className: "dht-name" },
+              rkh("h3", null, o.customer || "—"),
+              rkh("p", null, rkh("span", null, "Nguyên liệu ", rkh("b", null, o.materialCode || "—")), rkh("span", null, "Quy cách ", rkh("b", null, o.spec || "—")))),
+            rkh("div", { className: "dht-status" }, amgCompletedCell(o, extra))),
+          rkh("div", { className: "dht-body" },
+            rkh("section", { className: "dht-qty", "aria-label": "Sản lượng" },
+              rkh("div", { className: "dht-big" }, rkh("b", { style: { color: tone } }, fmtNum(rd.finished)), rkh("span", null, ` / ${fmtNum(o.quantity)} ${un}`)),
+              rkh("div", { className: "dht-bar" }, rkh("i", { style: { width: Math.min(100, pct || 0) + "%", background: tone } })),
+              rkh("small", null, `Thành phẩm / SL đặt · tỷ lệ ${pct === null ? "—" : pct + "%"}`)),
+            rkh("dl", { className: "dht-facts" },
+              fact("Ngày nhận", amgFmtDate(o.orderDate)), fact("Ngày giao", o.deliveryDate ? amgFmtDate(o.deliveryDate) : "—"),
+              fact("Hoàn thành", amgFmtDateTime(o.completedAt)), fact("Thời gian SX", amgDurationText(sp.from, o.completedAt || sp.to)),
+              fact("Người hoàn thành", o.completedBy || "—"))),
+          rkh("footer", { className: "dht-foot" },
+            rkh("div", { className: "dht-route" },
+              rkh("div", { className: "dht-chips", "aria-label": "Quy trình" }, amgOrderRoute(o).map((k, n) => rkh(React.Fragment, { key: k }, n > 0 && " → ", rkh("span", { className: "dht-chip", style: { borderBottomColor: amgStageColor(k) } }, amgStageLabel(k))))),
+              rkh("div", { className: "dht-mach" }, "Máy: ", rkh("b", null, ms.join(", ") || "—"))),
+            rkh("div", { className: "dht-actions mes-no-print", onClick: e => e.stopPropagation() },
+              rkh(Button, { size: "sm", variant: "primary", onClick: open }, "Chi tiết"),
+              manager && rkh(Button, { size: "sm", onClick: () => setModal({ kind: "reopen", orderId: o.id }) }, "Mở lại"),
+              amgIsRoot(currentUser) && onForceDelete && rkh(Button, { size: "sm", variant: "danger", title: "Xóa đơn (chỉ Admin)", "aria-label": "Xóa đơn", "data-testid": "completed-del", onClick: () => setModal({ kind: "delete", orderId: o.id }) }, rkh(Trash2, { size: 13 })))));
+      }))),
     modal && modal.kind === "detail" && ordObj && rkh(CompletedDetailModal, { order: ordObj, runs, entries, auditLog, extra, scrap, onClose: () => setModal(null) }),
     modal && modal.kind === "delete" && ordObj && rkh(OrderForceDeleteModal, { orders: [ordObj], runs, entries: entries || [], extra, onConfirm: onForceDelete, onClose: ok => { setModal(null); if (ok) note("Đã xóa đơn hoàn thành (kèm lệnh máy và sản lượng)."); } }),
     modal && modal.kind === "reopen" && ordObj && rkh(ReopenOrderModal, { order: ordObj, onClose: () => setModal(null), onDone: note }),
