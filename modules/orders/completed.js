@@ -170,7 +170,7 @@ function amgCompletedCss() {
 .dht-fact dd{margin-top:3px;font-size:${FZ(13.5)};font-weight:600;font-variant-numeric:tabular-nums}
 .dht-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px 16px;padding:10px 16px;background:${C.bgInset};border-top:1px solid ${C.border};border-radius:0 0 9px 0}
 .dht-route{flex:1 1 260px;min-width:0}
-.dht-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.dht-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px;color:${C.textFaint}}
 .dht-chip{padding:2px 8px;font-size:${FZ(12)};font-weight:600;background:${C.bgPanel};border:1px solid ${C.border};border-bottom-width:3px;border-radius:5px}
 .dht-mach b{color:${C.textDim}}
 .dht-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -259,7 +259,7 @@ function CompletedOrdersPage({ orders, runs, entries, auditLog, extra, scrap, cu
         const open = () => setModal({ kind: "detail", orderId: o.id });
         const fact = (k, v) => rkh("div", { className: "dht-fact" }, rkh("dt", null, k), rkh("dd", null, v));
         return rkh("article", { key: o.id, className: "dht-row", "data-order": o.id, onClick: open, style: { borderLeftColor: tone } },
-          rkh("header", { className: "dht-head" },
+          rkh("div", { className: "dht-head" },
             rkh("span", { className: "dht-stt", title: "Số thứ tự" }, i + 1),
             rkh("div", { className: "dht-name" },
               rkh("h3", null, o.customer || "—"),
@@ -276,7 +276,7 @@ function CompletedOrdersPage({ orders, runs, entries, auditLog, extra, scrap, cu
               fact("Người hoàn thành", o.completedBy || "—"))),
           rkh("footer", { className: "dht-foot" },
             rkh("div", { className: "dht-route" },
-              rkh("div", { className: "dht-chips", "aria-label": "Quy trình" }, amgOrderRoute(o).map(k => rkh("span", { key: k, className: "dht-chip", style: { borderBottomColor: amgStageColor(k) } }, amgStageLabel(k)))),
+              rkh("div", { className: "dht-chips", "aria-label": "Quy trình" }, amgOrderRoute(o).map((k, n) => rkh(React.Fragment, { key: k }, n > 0 && " → ", rkh("span", { className: "dht-chip", style: { borderBottomColor: amgStageColor(k) } }, amgStageLabel(k))))),
               rkh("div", { className: "dht-mach" }, "Máy: ", rkh("b", null, ms.join(", ") || "—"))),
             rkh("div", { className: "dht-actions mes-no-print", onClick: e => e.stopPropagation() },
               rkh(Button, { size: "sm", variant: "primary", onClick: open }, "Chi tiết"),

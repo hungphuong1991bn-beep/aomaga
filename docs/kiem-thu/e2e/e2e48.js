@@ -109,7 +109,7 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
   ok('13b. DP001 không còn trong danh sách phân lệnh Ủ nhiệt', !enabledOpts(modal().querySelector('select.mes-input')).includes('DP001')); await clickText(/^Hủy$/,modal()); await sleep(200);
   await go(/Giám sát máy móc/); ok('13c. Không máy nào còn hiển thị DP001', ![...doc.querySelectorAll('.amg-mcard')].some(c=>/DP001/.test(txt(c))));
   await go(/Đơn hàng hoàn thành/); ok('14. DP001 xuất hiện ở tab Đơn hàng hoàn thành đủ thông tin', rows().length===0&&/DP001/.test(txt(doc.body))&&/Hoàn thành đủ SL/.test(txt(doc.body))&&/Quản trị/.test(txt(doc.body))&&/Kéo trung → Kéo tinh → Kéo siêu tinh → Ủ nhiệt/.test(txt(doc.body)));
-  const tr=[...doc.querySelectorAll('tbody tr')].find(r=>/DP001/.test(txt(r))); await click(tr); await sleep(400); m=modal();
+  const tr=[...doc.querySelectorAll('article[data-order]')].find(r=>/DP001/.test(txt(r))); await click(tr); await sleep(400); m=modal();
   ok('15. Chi tiết: công đoạn + máy', /Kéo trung/.test(txt(m))&&/Ủ nhiệt/.test(txt(m)));
   await clickText(/^Lịch sử máy$/,m); await sleep(150); ok('15b. Lịch sử máy có đủ lệnh', store('productionRuns').filter(r=>r.orderId==='DP001').every(r=>txt(modal()).includes(r.machineId)));
   await clickText(/^Lịch sử sản lượng$/,modal()); await sleep(150); ok('15c. Lịch sử sản lượng có lượt 100 kg', /100 kg/.test(txt(modal())), txt(modal()).slice(-300));
@@ -127,7 +127,7 @@ async function output(machine,q,scope){ if(!scope){ const si=doc.querySelector('
 
   // 18. Mở lại đơn
   await go(/Đơn hàng hoàn thành/);
-  await clickText(/^Mở lại$/,[...doc.querySelectorAll('tbody tr')].find(r=>/DP001/.test(txt(r)))); await sleep(300); m=modal();
+  await clickText(/^Mở lại$/,[...doc.querySelectorAll('article[data-order]')].find(r=>/DP001/.test(txt(r)))); await sleep(300); m=modal();
   ok('18. Mở lại bắt buộc lý do (nút khóa khi chưa nhập)', findBtn(/^Mở lại đơn$/,m).disabled);
   nativeSet(m.querySelector('input.mes-input'),'Khách đặt thêm 100kg'); await sleep(150); await click(findBtn(/^Mở lại đơn$/,m)); await sleep(900);
   const d2=ordr('DP001'); ok('18b. Đơn quay lại hoạt động (reopened), dữ liệu + BOM còn', d2.status==='reopened'&&d2.bom.length===1&&d2.stages.keo_trung.done===1000&&d2.statusHistory.map(h=>h.action).join()==='complete,reopen', JSON.stringify([d2.status,d2.statusHistory.map(h=>h.action)]));
