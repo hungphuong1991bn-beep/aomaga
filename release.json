@@ -1,13 +1,15 @@
 {
   "schema": 1,
   "app": "aomaga-mes",
-  "id": "1.1.106-9b67bdf",
-  "version": "1.1.106",
-  "build": 77,
-  "commit": "9b67bdf",
-  "builtAt": "2026-12-23T07:10:27.956Z",
+  "id": "1.1.108-04ffb16",
+  "version": "1.1.108",
+  "build": 79,
+  "commit": "04ffb16",
+  "builtAt": "2026-12-23T08:27:29.040Z",
   "notes": [
     "Sản xuất gối đầu, phiếu bàn giao BTP, vai trò Tổ trưởng, bỏ tab QA/QC (v75)",
+    "Cập nhật Tài liệu, Cấu hình ứng dụng, Đơn hàng & BOM và 1 mục khác (17 tệp)",
+    "Cập nhật Tài liệu, Nghiệp vụ, Cấu hình ứng dụng và 3 mục khác (10 tệp)",
     "Cập nhật Tài liệu, Cấu hình ứng dụng, Kế hoạch sản xuất và 1 mục khác (7 tệp)",
     "Cập nhật Tài liệu (1 tệp)",
     "Cập nhật Tài liệu, Đơn hàng & BOM (3 tệp)",
@@ -16,9 +18,7 @@
     "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 2 mục khác (10 tệp)",
     "Cập nhật Dữ liệu, Tài liệu, Nghiệp vụ và 3 mục khác (14 tệp)",
     "Cập nhật Lõi hệ thống, Dữ liệu, Kế hoạch sản xuất (3 tệp)",
-    "Cập nhật Tài liệu, Cấu hình ứng dụng (3 tệp)",
-    "Cập nhật Kế hoạch sản xuất (1 tệp)",
-    "Cập nhật Lõi hệ thống, Tài liệu, Khung ứng dụng và 2 mục khác (5 tệp)"
+    "Cập nhật Tài liệu, Cấu hình ứng dụng (3 tệp)"
   ],
   "minShell": {
     "electron": "1.1.0",
@@ -184,8 +184,8 @@
     },
     {
       "p": "domain/flow.js",
-      "h": "1cd82e08f3b0b217046f9c8c784abebd51bdecbd03b23af6ddd50a30d8dc21b4",
-      "s": 41907
+      "h": "35ef773394cb136db5bafdda9f42f9b221ecd919ed7fd7469b4b82f76874ac50",
+      "s": 44166
     },
     {
       "p": "domain/kpi.js",
@@ -219,8 +219,8 @@
     },
     {
       "p": "domain/stages.js",
-      "h": "eddac555cf3edad71a5e19c40fb8341481716c66586ba972bca0df3b8b1a3933",
-      "s": 8057
+      "h": "79eb730b2ff031230403147e7e07de882a65430a883d0a151e5716424b3110d6",
+      "s": 9423
     },
     {
       "p": "domain/transfers.js",
@@ -229,7 +229,7 @@
     },
     {
       "p": "index.html",
-      "h": "4c04e62b7c549880b7b1be7e139ee6e07371515541bced39548fc9e01510d36f",
+      "h": "2cc51cb5947f099280042b2a1f7b821524866d02e6ed6b233e309ec4357dafe0",
       "s": 37584
     },
     {
@@ -269,8 +269,8 @@
     },
     {
       "p": "modules/app/appinner.js",
-      "h": "10aca9c0bf74446c6c8526e9b949c0d2dca88a6c5269c6d948cfefbd7e1fe2d4",
-      "s": 45488
+      "h": "7d9155cd5dc57b695f0d3bbf1337403a3af459b2076f821a2a63850e1dd0387d",
+      "s": 45553
     },
     {
       "p": "modules/auth/login.js",
@@ -364,8 +364,8 @@
     },
     {
       "p": "modules/orders/ordersboard.js",
-      "h": "231c1abc924c459add70fe4c226bdb6990593ded6c475f113a26ad35e4832d2a",
-      "s": 56693
+      "h": "c5152d7cc5917ae09842a8865043fd6af57ba1619a6540aa6bc2d504e35cccd5",
+      "s": 59455
     },
     {
       "p": "modules/plan/anneal_machines.js",
@@ -389,8 +389,8 @@
     },
     {
       "p": "modules/plan/plan.js",
-      "h": "480e2cd93414fe7db071de0f5e56797b7678b3022e866673e775cc31342905bb",
-      "s": 64223
+      "h": "c7e7698095df9af5751b81ead3f42054301830d535b51dce665413292c70dbd6",
+      "s": 65474
     },
     {
       "p": "modules/plan/plan_modals.js",
@@ -459,7 +459,7 @@
     },
     {
       "p": "native/native-bridge.js",
-      "h": "29aeabb8e422411f617616978b41b560cc46cb872d8ef55c8ccdef940e40acf6",
+      "h": "dddc5f5164ed3d479a5e12650e4ba417f104f46eb43e6715e98be29f9409d914",
       "s": 5585
     },
     {
@@ -469,7 +469,7 @@
     },
     {
       "p": "native/ota-config.js",
-      "h": "e41b2155258f91863003943c3d1b88e7bdadf83b00648d98579291a54712b075",
+      "h": "ed5d12d820be2970527c74874150f2feb48d95341a4a97818d2d67b345353187",
       "s": 509
     },
     {
@@ -479,7 +479,7 @@
     },
     {
       "p": "sw.js",
-      "h": "1f58c6522f18632b808363bf79b7f3a289a92664f82c6893391dfe3c5165a419",
+      "h": "1e691e53380b07527ebaa463015025ed4be14201acf0217343970cb56af7e52a",
       "s": 9620
     },
     {
@@ -494,8 +494,8 @@
     },
     {
       "p": "ui/globalstyle.js",
-      "h": "bcbc2ca2dcb9b9c9dde278b25019110cc22274a412497177d102a97a0112d711",
-      "s": 170263
+      "h": "6f72f21675f56ec4466c757e3282104d82f9dd48bf93313c9d936b71fcb07941",
+      "s": 171483
     },
     {
       "p": "ui/grid.js",
@@ -564,8 +564,8 @@
     },
     {
       "p": "version.json",
-      "h": "fd75e824526a4f7591d2ee9ee48286873407d094b1cf674ee1611f67e0895434",
-      "s": 1485
+      "h": "617c2694f3f8653fb194947c32b00a93bc79ae421fdecf302d0db76a1abd1155",
+      "s": 1538
     }
   ]
 }

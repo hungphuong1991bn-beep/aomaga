@@ -142,6 +142,16 @@ function UnconfirmedPanel({ orders, isAdmin, openModal }) {
       isAdmin ? rkh(Button, { size: "sm", variant: "primary", onClick: () => openModal({ kind: "routing", orderId: o.id }) }, "Xác nhận quy trình") : rkh("span", { style: { color: COLORS.textFaint } }, "Chờ Quản đốc/Admin xác nhận")))));
 }
 
+/* Đơn còn cả Kéo tinh lẫn Kéo siêu tinh (quy trình nối tiếp cũ): chờ chọn một nhánh */
+function BranchPanel({ orders, isAdmin, openModal }) {
+  if (!orders.length) return null;
+  return rkh("div", { className: "mes-card", "data-testid": "branch-panel", style: { marginBottom: 12, padding: "10px 14px", borderLeft: `5px solid ${COLORS.amber}` } },
+    rkh("b", { style: { color: COLORS.amber, fontSize: FZ(14) } }, `⚠ ${orders.length} đơn chưa chọn nhánh Kéo tinh / Kéo siêu tinh`),
+    rkh("div", { style: { maxHeight: 220, overflowY: "auto", marginTop: 6 } }, orders.map(o => rkh("div", { key: o.id, style: { display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", padding: "5px 0", fontSize: FZ(13) } },
+      rkh("span", null, rkh("b", null, o.customer || "—"), ` · ${o.spec || "—"} · ${fmtNum(o.quantity)} ${amgOrderUnit(o)}`),
+      isAdmin ? rkh(Button, { size: "sm", onClick: () => openModal({ kind: "routing", orderId: o.id }) }, "Chọn nhánh") : rkh("span", { style: { color: COLORS.textFaint } }, "Chờ quản lý chọn nhánh")))));
+}
+
 /* ===================== MÀN 1: KẾ HOẠCH & PHÂN CÔNG ===================== */
 function PlanBoard({ orders, machines, runs, can, openModal, isAdmin, initialQ, initialOrderId }) {
   const [q, setQ] = useState(initialQ || "");
@@ -213,6 +223,7 @@ function PlanBoard({ orders, machines, runs, can, openModal, isAdmin, initialQ, 
         rkh(Button, { disabled: list.length === 0, onClick: () => amgExportExcel("ke-hoach-san-xuat", cols, list, "Kế hoạch") }, rkh(Download, { size: 14 }), " Xuất Excel"))),
     only && rkh(AmgNotice, { tone: "info" }, `Đang xem riêng đơn: ${amgOrderLabelById(only)}. Bấm "Xóa bộ lọc" để xem toàn bộ kế hoạch.`),
     unconfirmed.length > 0 && rkh(UnconfirmedPanel, { orders: unconfirmed, isAdmin, openModal }),
+    rkh(BranchPanel, { orders: orders.filter(o => amgIsActiveOrder(o) && amgIsFlowOrder(o) && amgBranchPending(o)), isAdmin, openModal }),
     rkh("div", { className: "mes-card", ref: boxRef, style: { overflow: "hidden" } },
       list.length === 0 ? rkh(EmptyState, { title: items.length === 0 ? "Chưa có đơn nào trong kế hoạch" : "Không có đơn phù hợp bộ lọc", hint: items.length === 0 ? "Tạo đơn ở tab Đơn hàng và tích các công đoạn cần làm — đơn sẽ tự xuất hiện tại đây." : undefined }) :
         rkh("div", null,

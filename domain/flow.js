@@ -228,8 +228,16 @@ function amgNextStage(order, stageKey) {
 }
 function amgPrevStage(order, stageKey) {
   const route = amgOrderRoute(order);
-  const i = route.indexOf(stageKey);
-  return i > 0 ? route[i - 1] : null;
+  let i = route.indexOf(stageKey);
+  if (i <= 0) return null;
+  let prev = route[i - 1];
+  if (amgBranchPending(order)) {
+    const isB = k => k === "keo_tinh" || k === "keo_sieu_tinh";
+    // Kéo tinh và Kéo siêu tinh không phụ thuộc nhau; công đoạn sau lấy theo nhánh đã thực sự chạy.
+    if (isB(stageKey)) { while (--i >= 0 && isB(route[i])); return i >= 0 ? route[i] : null; }
+    if (isB(prev)) prev = amgStageDone(order, "keo_tinh") >= amgStageDone(order, "keo_sieu_tinh") ? "keo_tinh" : "keo_sieu_tinh";
+  }
+  return prev;
 }
 // Có được phân máy cho công đoạn này chưa? Trả { ok, reason, code }.
 //  code: no_order | completed | unconfirmed | not_in_route | stage_done | prev
@@ -242,6 +250,9 @@ function amgStageAssignable(order, stageKey) {
   const route = amgOrderRoute(order);
   if (route.indexOf(stageKey) < 0) return { ok: false, code: "not_in_route", reason: `Công đoạn ${amgStageLabel(stageKey)} không nằm trong quy trình của đơn` };
   if (amgStageComplete(order, stageKey)) return { ok: false, code: "stage_done", reason: `Công đoạn ${amgStageLabel(stageKey)} đã hoàn thành` };
+  if ((stageKey === "keo_tinh" || stageKey === "keo_sieu_tinh") && amgBranchPending(order) && amgStageDone(order, stageKey) <= 0) {
+    return { ok: false, code: "branch", reason: "Đơn chưa chọn nhánh Kéo tinh / Kéo siêu tinh — Admin chọn nhánh trước khi phân máy" };
+  }
   const prev = amgPrevStage(order, stageKey);
   if (prev && !amgStageComplete(order, prev) && amgStageDone(order, prev) <= 0) {
     return { ok: false, code: "prev", reason: `Công đoạn trước (${amgStageLabel(prev)}) chưa có sản lượng` };
@@ -261,7 +272,7 @@ function amgOrdersForStage(orders, runs, stageKey) {
     if (amgOrderRoute(o).indexOf(stageKey) < 0) return;
     const ck = amgStageAssignable(o, stageKey);
     if (ck.ok) eligible.push(o);
-    else if (ck.code === "prev") waiting.push({ order: o, reason: ck.reason });
+    else if (ck.code === "prev" || ck.code === "branch") waiting.push({ order: o, reason: ck.reason });
   });
   eligible.sort(cmp); waiting.sort((a, b) => cmp(a.order, b.order));
   return { eligible, waiting };
@@ -589,4 +600,19 @@ function amgRunIssues(rawRuns, orders, machines) {
     if (!amgIsOpenRun(cur)) push("lock_stale", "warn", { id: m.activeRunId, machineId: m.id }, `Máy ${m.id} đang bị khóa bởi lệnh ${m.activeRunId} ${cur ? "đã " + amgRunStatusMeta(cur.productionStatus).label.toLowerCase() : "không tồn tại"} — máy sẽ không nhận lệnh mới. Giải phóng khóa.`, "relock");
   });
   return out;
+}
+
+// Đổi nhánh sản xuất: không còn lệnh mở ở công đoạn bị bỏ; đã phát sinh sản xuất thì cần quyền quản lý; luôn lưu lịch sử. Sửa trực tiếp "merged".
+function amgApplyBranchChange(cur, merged, allRuns, currentUser) {
+  // Đổi nhánh sau khi đã chạy: chỉ Admin, không còn lệnh mở ở công đoạn bị bỏ, luôn lưu lịch sử.
+  const before = amgIsFlowOrder(cur) ? amgOrderRoute(cur) : [], after = amgIsFlowOrder(merged) ? amgOrderRoute(merged) : [];
+  const dropped = ["keo_tinh", "keo_sieu_tinh"].filter(k => before.includes(k) && !after.includes(k));
+  if (dropped.length) {
+    const runs = amgRunsOfOrder(allRuns, cur.id).filter(r => dropped.includes(r.stageKey));
+    const open = runs.filter(amgIsOpenRun);
+    if (open.length) throw new Error(`Còn lệnh đang mở trên máy ${open.map(r => r.machineId).join(", ")} — kết thúc lượt chạy trước khi đổi nhánh.`);
+    const started = dropped.some(k => amgStageDone(cur, k) > 0) || runs.some(r => r.productionStatus !== "cancelled");
+    if (started && !amgIsPower(currentUser)) throw new Error("Đã phát sinh sản xuất — cần quyền quản lý để đổi nhánh.");
+    merged.branchHistory = (cur.branchHistory || []).concat([{ at: new Date().toISOString(), by: currentUser.fullName || "", from: amgOrderBranch(cur) || "ca_hai", to: amgOrderBranch(merged), routeBefore: before, routeAfter: after }]);
+  }
 }
