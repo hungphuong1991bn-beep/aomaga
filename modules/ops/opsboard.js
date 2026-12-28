@@ -232,6 +232,7 @@ function OpsOrders({ rows, tv, narrow, can, go, completeNow, page }) {
             !tv && cell("Thao tác", rkh("div", { className: "ops-acts", onClick: e => e.stopPropagation() },
               can.plan && pb.stageKey && pb.bucket !== "stage_done" && rkh("button", { type: "button", className: "ops-btn", onClick: () => go("machines", { screen: "plan", assign: { orderId: o.id, stageKey: pb.stageKey } }) }, "Phân máy"),
               can.manager && r.ready && rkh("button", { type: "button", className: "ops-btn ops-btn--ok", onClick: () => completeNow(o) }, "HOÀN THÀNH ĐƠN"),
+              can.manager && pb.bucket !== "stage_done" && r.openRuns.length === 0 && amgOrderReadiness(o).closeShort && rkh("button", { type: "button", className: "ops-btn", onClick: () => completeNow(o) }, "Kết thúc đơn thiếu"),
               rkh("button", { type: "button", className: "ops-btn ops-btn--g", onClick: () => go("orders", { orderId: o.id }) }, "Chi tiết")), "ops-oc-a")); })));
 }
 

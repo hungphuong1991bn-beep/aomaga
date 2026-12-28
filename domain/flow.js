@@ -394,8 +394,10 @@ function amgOrderReadiness(order) {
   const qty = amgStageQty(order);
   const last = route[route.length - 1];
   const finished = last ? amgStageDone(order, last) : 0;
-  const qtyMet = qty !== null && finished >= qty * AMG_STAGE_SHORT_TOL; // cùng dung sai 99,5% với hoàn thành công đoạn → không mâu thuẫn giữa hai bước
-  return { route, missing, allStages: missing.length === 0 && route.length > 0, qty, finished, qtyMet, ready: missing.length === 0 && route.length > 0 && qtyMet };
+  const qtyMet = qty !== null && finished >= qty * AMG_STAGE_SHORT_TOL;
+  // Đơn thiếu kg: công đoạn cuối đã có thành phẩm thì được kết thúc đơn dù chưa xác nhận đủ công đoạn (cần quyền quản lý + lý do)
+  const closeShort = missing.length > 0 && !qtyMet && finished > 0; // cùng dung sai 99,5% với hoàn thành công đoạn → không mâu thuẫn giữa hai bước
+  return { route, missing, allStages: missing.length === 0 && route.length > 0, qty, finished, qtyMet, closeShort, ready: missing.length === 0 && route.length > 0 && qtyMet };
 }
 // Trạng thái xác nhận HOÀN THÀNH ĐƠN (C): tách bạch với kết thúc lệnh (A) và hoàn thành công đoạn (B).
 //  blockers  : lý do CHƯA được xác nhận (còn lệnh mở, thiếu công đoạn bắt buộc, đã completed)
@@ -408,7 +410,7 @@ function amgOrderCompletionState(order, runs) {
   const blockers = [];
   if (order.status === "completed") blockers.push("Đơn đã hoàn thành");
   if (open.length) blockers.push(`Còn lệnh sản xuất đang mở trên máy ${open.map(r => r.machineId).join(", ")} — kết thúc lệnh trước`);
-  if (!legacy && !rd.allStages) blockers.push("Chưa hoàn thành công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
+  if (!legacy && !rd.allStages && !rd.closeShort) blockers.push("Chưa hoàn thành công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
   const awaiting = order.status !== "completed" && ((!legacy && rd.allStages) || (legacy && amgLegacyDoneCandidate(order)));
   return { rd, legacy, open, blockers, canConfirm: blockers.length === 0, short: !rd.qtyMet, awaiting };
 }
