@@ -92,6 +92,7 @@ function PlanRow({ i, no, wide, runs, can, openModal }) {
     can.plan && i.stageKey && i.bucket !== "stage_done" && rkh(Button, { size: "sm", variant: amgStageConfirmState(o, runs, i.stageKey).ok ? undefined : "primary", onClick: () => openModal({ kind: amgAssignKind(i.stageKey), orderId: o.id, stageKey: i.stageKey }) }, i.stageKey === "u_nhiet" ? "Thêm vào mẻ ủ" : "Phân máy"),
     AMG_MULTI_STAGES.indexOf(i.stageKey) > -1 && i.info && i.info.runs.length > 0 && rkh(Button, { size: "sm", "data-testid": "stage-machines-" + o.id, onClick: () => openModal({ kind: "stage-machines", orderId: o.id, stageKey: i.stageKey }) }, "Bảng máy"),
     can.manager && i.bucket === "stage_done" && rkh(Button, { size: "sm", variant: "primary", onClick: () => can.completeOrder(o) }, "HOÀN THÀNH ĐƠN"),
+    can.manager && i.bucket !== "stage_done" && nRun === 0 && rdy.closeShort && rkh(Button, { size: "sm", "data-testid": "close-short-" + o.id, onClick: () => can.completeOrder(o) }, "Kết thúc đơn thiếu"),
     rkh(Button, { size: "sm", onClick: () => openModal({ kind: "detail", orderId: o.id }) }, "Chi tiết"));
   const click = () => openModal({ kind: "detail", orderId: o.id });
   const flow = rkh(StageChips, { order: o, runs, compact: true });
@@ -249,6 +250,7 @@ function OrderPlanDetail({ order, runs, machines, orders, auditLog, can, openMod
       rows.map(([a, b]) => rkh("div", { key: a }, rkh("div", { style: { fontSize: FZ(12), color: COLORS.textFaint, fontWeight: 600 } }, a), rkh("div", { style: { fontSize: FZ(14), fontWeight: 700, wordBreak: "break-word" } }, b)))),
     life.overdue && rkh(AmgNotice, { tone: "err" }, `Đơn quá hạn giao ${Math.abs(life.days)} ngày.`),
     !amgIsFlowOrder(order) && rkh(AmgNotice, { tone: "info" }, "Đơn cũ: công đoạn được suy từ quy cách. Để đơn vào kế hoạch mặc định và có quy trình xác nhận, mở tab Đơn hàng → Chỉnh sửa → Xác nhận quy trình."),
+    order.status !== "completed" && can.manager && rd.closeShort && amgOrderCompletionState(order, runs).canConfirm && rkh(Button, { size: "sm", onClick: () => can.completeOrder(order) }, "Kết thúc đơn thiếu"),
     order.status !== "completed" && rd.allStages && rkh(AmgNotice, { tone: rd.qtyMet ? "ok" : "warn" }, (rd.qtyMet ? "Đã hoàn thành mọi công đoạn và đủ số lượng." : `Đã hoàn thành mọi công đoạn nhưng thành phẩm ${fmtNum(rd.finished)} chưa đủ ${fmtNum(rd.qty)}.`) + (amgRunsOfOrder(runs, order.id).some(amgIsOpenRun) ? " Còn lệnh đang mở — kết thúc lệnh trước khi hoàn thành đơn." : " Bấm HOÀN THÀNH ĐƠN để đóng đơn và chuyển sang Đơn hàng hoàn thành."),
       can.manager && rkh("div", { style: { marginTop: 8 } }, rkh(Button, { size: "sm", variant: "primary", onClick: () => can.completeOrder(order) }, "HOÀN THÀNH ĐƠN"))),
     route.map((k, idx) => {

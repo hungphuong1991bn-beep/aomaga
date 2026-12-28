@@ -770,7 +770,7 @@ async function amgFlowCompleteOrderCas({ orderId, reason, knownRunIds, source })
       if (live.length) throw new Error(`Đơn còn lệnh sản xuất đang mở trên máy ${live.map(r => r.machineId).join(", ")}. Kết thúc lệnh trước khi hoàn thành đơn`);
       const rd = amgOrderReadiness(order);
       const legacy = !amgIsFlowOrder(order);
-      if (!legacy && !rd.allStages) throw new Error("Chưa hoàn thành các công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
+      if (!legacy && !rd.allStages && !rd.closeShort) throw new Error("Chưa hoàn thành các công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
       const short = !rd.qtyMet;
       if (short && why.length < 5) throw new Error(`Thành phẩm (${fmtNum(rd.finished)}) chưa đủ số lượng đặt (${fmtNum(rd.qty)}). Ghi lý do (ít nhất 5 ký tự) để hoàn thành thiếu số lượng`);
       const now = amgNowIso(), who = amgWho();
@@ -864,7 +864,7 @@ async function amgFlowCompleteOrderTx({ orderId, reason, knownRunIds }) {
     if (live.length) throw new Error(`Đơn còn lệnh sản xuất đang mở trên máy ${live.map(r => r.machineId).join(", ")}. Kết thúc lệnh trước khi hoàn thành đơn`);
     const rd = amgOrderReadiness(order);
     const legacy = !amgIsFlowOrder(order);
-    if (!legacy && !rd.allStages) throw new Error("Chưa hoàn thành các công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
+    if (!legacy && !rd.allStages && !rd.closeShort) throw new Error("Chưa hoàn thành các công đoạn bắt buộc: " + rd.missing.map(amgStageLabel).join(", "));
     const why = String(reason || "").trim();
     const short = !rd.qtyMet;
     if (short && why.length < 5) throw new Error(`Thành phẩm (${fmtNum(rd.finished)}) chưa đủ số lượng đặt (${fmtNum(rd.qty)}). Ghi lý do (ít nhất 5 ký tự) để xác nhận hoàn thành thiếu số lượng`);

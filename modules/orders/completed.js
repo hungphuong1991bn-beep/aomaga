@@ -61,6 +61,7 @@ function CompleteOrderModal({ order, runs, onClose, onDone }) {
   return rkh(Modal, { title: `HOÀN THÀNH ĐƠN · ${amgOrderLabel(order)}`, onClose, width: 580 },
     rkh(AmgNotice, { tone: "info" }, "Thành phẩm chưa đủ số lượng đặt nên cần ghi lý do. Sau khi hoàn thành, đơn rời mọi danh sách đang hoạt động và chuyển sang Đơn hàng hoàn thành; BOM, lệnh máy và sản lượng được giữ nguyên để tra cứu."),
     amgSummaryRows(order, [["Thành phẩm", `${fmtNum(rd.finished)} / ${fmtNum(rd.qty)} ${unit}`], ["Quy trình", rd.route.map(amgStageLabel).join(" → ")]]),
+    rd.closeShort && rkh(AmgNotice, { tone: "warn" }, "Công đoạn chưa xác nhận hoàn thành: " + rd.missing.map(amgStageLabel).join(", ") + ". Kết thúc đơn sẽ đóng đơn với sản lượng hiện có."),
     cs.legacy && rkh(AmgNotice, { tone: "info" }, "Đơn cũ chưa xác nhận quy trình: xác nhận theo sản lượng thành phẩm suy từ quy cách."),
     cs.blockers.map((b, i) => rkh(AmgNotice, { key: i, tone: "err" }, b)),
     short && cs.blockers.length === 0 && rkh(AmgNotice, { tone: "warn" }, `Thành phẩm ${fmtNum(rd.finished)} chưa đủ số lượng đặt ${fmtNum(rd.qty)} ${unit}. Cần quyền quản lý và ghi lý do rõ ràng (≥ 5 ký tự) để hoàn thành thiếu số lượng.`),
