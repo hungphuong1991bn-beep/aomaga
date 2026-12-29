@@ -286,16 +286,19 @@ function OrderRow({ r, no, wide, runs, isAdmin, manage, picked, onView, onEdit, 
       rkh("div", { className: "od-dates" }, rkh("span", { className: "od-sub" }, "Nhận"), orderDate, rkh("span", { className: "od-sub" }, "Giao"), delivery),
       rkh("div", { className: "od-stack" }, stat, prio), acts, chips);
   }
+  const spec = String(o.spec == null ? "—" : o.spec);
   return rkh("div", { className: cls + " amg-row--card od-row--card", "data-order": o.id, style: rowStyle, onClick: click },
-    rkh("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" } },
-      rkh("div", { style: { display: "flex", gap: 8, alignItems: "flex-start", minWidth: 0, flex: "1 1 200px" } }, rkh("span", { className: "od-no", style: { minWidth: 22 } }, no), cust),
-      rkh("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } }, prio, stat, acts)),
+    rkh("div", { className: "odm-head" }, rkh("span", { className: "od-no" }, no), cust, prio, acts),
+    rkh("div", { className: "odm-tags" }, stat, rkh("span", { className: "od-spec" }, spec), rkh("span", { className: "odm-mat" }, "NL ", rkh("b", null, o.materialCode || "—"))),
+    rkh("div", { className: "odm-qty" },
+      rkh("div", { className: "odm-nums" },
+        rkh(KV, { label: "Số lượng" }, qty),
+        rkh(KV, { label: "Đã sản xuất" }, rkh("span", { className: "mes-mono" }, fmtNum(r.prog.completedQty) + (r.prog.pct === null ? "" : " · " + Math.round(r.prog.pct) + "%"))),
+        rkh(KV, { label: "Còn lại" }, rkh("span", { className: "mes-mono" }, r.remain === null ? "—" : fmtNum(r.remain) + " " + unit))),
+      rkh(ProgressBar, { pct: r.prog.pct })),
+    rkh("div", { className: "odm-dates" }, rkh(KV, { label: "Ngày nhận" }, orderDate), rkh(KV, { label: "Ngày giao" }, delivery)),
     chips,
-    rkh("div", { className: "od-card-grid" },
-      rkh(KV, { label: "Nguyên liệu" }, o.materialCode || "—"), rkh(KV, { label: "Quy cách" }, rkh("span", { className: "od-spec" }, String(o.spec == null ? "—" : o.spec))),
-      rkh(KV, { label: "Số lượng" }, qty), rkh(KV, { label: "Đã sản xuất" }, prog), rkh(KV, { label: "Còn lại" }, rkh("span", { className: "mes-mono" }, r.remain === null ? "—" : fmtNum(r.remain) + " " + unit)),
-      rkh(KV, { label: "Ngày nhận" }, orderDate), rkh(KV, { label: "Ngày giao" }, delivery)),
-    o.note && rkh(KV, { label: "Ghi chú" }, rkh(Clamp, { text: o.note, lines: 2, style: { fontWeight: 500, color: COLORS.textDim } })));
+    o.note && rkh(Clamp, { text: o.note, lines: 2, className: "od-sub" }));
 }
 
 /* ---------- Xóa đơn kể cả đang sản xuất (v53 — chỉ Admin) ---------- */

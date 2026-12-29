@@ -13,6 +13,21 @@ function amgNavGroups(currentUser, role) {
   const rank = k => { const i = AMG_NAV_ORDER.indexOf(k); return i < 0 ? 99 : i; };
   return NAV_GROUPS.map(g => ({ key: g.key, label: g.label, items: vis.filter(n => n.group === g.key).sort((a, b) => rank(a.key) - rank(b.key)) })).filter(g => g.items.length > 0);
 }
+/* Thanh điều hướng dưới (chỉ hiện trên mobile): tối đa 4 mục được phép + nút mở toàn bộ menu */
+const AMG_BOTTOM_TABS = [["dashboard", "Tổng quan"], ["orders", "Đơn hàng"], ["machines", "Kế hoạch"], ["completed", "Hoàn thành"], ["ops", "Điều hành"], ["downtime", "Dừng máy"], ["qc", "Chất lượng"]];
+function AmgBottomNav({ active, onChange, currentUser, onMore }) {
+  const vis = amgNavVisible(currentUser, currentUser.role);
+  const tabs = AMG_BOTTOM_TABS.map(([key, short]) => { const n = vis.find(x => x.key === key); return n && { key, short, icon: n.icon }; }).filter(Boolean).slice(0, 4);
+  const item = (key, label, Icon, on, click) => React.createElement("button", { key, type: "button", className: "amg-bnav-item" + (on ? " is-active" : ""), "aria-current": on ? "page" : undefined, onClick: click },
+    React.createElement("span", null, React.createElement(Icon, { size: 20 })), label);
+  return React.createElement("nav", { className: "amg-bnav mes-no-print", "aria-label": "Điều hướng nhanh" },
+    tabs.map(t => item(t.key, t.short, t.icon, active === t.key, () => onChange(t.key))),
+    item("more", "Thêm", AmgMoreIcon, !tabs.some(t => t.key === active), onMore));
+}
+function AmgMoreIcon({ size }) {
+  return React.createElement("svg", { width: size, height: size, viewBox: "0 0 24 24", fill: "currentColor", "aria-hidden": true },
+    [5, 12, 19].map(x => React.createElement("circle", { key: x, cx: x, cy: 12, r: 2 })));
+}
 function amgNavMeta(tabKey) {
   const it = NAV_ITEMS.find(n => n.key === tabKey);
   const g = it && NAV_GROUPS.find(x => x.key === it.group);
