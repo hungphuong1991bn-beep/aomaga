@@ -863,5 +863,10 @@ function AppInner() {
     onUpdateUser: handleUpdateUser,
     onDeleteUser: handleDeleteUser,
     onResetSeedData: handleResetSeedData
-  })))))));
+  })))), !kioskMode && React.createElement(AmgBottomNav, {
+    active: curTab,
+    currentUser: currentUser,
+    onChange: key => { setActiveTab(key); setMobileNavOpen(false); },
+    onMore: () => setMobileNavOpen(true)
+  }))));
 }

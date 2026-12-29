@@ -1704,6 +1704,34 @@ function GlobalStyle() {
       .ov-card--orders .ov-otabs,.ov-card--orders .ov-ofilters{padding-left:14px;padding-right:14px;}
       .ov-card--orders .ov-otbl{max-height:none;}
     }
+    /* ═══ v95.2 · Thẻ đơn hàng mobile + thanh điều hướng dưới ═══ */
+    .od-row.od-row--card{align-items:stretch;min-height:0;gap:10px;padding:14px;}
+    .odm-head{display:flex;align-items:center;gap:8px;}
+    .odm-head>.od-no{flex:0 0 auto;min-width:18px;}
+    .odm-head>div:nth-child(2){flex:1 1 0;min-width:0;}
+    .odm-head>.od-prio,.odm-head>.od-act{flex:0 0 auto;}
+    .odm-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;}
+    .odm-mat{font-size:var(--fs-sm);color:var(--c-dim);}
+    .odm-mat b{color:var(--c-text);}
+    .odm-qty{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;background:var(--c-inset);}
+    .odm-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px;}
+    .odm-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px;}
+    .odm-dates .od-date{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;}
+    .od-row--card>.od-flow{display:flex;flex-direction:column;gap:6px;}
+    .od-row--card .od-steps{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;}
+    .od-row--card .od-step+.od-step::before{width:8px;margin:0 4px 0 5px;}
+    .amg-bnav{display:none;}
+    @media (max-width:860px){
+      .od-row.od-row--card{border-bottom:8px solid var(--c-inset);}
+      .mes-content-scroll .pm-kpis{display:flex !important;flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:none;}
+      .mes-content-scroll .pm-kpis>*{flex:0 0 132px;}
+      .amg-bnav{display:flex;flex:0 0 auto;position:relative;z-index:200;background:var(--c-panel);border-top:1px solid var(--c-border2);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));}
+      .amg-bnav-item{flex:1 1 0;min-width:0;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:var(--c-dim);font:600 11px/1.2 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;}
+      .amg-bnav-item span{display:flex;padding:3px 14px;border-radius:99px;}
+      .amg-bnav-item.is-active{color:var(--c-blue);font-weight:800;}
+      .amg-bnav-item.is-active span{background:color-mix(in srgb,var(--c-blue) 14%,transparent);}
+    }
+    @media print{.amg-bnav{display:none !important;}}
     ${typeof amgPremiumCss === "function" ? amgPremiumCss() : ""}
   `);
 }
